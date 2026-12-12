@@ -5596,7 +5596,13 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 		command: String
 	) {
 		previewSmartCommandTableRow(rowID, helpDescription: helpDescription)
-		insertSmartActionTextAtSelection(command)
+
+		switch smartPasteTarget.editor {
+		case .command:
+			insertSmartActionTextAtSelection(command)
+		case .button:
+			insertSmartPreviewTextAtSelection(command)
+		}
 	}
 
 

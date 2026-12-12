@@ -1,3 +1,10 @@
+V66.48
+investigate iPadPro failure input file
+261212 Sat 1555
+
+V66.47
+soft editor, Fn btns
+
 
 V66.46
 soft editor, L&R buttons

@@ -1,438 +1,443 @@
-READ-ONLY REPORT
+ESP-IMPORT-001D — CONFLICT DIALOG PRESENTATION PROBE
 
-No source files, project settings, application data, screen documents, UserDefaults, or Git history were modified.
+READ-ONLY RESULT
 
-A. Relevant source files and functions
+No files were modified. No build, launch, deployment, Simulator use, commit, branch, tag, push, or backup was performed.
 
-Main_DocumentActions.swift
+1. Exact current presentation hierarchy
 
-• beginSlotEditing(at:)
-• selectPreviousEditableSlot()
-• selectNextEditableSlot()
-• selectAdjacentEditableSlot(step:)
-• wrappedEditableIndex(_:maximumIndex:)
-• editableAnchorIndex(containing:)
-• commitSlotEditing()
-• slotSpan(startingAt:gridDimensions:)
-• buttonShape(startingAt:gridDimensions:)
-• isButtonContinuationEntry(_:)
+File:
 
-Main_Screen.swift
+ESP32BLE/ESP32BLE/Scrns/Set_Screen/Set_Screen.swift
 
-• editingSlotIndex state
-• Soft-editor construction
-• iPhone editor arrow callbacks
-• iPad/SF editor arrow callbacks
-• smartIPhoneSlotPositionLabel
-• smartSlotPositionLabel
+Hierarchy:
 
-Soft_Editor_Overlay.swift
+SettingsScreen.body
+line 669
+-> configuredSettingsScreen
+ lines 1149-1299
 
-• slotPositionLabel
-• Previous and Next arrow controls
-• Editor save, close, and focus behavior
+ -> settingsScreenWithPresentations
 
-Main_GridSection.swift
+    lines 915-1003
 
-• GridDimensions
-• functionKeyGridDimensions(for:)
-• Grid rendering and row-major coordinate calculations
-• Button shape and continuation rendering
+    -> settingsScreenBase
 
-ContentView.swift
+       lines 753-842
 
-• FunctionKeyEntry
-• normalizedFunctionKeys(from:)
-• functionKeyEntry(from:)
-• loadFunctionKeys(from:)
-• resizeSelectedDocumentGrid(from:to:)
-• resizedSlotLines(from:oldGrid:newGrid:)
 
-Main_ButtonBehavior.swift
+Presentation modifiers on settingsScreenWithPresentations:
 
-• editableText(for:)
-• isEmptyButtonEntry(_:)
-• Hidden-button and display metadata handling
+• Background gesture
+lines 917-924
 
-B. Current Previous/Next implementation
+• Dedicated editor overlay
+line 925
 
-The editor arrows call:
+• Export sheet
+lines 932-960
 
-• selectPreviousEditableSlot()
-• selectNextEditableSlot()
+• Help full-screen cover
+lines 961-974
 
-Both delegate to:
+• Manual full-screen cover
+lines 975-994
 
-selectAdjacentEditableSlot(step:)
+• Help form-sheet modifier
+lines 995-1002
 
-The current flow is:
+Presentation modifiers on configuredSettingsScreen:
 
-1. Read editingSlotIndex.
-2. Convert continuation cells to an anchor using editableAnchorIndex(containing:).
-3. Commit the current editor text.
-4. Set:
+• Rename alert modifier
+lines 1214-1217
 
-maximumIndex = min(visibleBoxCount, functionKeys.count)
+• Document-save alert
+lines 1218-1222
 
-5. For Next:
-   • Determine the current button shape.
-   • Advance by currentShape.width.
+• Template-grid alert modifier
+lines 1223-1231
 
-6. For Previous:
-   • Subtract one slot index.
+• Delete-all confirmation modifier
+lines 1232-1235
 
-7. Wrap the candidate using wrappedEditableIndex.
-8. Convert continuation cells back to their anchor.
-9. Load the candidate text and update editingSlotIndex.
+• Repair-document overlay
+lines 1236-1238
 
-The relevant implementation is Main_DocumentActions.swift around lines 326-399.
+• Screen-import confirmationDialog
+lines 1239-1256
 
-C. Confirmed reason for the reported first-row wrap
+• Ordinary-file import alert
+lines 1257-1269
 
-The source does not contain a hard-coded “first row only” limit.
+• Full-restore conflict alert
+lines 1270-1285
 
-For a genuine 5-column by 4-row grid with:
+• System fileImporter
+lines 1286-1292
 
-• visibleBoxCount = 20
-• functionKeys.count >= 20
-• row-major indexing
+• Archive fileExporter
+lines 1293-1295
 
-the current Next calculation should advance:
+The confirmationDialog and fileImporter are attached to the same configuredSettingsScreen modifier chain.
 
-0, 1, 2, 3, 4, 5, 6, ... 19
+The fileImporter appears later in that chain than the confirmationDialog. Both ultimately use the same SettingsScreen presentation owner.
 
-The grid model and position labels also use row-major calculations:
+2. State ownership and lifecycle
 
-column = index % columns
-row = index / columns
+pendingImportConflict
 
-The only explicit wrap boundary is:
+Declaration:
 
-min(visibleBoxCount, functionKeys.count)
+• Line 560
 
-Therefore, the first-row behavior can occur if the runtime maximumIndex is 5. That would happen if either:
+Reads:
 
-• visibleBoxCount is 5, or
-• functionKeys.count is 5.
+• Confirmation dialog message, line 1255
+• importConflictIsPresented getter, line 1907
+• importConflictDialogTitle, lines 1931-1936
+• Conflict-resolution guards, lines 7937 and 7963
+• Stop-import diagnostics, line 8094
+• Finish-session state capture, line 8108
 
-Current source normally creates a 100-entry functionKeys array through normalizedFunctionKeys(from:), and restoreVisibleGridState() sets visibleBoxCount to at least columns × rows. Consequently, the reported behavior is not fully explained by the current source under the expected 5 x 4 state.
+Writes:
 
-Verified conclusion:
+• Assigned when a conflict is found, lines 7925-7931
+• Cleared by the confirmation binding setter, lines 1909-1912
+• Cleared by Replace, lines 7942
+• Cleared by Keep Both, line 7968
+• Cleared by Skip, lines 7988 and 7992
+• Cleared by Stop, lines 8095 and 8102
+• Cleared when finishing, line 8109
 
-• The current navigation algorithm is index-based.
-• The source has no explicit row transition bug.
-• The runtime state of visibleBoxCount, functionKeys.count, and visibleGridDimensions must be confirmed to establish why the device is wrapping after five positions.
+pendingImportSession
 
-A minimal future diagnostic would print those three values when an arrow is pressed.
+Declaration:
 
-D. Grid indexing and coordinate mapping
+• Line 559
 
-GridDimensions is defined as:
+Writes:
 
-(columns: Int, rows: Int)
+• Assigned with the conflict, line 7924
+• Cleared when Replace, Keep Both, Skip, Stop, or finish is processed
 
-The grid uses row-major indexing:
+The session is preserved while the conflict dialog is active.
 
-index = row * columns + column
+pendingImportedSelection
 
-For a 5 x 4 grid:
+Declaration:
 
-• Row 1: indices 0...4
-• Row 2: indices 5...9
-• Row 3: indices 10...14
-• Row 4: indices 15...19
+• Line 558
 
-The display labels use the same mapping:
+This was added by ESP-IMPORT-001C.
 
-column = index % columns + 1
-row = index / columns + 1
+Writes:
 
-Main_GridSection.swift renders:
+• Staged after the picker callback, lines 1665-1669
 
-functionKeys.prefix(visibleBoxCount)
+Reads:
 
-and positions each entry using the same row-major coordinate system.
+• Deferred-processing guard, lines 1683-1689
+• Import processing, lines 1693-1697
 
-Grid sizes are persisted per screen and loaded through loadGridDimensions(::).
+The staged selection is cleared immediately before deferred import processing.
 
-Known preferred dimensions include:
+importConflictIsPresented
 
-• 1 item: 1 x 1
-• 10 items: 5 x 2
-• 20 items: 5 x 4
-• 25 items: 5 x 5
-• 49 items: 7 x 7
-• 100 items: 10 x 10
+Declaration:
 
-E. Representation of oversized buttons
+• Lines 1905-1915
 
-FunctionKeyEntry stores:
+Getter:
 
-• rawLine
-• sendTexts
-• alternateDisplayText
-• buttonColorCode
-• isBlankPlaceholder
-• isHiddenInNormalMode
+pendingImportConflict != nil
 
-Oversized buttons are represented by one anchor entry followed by continuation entries.
+Setter:
 
-Continuation markers are represented in rawLine using:
+• Logs the binding transition.
+• Clears pendingImportConflict when SwiftUI sets isPresented to false.
 
-• wideButtonContinuationToken
-• blockButtonContinuationToken
+There is no independent presentation-state flag. The existence of pendingImportConflict is both the data state and the dialog presentation state.
 
-isButtonContinuationEntry(_:) recognizes both kinds.
+isImporting
 
-The supported shapes include:
+Declaration:
 
-• 1 x 1
-• 2 x 1
-• 3 x 1
-• 1 x 2
-• 2 x 2
-• 3 x 2
-• 1 x 3
-• 3 x 3
+• Lines 1861-1871
 
-buttonShape(startingAt:gridDimensions:) identifies a shape by checking:
+Getter:
 
-• Grid boundaries
-• Expected continuation tokens
-• The anchor index
+pendingImportMode != nil
 
-The continuation cells are not independently rendered as buttons. Main_GridSection.swift skips them with EmptyView.
+Setter:
 
-F. Current continuation-cell behavior
+When SwiftUI sets the importer binding to false, it clears:
 
-Current source already treats continuation cells as belonging to an anchor.
+• pendingImportListMode
+• pendingImportMode
 
-editableAnchorIndex(containing:) scans possible anchors and returns the anchor whose footprint contains the supplied index.
+This does not clear activeImportMode or pendingImportConflict directly.
 
-beginSlotEditing(at:) uses that conversion before loading editor text.
+activeImportMode
 
-commitSlotEditing() also resolves the editing index to an anchor before saving.
+Declaration:
 
-Therefore:
+• Line 557
 
-• Selecting a continuation cell redirects to the anchor.
-• Continuation cells are not independently editable.
-• A multi-cell button should be visited once.
+Writes:
 
-However, selectAdjacentEditableSlot(step:) does not maintain a precomputed list of anchors. It advances through raw indices and resolves continuation cells as it encounters them.
+• .screen at lines 1645-1646
+• .files at line 1722
+• .allFiles at line 1901
+• nil in handleFileImporterResult, line 1662
 
-This creates risks for irregular shapes:
+The mode is captured before being cleared.
 
-• A Next operation can land on a vertical continuation cell and resolve back to the current anchor.
-• A multi-row button may be visited more than once.
-• Previous and Next are not exact inverses for all shapes.
-• The current shape-width skip is only reliable for some horizontal layouts.
+pendingImportMode
 
-G. Current blank-cell handling
+Declaration:
 
-Blank entries are represented by empty raw lines or underscore placeholder lines.
+• Line 556
 
-They are converted into FunctionKeyEntry values with:
+Writes:
 
-• empty sendTexts
-• empty display metadata
-• isBlankPlaceholder set appropriately
+• .screen at line 1646
+• .files at line 1723
+• .allFiles at line 1902
+• nil in handleFileImporterResult, line 1661
+• nil from the isImporting binding setter, lines 1865-1868
 
-isEmptyButtonEntry(_:) identifies empty editable entries.
+For ESP-IMPORT-001C, pendingImportMode is cleared before the deferred screen import is processed.
 
-The current navigation code does not exclude blank cells. If a blank index lies within the navigation range, it can be selected and opened in the editor with empty text.
+importRefreshID
 
-This is consistent with the proposed behavior of allowing arrows to reach blank cells so users can create buttons in those locations.
+Declaration:
 
-The current grid editing system also allows blank cells to be used for creation, copy/paste, and placement operations.
+• Line 564
 
-H. Current hidden-button handling
+Used as:
 
-Hidden buttons are stored through the isHiddenInNormalMode field, derived from button metadata.
+• .id(importRefreshID), line 4110
 
-Hidden buttons remain represented in functionKeys and are still editable.
+Changed only by:
 
-The navigation code does not filter out hidden buttons. Therefore hidden buttons remain accessible through Previous and Next.
+• markImportedContentChanged, line 8933
+• markDeletedAllDataChanged, line 8938
 
-This behavior should be preserved.
+The successful-import refresh occurs after the conflict decision and therefore cannot explain the initial missing dialog.
 
-I. Recommended navigation order
+3. What ESP-IMPORT-001C actually changed
 
-For regular grids:
+The fileImporter completion now calls:
 
-• Use row-major order.
-• Sort by anchor row, then anchor column.
-• With row-major storage, this is equivalent to ascending anchor index.
+handleFileImporterResult(result)
 
-For a 5 x 4 grid:
+Line 1291.
 
-0, 1, 2, 3, 4,
-5, 6, 7, 8, 9,
-10, 11, 12, 13, 14,
-15, 16, 17, 18, 19
+handleFileImporterResult:
 
-Wrap from 19 to 0 and from 0 to 19.
+Lines 1649-1673.
 
-For irregular grids:
+For screen imports it:
 
-1. Consider indices from 0..<visibleBoxCount.
-2. Exclude entries identified as continuation cells.
-3. Include blank editable cells.
-4. Include hidden buttons because they are currently editable.
-5. Use each remaining index as an anchor.
-6. Navigate through that unique anchor list.
-7. Wrap at both ends.
+1. Captures activeImportMode.
+2. Determines whether the operation is a screen import.
+3. Logs the picker result.
+4. Clears pendingImportListMode.
+5. Clears pendingImportMode.
+6. Clears activeImportMode.
+7. Stores the Result<[URL], Error> in pendingImportedSelection.
+8. Calls schedulePendingImportedSelectionProcessing().
 
-This visits each actual button once and avoids continuation-cell duplicates.
+The scheduling function is:
 
-J. Existing editor save and commit behavior
+Lines 1682-1700.
 
-When Previous or Next is pressed:
+It:
 
-1. commitSlotEditing() runs first.
-2. The current editor text is normalized and written through updateFunctionKeySlot(::).
-3. For oversized buttons, the existing span is preserved.
-4. The next editor text is loaded.
-5. Smart editor state is reset.
-6. editingSlotIndex changes.
-7. Editor focus is restored.
+1. Captures the staged selection.
+2. Starts an unstructured MainActor Task.
+3. Performs one Task.yield().
+4. Verifies the staged selection ID is still current.
+5. Clears pendingImportedSelection.
+6. Calls handleImportedSelection().
+7. That function eventually assigns pendingImportConflict.
 
-The editor remains open.
+This is not a fixed-time delay.
 
-The current text is therefore committed before navigation. It is not simply discarded.
+However, it is not an actual file-picker dismissal callback. The message:
 
-cancelSlotEditing():
+SCREEN_IMPORT_PICKER_DISMISSED
 
-• Clears editingSlotIndex.
-• Clears editor text.
-• Resets modification state.
-• Resets smart-script state.
-• Removes editor focus.
+means that the task resumed after one cooperative MainActor yield. It does not prove that the underlying UIKit/UIHosting file-picker presentation controller has completed its dismissal transition.
 
-The close controls use the existing save/cancel path.
+4. Confirmed presentation risks
 
-K. iPhone and iPad differences
+Risk 1: Same presentation owner
 
-The iPhone and iPad soft-editor layouts use different visual control containers, but both call the same functions:
+The confirmationDialog and fileImporter are attached to the same configuredSettingsScreen modifier chain.
 
-• selectPreviousEditableSlot()
-• selectNextEditableSlot()
+The conflict dialog is requested after the fileImporter completion callback, but the fileImporter may still be in its UIKit dismissal lifecycle.
 
-The shared navigation implementation is in Main_DocumentActions.swift.
+ESP-IMPORT-001C changes the ordering by one MainActor turn, but does not establish an actual dismissal-completion handshake.
 
-The two position labels also use identical row-major conversion.
+Risk 2: Binding state is coupled to conflict data
 
-No device-specific navigation algorithm was found.
+The dialog uses:
 
-Orientation changes affect layout geometry, not slot indexing.
+pendingImportConflict != nil
 
-L. Smallest safe implementation approach
+as its presentation binding.
 
-The safest future change is localized to Main_DocumentActions.swift.
+If SwiftUI or the underlying presentation system writes false to the binding, the setter immediately clears pendingImportConflict.
 
-Keep unchanged:
+That can discard the conflict before the user makes a decision.
 
-• beginSlotEditing(at:)
-• commitSlotEditing()
-• saveSlotEditing()
-• cancelSlotEditing()
-• editableAnchorIndex(containing:)
-• Existing blank-cell behavior
-• Existing hidden-button behavior
-• Existing continuation-token model
+The existing diagnostic at line 1909 can establish whether this happens. The reported diagnostics so far confirm assignment, but do not establish whether the binding setter subsequently receives false.
 
-Change only selectAdjacentEditableSlot(step:) so it:
+Risk 3: Multiple presentation modifiers exist on the same host
 
-1. Builds a unique ordered list of eligible anchor indices.
-2. Includes ordinary buttons, hidden buttons, and blank editable cells.
-3. Excludes continuation entries.
-4. Locates the current anchor in that list.
-5. Moves one position forward or backward.
-6. Wraps using the list count.
-7. Reuses the existing commit and editor-state update logic.
+The same configuredSettingsScreen chain contains:
 
-This is safer than changing grid storage, FunctionKeyEntry, document formats, or the visual grid.
+• A sheet.
+• Multiple full-screen covers.
+• A custom form sheet.
+• Several alerts.
+• The confirmationDialog.
+• The fileImporter.
+• A fileExporter background presenter.
 
-M. Regression risks
+The normal import path does not show evidence that another presentation is active, but any simultaneously active sheet, alert, popover, or custom presentation could compete for presentation ownership.
 
-Potential risks include:
+Risk 4: View identity changes exist below the presentation host
 
-• Skipping blank cells needed for button creation.
-• Accidentally excluding hidden buttons.
-• Selecting continuation cells.
-• Visiting an oversized button more than once.
-• Losing current edits before navigation.
-• Breaking span preservation.
-• Changing the editor’s current focus behavior.
-• Changing iPhone and iPad control behavior.
-• Affecting copy/paste or resize actions that use anchor resolution.
-• Incorrect behavior after grid resizing.
-• Incorrect behavior when saved grid dimensions and slot-line counts differ.
-• Regressions in import/export or backup data if storage is changed.
+documentTableSection receives:
 
-No storage or document-format change is recommended.
+.id(importRefreshID)
 
-N. Recommended diagnostics
+at line 4110.
 
-No diagnostics were added.
+This is below the configuredSettingsScreen presentation host and is only changed after successful import. It is therefore not the leading explanation for the initial dialog failure.
 
-If runtime confirmation is needed, the smallest temporary diagnostic should report only:
+Risk 5: Deferred task is not tied to view dismissal
 
-• editingSlotIndex
-• visibleGridDimensions.columns
-• visibleGridDimensions.rows
-• visibleBoxCount
-• functionKeys.count
-• current anchor index
-• candidate anchor index
+The ESP-IMPORT-001C task is unstructured and is not stored in state.
 
-Any future output should use standard print statements beginning with:
+It does not observe:
 
-🐞
+• UIKit presentation-controller dismissal.
+• SwiftUI fileImporter dismissal completion.
+• A dedicated isPickerPresented transition.
+• An onDismiss callback.
 
-Diagnostics should be emitted only when Previous or Next is pressed, not during every grid render.
+Therefore, the task may still resume while the system file importer is visually or internally dismissing.
 
-O. Recommended device tests
+5. Why the dialog might fail on the iPad Pro
 
-Regular grids:
+The current evidence establishes:
 
-• 1 x 1
-• 1 x 5
-• 5 x 1
-• 5 x 4
-• 5 x 7
-• 20 x 20, subject to the application’s maximum grid size
+• The conflict predicate is true.
+• pendingImportSession is assigned.
+• pendingImportConflict is assigned.
+• The dialog binding getter should therefore evaluate true.
 
-Verify:
+The remaining likely failure is presentation ownership rather than conflict detection.
 
-• Next visits every cell.
-• Previous reverses the same order.
-• Both directions wrap.
-• Blank cells remain reachable.
-• Hidden buttons remain reachable.
+The strongest explanation is:
 
-Irregular grids:
+1. fileImporter completion is invoked.
+2. ESP-IMPORT-001C clears the fileImporter binding.
+3. Deferred processing resumes after Task.yield().
+4. pendingImportConflict is assigned.
+5. The underlying file-provider/view-service presentation is not fully dismissed on the iPad Pro.
+6. SwiftUI attempts to present confirmationDialog on the same host while the previous presentation is still active or being torn down.
+7. The presentation request is lost or rejected.
+8. The view-service termination warning appears afterward.
 
-• Horizontal multi-column button.
-• Vertical multi-row button.
-• 2 x 2 button.
-• 3 x 2 button.
-• 3 x 3 button.
-• Mixed oversized and single-cell buttons.
-• Continuation cells are never visited separately.
+The warning is consistent with presentation instability, but it is not independently proven to be causal.
 
-Editor lifecycle:
+A second possibility is that SwiftUI invokes the importConflictIsPresented setter with false after the conflict is assigned. That would immediately clear pendingImportConflict. The current source can detect this through:
 
-• Edit text, press Next, confirm text is committed.
-• Edit text, press Previous, confirm text is committed.
-• Navigate to a blank cell and create a button.
-• Navigate to a hidden button and edit it.
-• Resize a button, then navigate.
-• Copy/paste an oversized button, then navigate.
-• Confirm iPhone and iPad behavior.
-• Confirm speech remains disabled during editing.
-• Confirm undo/redo and screen switching remain unaffected.
+SCREEN_IMPORT_CONFLICT_BINDING_SET isPresented=false
 
-Final conclusion:
+If that message appears on the Pro after SCREEN_IMPORT_CONFLICT_PENDING, it would confirm state invalidation during presentation.
 
-The current source confirms row-major storage and existing anchor/continuation recognition. It does not, by itself, confirm a hard first-row-only navigation rule for a correctly populated 5 x 4 state. The likely boundary is the runtime value used by maximumIndex, but that requires runtime diagnostics to distinguish visibleBoxCount or functionKeys count from an unrelated state issue. The existing algorithm should nevertheless be replaced with a unique ordered anchor sequence because its current index-stepping logic is not safe for all multi-row button shapes.
+If the setter never logs false, the stronger conclusion is that the presentation request is being rejected or lost while another presentation controller remains active.
+
+6. Older iPadOS findings
+
+Current target settings are:
+
+• iOS deployment target: 17.6
+• Swift version: 5.0
+• SDK: iphoneos27.2
+
+There are no #available checks around:
+
+• fileImporter
+• confirmationDialog
+• the conflict binding
+• the deferred import task
+
+Apple’s current SwiftUI documentation describes both fileImporter and confirmationDialog as presentation modifiers. The source uses supported APIs for the deployment target.
+
+No source-level evidence shows that confirmationDialog is unavailable on iPadOS 17.7.x.
+
+The plausible older-system difference is presentation-engine behavior during overlapping dismissal and presentation transitions, not API availability.
+
+The historical OS versions must not be treated as current, and the source cannot prove the device OS is the cause.
+
+7. Recommended minimal correction
+
+No correction was implemented.
+
+The smallest supported correction to evaluate next is to give the conflict confirmation a presentation owner outside the modifier chain that owns fileImporter.
+
+Recommended scope:
+
+• Keep fileImporter on configuredSettingsScreen.
+• Move only the screen conflict confirmationDialog to the outer SettingsScreen.body or another stable root-level presentation host.
+• Keep pendingImportSession and pendingImportConflict as the source of truth.
+• Preserve the existing Replace, Skip, Stop, and Cancel actions.
+• Do not change conflict detection or filename logic.
+
+A second improvement would be to use a data-driven confirmation presentation tied directly to the pending conflict item, while ensuring that dismissal does not clear the session until the user action is processed.
+
+The current computed Bool binding is more fragile because its false setter clears the conflict object immediately.
+
+A fixed delay should not be used.
+
+8. Regression risks
+
+Moving the dialog host could affect:
+
+• iPhone compact presentation behavior.
+• Interaction with existing alerts.
+• Full-screen covers and sheets.
+• Import started while another modal is active.
+• Multi-file sessions where a second conflict follows the first.
+• Cancel behavior when the dialog is dismissed interactively.
+
+The import session must remain stored until one of the four conflict actions completes.
+
+The .id(importRefreshID) behavior should remain unchanged.
+
+9. Remaining runtime evidence required
+
+The next focused runtime probe should determine whether the binding setter is invoked after conflict assignment.
+
+Required sequence:
+
+• SCREEN_IMPORT_CONFLICT_PENDING
+• SCREEN_IMPORT_CONFLICT_BINDING_SET, if any
+• Any system presentation/view-service termination message
+
+Interpretation:
+
+• If binding setter receives isPresented=false, the conflict state is being cleared during presentation.
+• If no setter transition occurs, the dialog state remains true but presentation is not visibly installed.
+• If the view hierarchy disappears or is recreated, presentation ownership is being lost.
+• If the hierarchy remains stable and the binding remains true, the issue is most likely an OS/presentation-service failure involving simultaneous fileImporter dismissal and confirmationDialog presentation.
+
+Final assessment:
+
+ESP-IMPORT-001C correctly deferred import processing by one MainActor turn, but it did not verify actual picker dismissal. The current evidence still supports a same-host presentation collision as the leading explanation.
