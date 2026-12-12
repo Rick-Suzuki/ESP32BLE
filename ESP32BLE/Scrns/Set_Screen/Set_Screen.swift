@@ -558,6 +558,7 @@ struct SettingsScreen: View {
     @State private var pendingImportedSelection: PendingImportedSelection?
     @State private var pendingImportSession: PendingImportSession?
     @State private var pendingImportConflict: PendingImportConflict?
+    @State private var isImportConflictDialogPresented = false
     @State private var pendingOrdinaryFileImportSession: PendingImportSession?
     @State private var pendingFullRestore: PendingFullRestore?
     @State private var importConflictApplyToAll = false
@@ -807,6 +808,72 @@ struct SettingsScreen: View {
         }
     }
 
+    @ViewBuilder
+    private var screenImportConflictOverlay: some View {
+        if isImportConflictDialogPresented,
+           let conflict = pendingImportConflict {
+            ZStack {
+                Color.black.opacity(0.45)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Screen Already Exists")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                        .accessibilityAddTraits(.isHeader)
+
+                    Text("\(conflict.fileName) already exists.\nDo you want to replace it?")
+                        .foregroundStyle(.white)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    VStack(spacing: 10) {
+                        Button("Replace Existing") {
+                            print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_ACTION action=replace filename=\(conflict.fileName)")
+                            resolvePendingImportConflictByReplacing()
+                        }
+                        .buttonStyle(.borderedProminent)
+
+                        Button("Skip This File") {
+                            print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_ACTION action=skip filename=\(conflict.fileName)")
+                            resolvePendingImportConflictBySkipping()
+                        }
+                        .buttonStyle(.bordered)
+
+                        Button("Stop Import", role: .destructive) {
+                            print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_ACTION action=stop filename=\(conflict.fileName)")
+                            cancelPendingImportSession()
+                        }
+                        .buttonStyle(.bordered)
+
+                        Button("Cancel", role: .cancel) {
+                            print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_ACTION action=cancel filename=\(conflict.fileName)")
+                            cancelPendingImportSession()
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .padding(22)
+                .frame(maxWidth: isPad ? 460 : 340)
+                .background(Color(white: 0.12))
+                .clipShape(.rect(cornerRadius: 14))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14)
+                        .stroke(Color.white.opacity(0.35), lineWidth: 1)
+                }
+                .shadow(color: .black.opacity(0.4), radius: 18, y: 8)
+                .accessibilityElement(children: .contain)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .onAppear {
+                print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_OVERLAY visible=true filename=\(conflict.fileName)")
+            }
+        }
+    }
+
     private func iPhoneSettingsBody(availableWidth: CGFloat) -> some View {
         let contentLeadingInset: CGFloat = 8
         let panelWidth = availableWidth.isFinite ? max(0, availableWidth) : 0
@@ -923,6 +990,7 @@ struct SettingsScreen: View {
                 }
         }
         .overlay { dedicatedDocumentEditorPresentationOverlay }
+        .overlay { screenImportConflictOverlay }
         .coordinateSpace(
             name: SettingsDocumentEditorAnimationGeometry.coordinateSpaceName
         )
@@ -1235,24 +1303,6 @@ struct SettingsScreen: View {
         ))
         .overlay {
             repairDocumentAlertOverlay
-        }
-        .confirmationDialog(
-            importConflictDialogTitle,
-            isPresented: importConflictIsPresented,
-            titleVisibility: .visible
-        ) {
-            Button("Replace Existing") {
-                resolvePendingImportConflictByReplacing()
-            }
-            Button("Skip This File") {
-                resolvePendingImportConflictBySkipping()
-            }
-            Button("Stop Import", role: .destructive) {
-                cancelPendingImportSession()
-            }
-            Button("Cancel", role: .cancel) { }
-        } message: {
-            Text(pendingImportConflict?.fileName ?? "")
         }
         .alert(
             "Existing Files",
@@ -1904,11 +1954,21 @@ struct SettingsScreen: View {
 
     private var importConflictIsPresented: Binding<Bool> {
         Binding(
-            get: { pendingImportConflict != nil },
+            get: { isImportConflictDialogPresented },
             set: { isPresented in
-                print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_BINDING_SET isPresented=\(isPresented) pendingConflict=\(pendingImportConflict != nil)")
-                if !isPresented {
-                    pendingImportConflict = nil
+                print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_BINDING_SET isPresented=\(isPresented) dialogState=\(isImportConflictDialogPresented) pendingConflict=\(pendingImportConflict != nil)")
+                isImportConflictDialogPresented = isPresented
+                guard !isPresented else { return }
+
+                Task { @MainActor in
+                    await Task.yield()
+                    guard !Task.isCancelled,
+                          !isImportConflictDialogPresented,
+                          pendingImportConflict != nil || pendingImportSession != nil else {
+                        return
+                    }
+
+                    cancelPendingImportSession()
                 }
             }
         )
@@ -7928,6 +7988,7 @@ struct SettingsScreen: View {
             fileName: fileName,
             contentKind: contentKind
         )
+        isImportConflictDialogPresented = true
         print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_PENDING filename=\(fileName) mode=\(String(describing: session.importMode)) pendingConflictAssigned=\(pendingImportConflict != nil) returningForDialog=true")
         return true
     }
@@ -7939,6 +8000,8 @@ struct SettingsScreen: View {
             return
         }
 
+        print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_ACTION action=replace filename=\(conflict.fileName)")
+        isImportConflictDialogPresented = false
         pendingImportConflict = nil
         pendingImportSession = nil
 
@@ -7955,7 +8018,7 @@ struct SettingsScreen: View {
             contentKind: conflict.contentKind,
             session: &session
         )
-        processPendingImportSession(session)
+        schedulePendingImportSessionContinuation(session)
     }
 
     private func resolvePendingImportConflictKeepingBoth() {
@@ -7965,6 +8028,8 @@ struct SettingsScreen: View {
             return
         }
 
+        print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_ACTION action=keep_both filename=\(conflict.fileName)")
+        isImportConflictDialogPresented = false
         pendingImportConflict = nil
         pendingImportSession = nil
 
@@ -7980,19 +8045,32 @@ struct SettingsScreen: View {
             contentKind: conflict.contentKind,
             session: &session
         )
-        processPendingImportSession(session)
+        schedulePendingImportSessionContinuation(session)
     }
 
     private func resolvePendingImportConflictBySkipping() {
         guard var session = pendingImportSession else {
+            isImportConflictDialogPresented = false
             pendingImportConflict = nil
             return
         }
 
+        print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_ACTION action=skip filename=\(pendingImportConflict?.fileName ?? "nil")")
+        isImportConflictDialogPresented = false
         pendingImportConflict = nil
         pendingImportSession = nil
         session.skippedFileCount += 1
-        processPendingImportSession(session)
+        schedulePendingImportSessionContinuation(session)
+    }
+
+    private func schedulePendingImportSessionContinuation(_ session: PendingImportSession) {
+        Task { @MainActor in
+            await Task.yield()
+            guard !Task.isCancelled else { return }
+
+            print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_CONTINUE processing=true")
+            processPendingImportSession(session)
+        }
     }
 
     private func importReplacingExistingFile(
@@ -8090,6 +8168,7 @@ struct SettingsScreen: View {
     }
 
     private func cancelPendingImportSession() {
+        isImportConflictDialogPresented = false
         guard var session = pendingImportSession else {
             db("IMPORT_CONFLICT filename=\(pendingImportConflict?.fileName ?? "nil") action=stop continuing=false reason=missing_pending_session")
             pendingImportConflict = nil
@@ -8105,6 +8184,7 @@ struct SettingsScreen: View {
     }
 
     private func finishPendingImportSession(_ session: PendingImportSession) {
+        isImportConflictDialogPresented = false
         let hadPendingConflict = pendingImportConflict != nil
         pendingImportConflict = nil
         pendingImportSession = nil

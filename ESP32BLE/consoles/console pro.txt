@@ -9,7 +9,7 @@ No Previews JIT entry point found.
 Gave PreviewsInjection a chance to run and it returned, continuing with debug dylib.
 Looking for main entry point.
 Opening debug dylib with '@rpath/ESP32BLE.debug.dylib'
-Debug dylib handle: 0xb4c47840
+Debug dylib handle: 0xb5363840
 No entry point found. Checking for alias.
 Calling provided entry point.
 #FactoryInstall Unable to query results, error: 5
@@ -17,7 +17,7 @@ Unable to list voice folder
 Unable to list voice folder
 Unable to list voice folder
 [BLE-CONNECT-PROBE] 🐞 t=0.000s scan stop requested reason=stop() activePeripheralUUID=nil discoveredDeviceCount=0
-API MISUSE: <CBCentralManager: 0x303660780> can only accept this command while in the powered on state
+API MISUSE: <CBCentralManager: 0x3025346e0> can only accept this command while in the powered on state
 [BLE-CONNECT-PROBE] 🐞 t=0.000s scanning stopped
 [BLE-CONNECT-PROBE] 🐞 t=0.000s state isConnected previous=false new=false activePeripheralUUID=nil attempt=0
 Unable to list voice folder
@@ -37,11 +37,12 @@ onChange(of: String) action tried to update multiple times per frame.
 onChange(of: String) action tried to update multiple times per frame.
 onChange(of: String) action tried to update multiple times per frame.
 onChange(of: String) action tried to update multiple times per frame.
-🐞 2026-12-12T06:45:39Z SCREEN_IMPORT_BEGIN mode=screen currentActiveMode=nil
-🐞 2026-12-12T06:45:47Z SCREEN_IMPORT_PICKER_RESULT success=true urlCount=1 mode=Optional(ESP32BLE.SettingsScreen.(unknown context at $104195a40).SettingsImportMode.screen)
-🐞 2026-12-12T06:45:47Z SCREEN_IMPORT_PICKER_URL filename=windows.zip extension=zip
-🐞 2026-12-12T06:45:48Z SCREEN_IMPORT_PICKER_DISMISSED processing=true
-🐞 2026-12-12T06:45:48Z SCREEN_IMPORT_SELECTION accepted=true reason=validated mode=screen documentsAvailable=true pendingSessionCreated=true urlCount=1
-🐞 2026-12-12T06:45:48Z SCREEN_IMPORT_CONFLICT_CHECK filename=windows.screen extension=screen normalizedKey=windows.screen cachedExists=true destinationExists=true conflictDetected=true
-🐞 2026-12-12T06:45:48Z SCREEN_IMPORT_CONFLICT_PENDING filename=windows.screen mode=screen pendingConflictAssigned=true returningForDialog=true
+🐞 2026-12-12T07:04:31Z SCREEN_IMPORT_BEGIN mode=screen currentActiveMode=nil
+<0x10180df20> Gesture: System gesture gate timed out.
+🐞 2026-12-12T07:04:36Z SCREEN_IMPORT_PICKER_RESULT success=true urlCount=1 mode=Optional(ESP32BLE.SettingsScreen.(unknown context at $1040d18fc).SettingsImportMode.screen)
+🐞 2026-12-12T07:04:36Z SCREEN_IMPORT_PICKER_URL filename=windows.zip extension=zip
+🐞 2026-12-12T07:04:37Z SCREEN_IMPORT_PICKER_DISMISSED processing=true
+🐞 2026-12-12T07:04:37Z SCREEN_IMPORT_SELECTION accepted=true reason=validated mode=screen documentsAvailable=true pendingSessionCreated=true urlCount=1
+🐞 2026-12-12T07:04:37Z SCREEN_IMPORT_CONFLICT_CHECK filename=windows.screen extension=screen normalizedKey=windows.screen cachedExists=true destinationExists=true conflictDetected=true
+🐞 2026-12-12T07:04:37Z SCREEN_IMPORT_CONFLICT_PENDING filename=windows.screen mode=screen pendingConflictAssigned=true returningForDialog=true
 The view service did terminate with error: Error Domain=_UIViewServiceErrorDomain Code=1 "(null)" UserInfo={Terminated=disconnect method}
