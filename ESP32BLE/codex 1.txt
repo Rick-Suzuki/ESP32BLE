@@ -1,443 +1,53 @@
-ESP-IMPORT-001D — CONFLICT DIALOG PRESENTATION PROBE
+ESP-FILES-001F — CURRENT VERIFICATION REPORT
 
-READ-ONLY RESULT
+1. Confirmed cause
 
-No files were modified. No build, launch, deployment, Simulator use, commit, branch, tag, push, or backup was performed.
+The collision error was returned correctly by renameScreenDocument() and propagated through renameSelectedScreenFile(to:).
 
-1. Exact current presentation hierarchy
+commitNameEdit() previously kept the name editor active after an error. The rename could then be submitted again by the keyboard-dismiss observer, allowing a second attempt to replace the correct collision message with “Select a screen first.”
 
-File:
+2. Current correction
 
-ESP32BLE/ESP32BLE/Scrns/Set_Screen/Set_Screen.swift
+The existing source already contains the correction at:
 
-Hierarchy:
+ESP32BLE/ESP32BLE/Scrns/Set_Screen/Set_Screen.swift:6046-6049
 
-SettingsScreen.body
-line 669
--> configuredSettingsScreen
- lines 1149-1299
+The error path now performs:
 
- -> settingsScreenWithPresentations
+renameAlertMessage = alertMessage
+cancelNameEditing()
+return
 
-    lines 915-1003
+No additional edit was made during this verification because the correction was already present.
 
-    -> settingsScreenBase
+3. Duplicate attempts prevented
 
-       lines 753-842
+cancelNameEditing() closes the editor and clears focus. This makes isEditingDocumentName false before the keyboard-dismiss handler can submit the rename again.
 
+4. Collision behavior
 
-Presentation modifiers on settingsScreenWithPresentations:
+Genuine collisions remain rejected by renameScreenDocument() with:
 
-• Background gesture
-lines 917-924
+“A file with that name already exists.”
 
-• Dedicated editor overlay
-line 925
+The original and destination screens remain unchanged.
 
-• Export sheet
-lines 932-960
+5. Case-only rename behavior
 
-• Help full-screen cover
-lines 961-974
+Case-only rename filesystem handling, associated configuration updates and metadata updates remain unchanged.
 
-• Manual full-screen cover
-lines 975-994
+6. Diagnostics
 
-• Help form-sheet modifier
-lines 995-1002
+Existing temporary 🐞 rename diagnostics remain present. No excessive logging was added.
 
-Presentation modifiers on configuredSettingsScreen:
+7. Scope verification
 
-• Rename alert modifier
-lines 1214-1217
+Home navigation, strict case-sensitive screen lookup, import/export, backups, serialization and the import confirmation overlay were not changed.
 
-• Document-save alert
-lines 1218-1222
+8. Build result
 
-• Template-grid alert modifier
-lines 1223-1231
+The current project and scheme built successfully.
 
-• Delete-all confirmation modifier
-lines 1232-1235
+Build errors: none.
 
-• Repair-document overlay
-lines 1236-1238
-
-• Screen-import confirmationDialog
-lines 1239-1256
-
-• Ordinary-file import alert
-lines 1257-1269
-
-• Full-restore conflict alert
-lines 1270-1285
-
-• System fileImporter
-lines 1286-1292
-
-• Archive fileExporter
-lines 1293-1295
-
-The confirmationDialog and fileImporter are attached to the same configuredSettingsScreen modifier chain.
-
-The fileImporter appears later in that chain than the confirmationDialog. Both ultimately use the same SettingsScreen presentation owner.
-
-2. State ownership and lifecycle
-
-pendingImportConflict
-
-Declaration:
-
-• Line 560
-
-Reads:
-
-• Confirmation dialog message, line 1255
-• importConflictIsPresented getter, line 1907
-• importConflictDialogTitle, lines 1931-1936
-• Conflict-resolution guards, lines 7937 and 7963
-• Stop-import diagnostics, line 8094
-• Finish-session state capture, line 8108
-
-Writes:
-
-• Assigned when a conflict is found, lines 7925-7931
-• Cleared by the confirmation binding setter, lines 1909-1912
-• Cleared by Replace, lines 7942
-• Cleared by Keep Both, line 7968
-• Cleared by Skip, lines 7988 and 7992
-• Cleared by Stop, lines 8095 and 8102
-• Cleared when finishing, line 8109
-
-pendingImportSession
-
-Declaration:
-
-• Line 559
-
-Writes:
-
-• Assigned with the conflict, line 7924
-• Cleared when Replace, Keep Both, Skip, Stop, or finish is processed
-
-The session is preserved while the conflict dialog is active.
-
-pendingImportedSelection
-
-Declaration:
-
-• Line 558
-
-This was added by ESP-IMPORT-001C.
-
-Writes:
-
-• Staged after the picker callback, lines 1665-1669
-
-Reads:
-
-• Deferred-processing guard, lines 1683-1689
-• Import processing, lines 1693-1697
-
-The staged selection is cleared immediately before deferred import processing.
-
-importConflictIsPresented
-
-Declaration:
-
-• Lines 1905-1915
-
-Getter:
-
-pendingImportConflict != nil
-
-Setter:
-
-• Logs the binding transition.
-• Clears pendingImportConflict when SwiftUI sets isPresented to false.
-
-There is no independent presentation-state flag. The existence of pendingImportConflict is both the data state and the dialog presentation state.
-
-isImporting
-
-Declaration:
-
-• Lines 1861-1871
-
-Getter:
-
-pendingImportMode != nil
-
-Setter:
-
-When SwiftUI sets the importer binding to false, it clears:
-
-• pendingImportListMode
-• pendingImportMode
-
-This does not clear activeImportMode or pendingImportConflict directly.
-
-activeImportMode
-
-Declaration:
-
-• Line 557
-
-Writes:
-
-• .screen at lines 1645-1646
-• .files at line 1722
-• .allFiles at line 1901
-• nil in handleFileImporterResult, line 1662
-
-The mode is captured before being cleared.
-
-pendingImportMode
-
-Declaration:
-
-• Line 556
-
-Writes:
-
-• .screen at line 1646
-• .files at line 1723
-• .allFiles at line 1902
-• nil in handleFileImporterResult, line 1661
-• nil from the isImporting binding setter, lines 1865-1868
-
-For ESP-IMPORT-001C, pendingImportMode is cleared before the deferred screen import is processed.
-
-importRefreshID
-
-Declaration:
-
-• Line 564
-
-Used as:
-
-• .id(importRefreshID), line 4110
-
-Changed only by:
-
-• markImportedContentChanged, line 8933
-• markDeletedAllDataChanged, line 8938
-
-The successful-import refresh occurs after the conflict decision and therefore cannot explain the initial missing dialog.
-
-3. What ESP-IMPORT-001C actually changed
-
-The fileImporter completion now calls:
-
-handleFileImporterResult(result)
-
-Line 1291.
-
-handleFileImporterResult:
-
-Lines 1649-1673.
-
-For screen imports it:
-
-1. Captures activeImportMode.
-2. Determines whether the operation is a screen import.
-3. Logs the picker result.
-4. Clears pendingImportListMode.
-5. Clears pendingImportMode.
-6. Clears activeImportMode.
-7. Stores the Result<[URL], Error> in pendingImportedSelection.
-8. Calls schedulePendingImportedSelectionProcessing().
-
-The scheduling function is:
-
-Lines 1682-1700.
-
-It:
-
-1. Captures the staged selection.
-2. Starts an unstructured MainActor Task.
-3. Performs one Task.yield().
-4. Verifies the staged selection ID is still current.
-5. Clears pendingImportedSelection.
-6. Calls handleImportedSelection().
-7. That function eventually assigns pendingImportConflict.
-
-This is not a fixed-time delay.
-
-However, it is not an actual file-picker dismissal callback. The message:
-
-SCREEN_IMPORT_PICKER_DISMISSED
-
-means that the task resumed after one cooperative MainActor yield. It does not prove that the underlying UIKit/UIHosting file-picker presentation controller has completed its dismissal transition.
-
-4. Confirmed presentation risks
-
-Risk 1: Same presentation owner
-
-The confirmationDialog and fileImporter are attached to the same configuredSettingsScreen modifier chain.
-
-The conflict dialog is requested after the fileImporter completion callback, but the fileImporter may still be in its UIKit dismissal lifecycle.
-
-ESP-IMPORT-001C changes the ordering by one MainActor turn, but does not establish an actual dismissal-completion handshake.
-
-Risk 2: Binding state is coupled to conflict data
-
-The dialog uses:
-
-pendingImportConflict != nil
-
-as its presentation binding.
-
-If SwiftUI or the underlying presentation system writes false to the binding, the setter immediately clears pendingImportConflict.
-
-That can discard the conflict before the user makes a decision.
-
-The existing diagnostic at line 1909 can establish whether this happens. The reported diagnostics so far confirm assignment, but do not establish whether the binding setter subsequently receives false.
-
-Risk 3: Multiple presentation modifiers exist on the same host
-
-The same configuredSettingsScreen chain contains:
-
-• A sheet.
-• Multiple full-screen covers.
-• A custom form sheet.
-• Several alerts.
-• The confirmationDialog.
-• The fileImporter.
-• A fileExporter background presenter.
-
-The normal import path does not show evidence that another presentation is active, but any simultaneously active sheet, alert, popover, or custom presentation could compete for presentation ownership.
-
-Risk 4: View identity changes exist below the presentation host
-
-documentTableSection receives:
-
-.id(importRefreshID)
-
-at line 4110.
-
-This is below the configuredSettingsScreen presentation host and is only changed after successful import. It is therefore not the leading explanation for the initial dialog failure.
-
-Risk 5: Deferred task is not tied to view dismissal
-
-The ESP-IMPORT-001C task is unstructured and is not stored in state.
-
-It does not observe:
-
-• UIKit presentation-controller dismissal.
-• SwiftUI fileImporter dismissal completion.
-• A dedicated isPickerPresented transition.
-• An onDismiss callback.
-
-Therefore, the task may still resume while the system file importer is visually or internally dismissing.
-
-5. Why the dialog might fail on the iPad Pro
-
-The current evidence establishes:
-
-• The conflict predicate is true.
-• pendingImportSession is assigned.
-• pendingImportConflict is assigned.
-• The dialog binding getter should therefore evaluate true.
-
-The remaining likely failure is presentation ownership rather than conflict detection.
-
-The strongest explanation is:
-
-1. fileImporter completion is invoked.
-2. ESP-IMPORT-001C clears the fileImporter binding.
-3. Deferred processing resumes after Task.yield().
-4. pendingImportConflict is assigned.
-5. The underlying file-provider/view-service presentation is not fully dismissed on the iPad Pro.
-6. SwiftUI attempts to present confirmationDialog on the same host while the previous presentation is still active or being torn down.
-7. The presentation request is lost or rejected.
-8. The view-service termination warning appears afterward.
-
-The warning is consistent with presentation instability, but it is not independently proven to be causal.
-
-A second possibility is that SwiftUI invokes the importConflictIsPresented setter with false after the conflict is assigned. That would immediately clear pendingImportConflict. The current source can detect this through:
-
-SCREEN_IMPORT_CONFLICT_BINDING_SET isPresented=false
-
-If that message appears on the Pro after SCREEN_IMPORT_CONFLICT_PENDING, it would confirm state invalidation during presentation.
-
-If the setter never logs false, the stronger conclusion is that the presentation request is being rejected or lost while another presentation controller remains active.
-
-6. Older iPadOS findings
-
-Current target settings are:
-
-• iOS deployment target: 17.6
-• Swift version: 5.0
-• SDK: iphoneos27.2
-
-There are no #available checks around:
-
-• fileImporter
-• confirmationDialog
-• the conflict binding
-• the deferred import task
-
-Apple’s current SwiftUI documentation describes both fileImporter and confirmationDialog as presentation modifiers. The source uses supported APIs for the deployment target.
-
-No source-level evidence shows that confirmationDialog is unavailable on iPadOS 17.7.x.
-
-The plausible older-system difference is presentation-engine behavior during overlapping dismissal and presentation transitions, not API availability.
-
-The historical OS versions must not be treated as current, and the source cannot prove the device OS is the cause.
-
-7. Recommended minimal correction
-
-No correction was implemented.
-
-The smallest supported correction to evaluate next is to give the conflict confirmation a presentation owner outside the modifier chain that owns fileImporter.
-
-Recommended scope:
-
-• Keep fileImporter on configuredSettingsScreen.
-• Move only the screen conflict confirmationDialog to the outer SettingsScreen.body or another stable root-level presentation host.
-• Keep pendingImportSession and pendingImportConflict as the source of truth.
-• Preserve the existing Replace, Skip, Stop, and Cancel actions.
-• Do not change conflict detection or filename logic.
-
-A second improvement would be to use a data-driven confirmation presentation tied directly to the pending conflict item, while ensuring that dismissal does not clear the session until the user action is processed.
-
-The current computed Bool binding is more fragile because its false setter clears the conflict object immediately.
-
-A fixed delay should not be used.
-
-8. Regression risks
-
-Moving the dialog host could affect:
-
-• iPhone compact presentation behavior.
-• Interaction with existing alerts.
-• Full-screen covers and sheets.
-• Import started while another modal is active.
-• Multi-file sessions where a second conflict follows the first.
-• Cancel behavior when the dialog is dismissed interactively.
-
-The import session must remain stored until one of the four conflict actions completes.
-
-The .id(importRefreshID) behavior should remain unchanged.
-
-9. Remaining runtime evidence required
-
-The next focused runtime probe should determine whether the binding setter is invoked after conflict assignment.
-
-Required sequence:
-
-• SCREEN_IMPORT_CONFLICT_PENDING
-• SCREEN_IMPORT_CONFLICT_BINDING_SET, if any
-• Any system presentation/view-service termination message
-
-Interpretation:
-
-• If binding setter receives isPresented=false, the conflict state is being cleared during presentation.
-• If no setter transition occurs, the dialog state remains true but presentation is not visibly installed.
-• If the view hierarchy disappears or is recreated, presentation ownership is being lost.
-• If the hierarchy remains stable and the binding remains true, the issue is most likely an OS/presentation-service failure involving simultaneous fileImporter dismissal and confirmationDialog presentation.
-
-Final assessment:
-
-ESP-IMPORT-001C correctly deferred import processing by one MainActor turn, but it did not verify actual picker dismissal. The current evidence still supports a same-host presentation collision as the leading explanation.
+No deployment, launch or Simulator use was performed.

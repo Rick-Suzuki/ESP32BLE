@@ -6037,7 +6037,7 @@ struct SettingsScreen: View {
 
         if let alertMessage {
             renameAlertMessage = alertMessage
-            isCancellingDocumentNameFromOutsideTap = false
+            cancelNameEditing()
             return
         }
 

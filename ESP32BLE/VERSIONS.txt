@@ -1,4 +1,8 @@
 
+V66.50
+case problem fixe Home vs home, Ai.s ve ai.s
+261212 Sat 1929
+
 V66.49
 popup fixed, UI look improved
 261212 Sat 1659

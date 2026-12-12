@@ -3358,7 +3358,12 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         if mainGridButtonMode == .speechActive {
             speakMainGridText("home")
         }
-        _ = selectDocumentNamedFromGrid("home.screen")
+        let requestedFilename = "home.screen"
+        let didSelect = selectDocumentNamedFromGrid(requestedFilename)
+        if !didSelect {
+            alertTitle = "File Not Found"
+            renameAlertMessage = "Couldn't find \(requestedFilename.lowercased())."
+        }
     }
 
     private func goBackToPreviousDocumentFromMainScreenControl() {

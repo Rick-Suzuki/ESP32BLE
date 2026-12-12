@@ -2881,22 +2881,9 @@ struct ContentView: View {
         }
 
         let exactFileURL = documentFiles.first(where: {
-            $0.lastPathComponent.caseInsensitiveCompare(targetFileName) == .orderedSame
+            $0.lastPathComponent == targetFileName
         })
-        let fallbackScreenURL: URL?
-        if exactFileURL == nil,
-           URL(fileURLWithPath: targetFileName).pathExtension.lowercased() == legacyScreenDocumentFileExtension {
-            fallbackScreenURL = documentFiles.first(where: {
-                $0.pathExtension.lowercased() == screenDocumentFileExtension &&
-                    screenDocumentBaseKey(for: $0.lastPathComponent) == screenDocumentBaseKey(for: targetFileName)
-            })
-        } else {
-            fallbackScreenURL = nil
-        }
-
-        let fileURL = exactFileURL ?? fallbackScreenURL
-
-        guard let fileURL else {
+        guard let fileURL = exactFileURL else {
             db("ERROR ContentView.selectDocumentNamedFromGrid failed rawName=\(rawName) current selectedDocumentName=\(selectedDocumentName) new=\(targetFileName) thread=\(Thread.isMainThread ? "main" : "background")")
             return false
         }
@@ -3162,11 +3149,34 @@ struct ContentView: View {
 
         let targetURL = documentsDirectoryURL.appendingPathComponent(targetFileName)
         let isCaseOnlyRename = targetFileName.caseInsensitiveCompare(sourceURL.lastPathComponent) == .orderedSame
-
-        if documentFiles.contains(where: {
-            $0.path != sourceURL.path &&
+        let sourceStandardizedURL = sourceURL.standardizedFileURL
+        let sourceAttributes = try? fileManager.attributesOfItem(atPath: sourceURL.path)
+        let sourceDeviceNumber = sourceAttributes?[.systemNumber] as? NSNumber
+        let sourceFileNumber = sourceAttributes?[.systemFileNumber] as? NSNumber
+        func sameFilesystemItem(_ candidateURL: URL) -> Bool? {
+            let candidateAttributes = try? fileManager.attributesOfItem(atPath: candidateURL.path)
+            guard let sourceDeviceNumber,
+                  let sourceFileNumber,
+                  let candidateDeviceNumber = candidateAttributes?[.systemNumber] as? NSNumber,
+                  let candidateFileNumber = candidateAttributes?[.systemFileNumber] as? NSNumber else {
+                return nil
+            }
+            return sourceDeviceNumber.int64Value == candidateDeviceNumber.int64Value &&
+                sourceFileNumber.int64Value == candidateFileNumber.int64Value
+        }
+        func candidateRepresentsSource(_ candidateURL: URL) -> Bool {
+            if candidateURL.standardizedFileURL == sourceStandardizedURL {
+                return true
+            }
+            return sameFilesystemItem(candidateURL) == true
+        }
+        let matchingCandidates = documentFiles.filter {
             $0.lastPathComponent.caseInsensitiveCompare(targetFileName) == .orderedSame
-        }) {
+        }
+        let collisionCandidates = matchingCandidates.filter {
+            !candidateRepresentsSource($0)
+        }
+        if !collisionCandidates.isEmpty {
             return (nil, "A file with that name already exists.")
         }
 
