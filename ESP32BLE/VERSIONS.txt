@@ -1,3 +1,8 @@
+
+V66.49
+popup fixed, UI look improved
+261212 Sat 1659
+
 V66.48
 investigate iPadPro failure input file
 261212 Sat 1555

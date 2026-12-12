@@ -812,13 +812,17 @@ struct SettingsScreen: View {
     private var screenImportConflictOverlay: some View {
         if isImportConflictDialogPresented,
            let conflict = pendingImportConflict {
+            let conflictButtonWidth: CGFloat = 200
+            let conflictButtonLabelHeight: CGFloat = 20
+            let conflictButtonHeight: CGFloat = 36
+
             ZStack {
                 Color.black.opacity(0.45)
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
                     .accessibilityHidden(true)
 
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 12) {
                     Text("Screen Already Exists")
                         .font(.headline)
                         .foregroundStyle(.white)
@@ -828,35 +832,46 @@ struct SettingsScreen: View {
                         .foregroundStyle(.white)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    VStack(spacing: 10) {
-                        Button("Replace Existing") {
+                    VStack(alignment: .center, spacing: 8) {
+                        Button {
                             print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_ACTION action=replace filename=\(conflict.fileName)")
                             resolvePendingImportConflictByReplacing()
+                        } label: {
+                            Text("Replace Existing")
+                                .frame(width: conflictButtonWidth, height: conflictButtonLabelHeight)
                         }
                         .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.roundedRectangle(radius: 8))
+                        .frame(width: conflictButtonWidth, height: conflictButtonHeight)
 
-                        Button("Skip This File") {
+                        Button {
                             print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_ACTION action=skip filename=\(conflict.fileName)")
                             resolvePendingImportConflictBySkipping()
+                        } label: {
+                            Text("Skip This File")
+                                .frame(width: conflictButtonWidth, height: conflictButtonLabelHeight)
                         }
                         .buttonStyle(.bordered)
+                        .buttonBorderShape(.roundedRectangle(radius: 8))
+                        .frame(width: conflictButtonWidth, height: conflictButtonHeight)
 
-                        Button("Stop Import", role: .destructive) {
-                            print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_ACTION action=stop filename=\(conflict.fileName)")
-                            cancelPendingImportSession()
-                        }
-                        .buttonStyle(.bordered)
-
-                        Button("Cancel", role: .cancel) {
+                        Button(role: .destructive) {
                             print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_ACTION action=cancel filename=\(conflict.fileName)")
                             cancelPendingImportSession()
+                        } label: {
+                            Text("Cancel")
+                                .frame(width: conflictButtonWidth, height: conflictButtonLabelHeight)
                         }
                         .buttonStyle(.bordered)
+                        .buttonBorderShape(.roundedRectangle(radius: 8))
+                        .frame(width: conflictButtonWidth, height: conflictButtonHeight)
                     }
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, alignment: .center)
                 }
-                .padding(22)
-                .frame(maxWidth: isPad ? 460 : 340)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 16)
+                .frame(width: isPad ? 330 : nil)
+                .frame(maxWidth: isPad ? 330 : 340)
                 .background(Color(white: 0.12))
                 .clipShape(.rect(cornerRadius: 14))
                 .overlay {
