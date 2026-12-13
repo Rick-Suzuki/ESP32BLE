@@ -6,7 +6,7 @@ struct SpeechSubstitutionRule {
 }
 
 enum SpeechSubstitutions {
-    static let fileName = "SpeechSubstitutions.txt"
+    static let fileName = "00_SpeechSubstitutions.txt"
 
     static let defaultContents = """
     // Speech Recognition Substitutions

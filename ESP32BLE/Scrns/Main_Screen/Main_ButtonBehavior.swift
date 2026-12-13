@@ -475,12 +475,15 @@ extension MainScreen {
         let alternateDisplayText = effectiveAlternateDisplayText(for: entry, defaultMIDIChannel: defaultMIDIChannel)
 
         guard entry.displayUsesAlternateText || commandDefaultLabel != nil else {
+            if displayMode == .left {
+                return displayKeyboardModifierSymbols(in: displayText(from: entry.primaryDisplayText))
+            }
             return displayText(from: rawLineWithoutHiddenMetadata(entry))
         }
 
         switch displayMode {
         case .left:
-            return displayText(from: entry.primaryDisplayText)
+            return displayKeyboardModifierSymbols(in: displayText(from: entry.primaryDisplayText))
         case .right:
             return displayText(from: alternateDisplayText)
         case .last:
@@ -494,6 +497,72 @@ extension MainScreen {
         text
             .replacingOccurrences(of: "\\n", with: "\n")
             .replacingOccurrences(of: "\\t", with: "\t")
+    }
+
+    private func displayKeyboardModifierSymbols(in text: String) -> String {
+        let modifierSymbols = [
+            "ct": "⌃",
+            "ctl": "⌃",
+            "op": "⌥",
+            "sh": "⇧",
+            "cm": "⌘"
+        ]
+        let components = text.components(separatedBy: ":")
+        var displayedComponents: [String] = []
+        var modifierSymbolsForNextKey = ""
+        var pendingModifierComponents: [String] = []
+
+        for component in components {
+            let token = component.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let modifierSymbol = modifierSymbols[token.lowercased()] {
+                modifierSymbolsForNextKey += modifierSymbol
+                pendingModifierComponents.append(component)
+                continue
+            }
+
+            if !modifierSymbolsForNextKey.isEmpty {
+                if isDisplayKeyboardKeyToken(token) {
+                    displayedComponents.append(modifierSymbolsForNextKey + component)
+                    modifierSymbolsForNextKey = ""
+                    pendingModifierComponents.removeAll()
+                    continue
+                }
+
+                displayedComponents.append(contentsOf: pendingModifierComponents)
+                modifierSymbolsForNextKey = ""
+                pendingModifierComponents.removeAll()
+            }
+
+            displayedComponents.append(component)
+        }
+
+        if !pendingModifierComponents.isEmpty {
+            displayedComponents.append(contentsOf: pendingModifierComponents)
+        }
+
+        return displayedComponents.joined(separator: ":")
+    }
+
+    private func isDisplayKeyboardKeyToken(_ token: String) -> Bool {
+        guard !token.isEmpty, !token.contains(where: { $0.isWhitespace || $0.isNewline }) else {
+            return false
+        }
+
+        let uppercaseToken = token.uppercased()
+        if uppercaseToken.hasPrefix("F"), uppercaseToken.dropFirst().allSatisfy({ $0.isNumber }) {
+            return true
+        }
+
+        let namedKeys: Set<String> = [
+            "SP", "ESC", "RET", "BS", "TAB", "UP", "DOWN", "LEFT", "RIGHT",
+            ".SP", ".ESC", ".RET", ".BS", ".TAB", ".UP", ".DOWN", ".LEFT", ".RIGHT",
+            ".CTA", ".CTC", ".CTV", ".CTX", ".MA", ".MC", ".MV", ".MX"
+        ]
+        if namedKeys.contains(uppercaseToken) {
+            return true
+        }
+
+        return token.count == 1
     }
 
     func displayTextAfterLastColon(in text: String) -> String {
@@ -2547,7 +2616,9 @@ extension MainScreen {
         backgroundOpacity: Double,
         defaultMIDIChannel: Int
     ) -> some View {
-        let leftTitle = displayText(from: entry.primaryDisplayText)
+        let leftTitle = displayMode == .left
+            ? displayKeyboardModifierSymbols(in: displayText(from: entry.primaryDisplayText))
+            : displayText(from: entry.primaryDisplayText)
         let rightTitle = displayText(from: effectiveAlternateDisplayText(for: entry, defaultMIDIChannel: defaultMIDIChannel))
         let title = buttonTitle(for: entry, defaultMIDIChannel: defaultMIDIChannel)
         let automaticMIDILabel = automaticMIDILabel(

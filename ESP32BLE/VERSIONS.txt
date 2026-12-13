@@ -1,4 +1,8 @@
 
+V66.52
+Codex Prompt — ESP-CMD-DISPLAY-001C
+261213 Sun 1019
+
 V66.51
 zip/rename tested - OK
 261213 Sun 0927

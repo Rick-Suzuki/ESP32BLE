@@ -1,83 +1,74 @@
-ESP-IMPORT-002A — COMPLETION REPORT
+ESP-CMD-DISPLAY-001D — IMPLEMENTATION REPORT
 
-1. Exact files modified
+1. Exact code change
 
-ESP32BLE/ESP32BLE/Scrns/Set_Screen/Set_Screen.swift
+Updated mainGridButtonLabel(...) in:
 
-ContentView.swift and Main_Screen.swift were not modified.
+ESP32BLE/Scrns/Main_Screen/Main_ButtonBehavior.swift
 
-2. Diagnostic statements removed
+The leftTitle value now uses the existing formatter only when:
 
-25 temporary SCREEN_IMPORT_* print statements were removed, including diagnostics for:
+displayMode == .left
 
-Import start.
+For all other display modes, it retains the original displayText(from:) behavior.
 
-Picker results and selected URLs.
+2. Files modified
 
-Picker dismissal.
+ESP32BLE/Scrns/Main_Screen/Main_ButtonBehavior.swift
 
-Selection validation.
+No other files were modified for this task.
 
-Conflict detection.
+3. Bypassed paths corrected
 
-Conflict presentation state.
+Special rendering paths now receive formatted leftTitle text in Command mode, including buttons with:
 
-Replace, Skip and Cancel actions.
+• Symbols
+• Emojis
+• MIDI labels
+• Widget-related rendering
+• Other special button metadata
 
-Import continuation.
+Main_ButtonLabelView.swift was not modified.
 
-File results.
+4. Other display modes
 
-Import completion.
+Button mode remains unchanged.
 
-3. Diagnostic-only helpers and variables removed
+Btn Text mode remains unchanged.
 
-Removed:
+All mode remains unchanged.
 
-logScreenImportPickerResult() and its call.
+Button text, images, symbols, geometry, wrapping, and font behavior remain unchanged.
 
-Temporary filename and URL logging variables.
+5. Execution and storage
 
-Temporary completion-status variables.
+The existing modifier formatter was not changed.
 
-Empty import-mode branches left solely around diagnostics.
+Stored commands were not changed.
 
-The ordinary import-processing state and filesystem checks remain.
+Command parsing, execution, keyboard transmission, screen loading, and screen saving were not changed.
 
-4. Diagnostics deliberately retained
+Soft Editor, Smart Editor, and Keyboard screen code were not changed.
 
-Existing db("IMPORT_TRACE") and db("IMPORT_CONFLICT") messages remain because they provide normal error and failure reporting.
+6. Verification
 
-Unrelated Settings, sound, template, editor and other diagnostics remain.
+The corrected path now applies the formatter to examples such as:
 
-No global 🐞 cleanup was performed.
+ct:F16 -> ⌃F16
+cm:F17 -> ⌘F17
+sh:F20 -> ⇧F20
+ct:sh:F17 -> ⌃⇧F17
+ct:sh:cm:F15 -> ⌃⇧⌘F15
+ct:op:F20 -> ⌃⌥F20
 
-5. Functional behavior
+Existing ordinary rendering continues to use the existing formatted title path.
 
-ZIP reading, extraction, enumeration, conflict detection, filename handling, Replace, Skip, Cancel, continuation, completion, configuration import, backup/restore and export logic remain unchanged.
+7. Build result
 
-6. Confirmation overlay
-
-The in-app conflict overlay was not redesigned or behaviorally changed. Its layout and action handlers remain intact.
-
-Only temporary logging and empty diagnostic scaffolding were removed.
-
-7. Verification
-
-Requested SCREEN_IMPORT_* markers remaining: 0.
-
-Temporary helper references remaining: 0.
-
-Diff check completed without errors.
-
-8. Build result
-
-The existing project and scheme built successfully.
+The existing Xcode project and scheme built successfully.
 
 Build errors: none.
 
-No deployment, launch or Simulator use was performed.
+The app was not launched, deployed, or run in Simulator.
 
-9. Unexpected findings
-
-No unexpected functional changes or build issues were found.
+No Git operations were performed.
