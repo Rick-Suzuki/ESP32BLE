@@ -834,7 +834,6 @@ struct SettingsScreen: View {
 
                     VStack(alignment: .center, spacing: 8) {
                         Button {
-                            print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_ACTION action=replace filename=\(conflict.fileName)")
                             resolvePendingImportConflictByReplacing()
                         } label: {
                             Text("Replace Existing")
@@ -845,7 +844,6 @@ struct SettingsScreen: View {
                         .frame(width: conflictButtonWidth, height: conflictButtonHeight)
 
                         Button {
-                            print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_ACTION action=skip filename=\(conflict.fileName)")
                             resolvePendingImportConflictBySkipping()
                         } label: {
                             Text("Skip This File")
@@ -856,7 +854,6 @@ struct SettingsScreen: View {
                         .frame(width: conflictButtonWidth, height: conflictButtonHeight)
 
                         Button(role: .destructive) {
-                            print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_ACTION action=cancel filename=\(conflict.fileName)")
                             cancelPendingImportSession()
                         } label: {
                             Text("Cancel")
@@ -883,9 +880,6 @@ struct SettingsScreen: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
-            .onAppear {
-                print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_OVERLAY visible=true filename=\(conflict.fileName)")
-            }
         }
     }
 
@@ -1705,7 +1699,6 @@ struct SettingsScreen: View {
 
     private func beginScreenImport() {
         ButtonClickFeedback.playIfEnabled()
-        print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_BEGIN mode=screen currentActiveMode=\(String(describing: activeImportMode))")
         importConflictApplyToAll = false
         activeImportMode = .screen
         pendingImportMode = .screen
@@ -1715,11 +1708,6 @@ struct SettingsScreen: View {
         let importMode = activeImportMode
         let shouldDeferScreenImport = isScreenImportMode(
             importMode,
-            pendingMode: pendingImportMode
-        )
-        logScreenImportPickerResult(
-            result,
-            importMode: importMode,
             pendingMode: pendingImportMode
         )
         pendingImportListMode = nil
@@ -1756,29 +1744,10 @@ struct SettingsScreen: View {
             }
 
             self.pendingImportedSelection = nil
-            print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_PICKER_DISMISSED processing=true")
             self.handleImportedSelection(
                 pendingImportedSelection.result,
                 importMode: pendingImportedSelection.importMode
             )
-        }
-    }
-
-    private func logScreenImportPickerResult(
-        _ result: Result<[URL], Error>,
-        importMode: SettingsImportMode?,
-        pendingMode: SettingsImportMode?
-    ) {
-        guard importMode == .screen || pendingMode == .screen else { return }
-
-        switch result {
-        case .success(let urls):
-            print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_PICKER_RESULT success=true urlCount=\(urls.count) mode=\(String(describing: importMode))")
-            for url in urls {
-                print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_PICKER_URL filename=\(url.lastPathComponent) extension=\(url.pathExtension)")
-            }
-        case .failure(let error):
-            print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_PICKER_RESULT success=false urlCount=0 mode=\(String(describing: importMode)) error=\(error.localizedDescription)")
         }
     }
 
@@ -1971,7 +1940,6 @@ struct SettingsScreen: View {
         Binding(
             get: { isImportConflictDialogPresented },
             set: { isPresented in
-                print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_BINDING_SET isPresented=\(isPresented) dialogState=\(isImportConflictDialogPresented) pendingConflict=\(pendingImportConflict != nil)")
                 isImportConflictDialogPresented = isPresented
                 guard !isPresented else { return }
 
@@ -7217,23 +7185,14 @@ struct SettingsScreen: View {
 
     private func handleImportedSelection(_ result: Result<[URL], Error>, importMode: SettingsImportMode?) {
         guard case let .success(urls) = result else {
-            if importMode == .screen, case let .failure(error) = result {
-                print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_SELECTION accepted=false reason=picker_failure mode=screen documentsAvailable=unknown pendingSessionCreated=false error=\(error.localizedDescription)")
-            }
             return
         }
 
         guard let importMode else {
-            print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_SELECTION accepted=false reason=missing_import_mode mode=nil documentsAvailable=unknown pendingSessionCreated=false")
             return
         }
 
-        let isScreenImport = importMode == .screen
-
         guard let directoryURL = currentDocumentsDirectoryURL else {
-            if isScreenImport {
-                print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_SELECTION accepted=false reason=missing_documents_directory mode=screen documentsAvailable=false pendingSessionCreated=false")
-            }
             db("IMPORT_TRACE rejected reason=missing_documents_directory")
             return
         }
@@ -7241,7 +7200,6 @@ struct SettingsScreen: View {
         switch importMode {
         case .screen:
             guard !screenImportSelectionContainsFullBackup(urls) else {
-                print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_SELECTION accepted=false reason=full_backup_selected mode=screen documentsAvailable=true pendingSessionCreated=false")
                 renameAlertMessage = settingsFullBackupImportRejectedMessage
                 return
             }
@@ -7252,7 +7210,6 @@ struct SettingsScreen: View {
                 remainingURLs: urls,
                 selectedConfigURLsByName: selectedScreenConfigURLsByName(from: urls)
             )
-            print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_SELECTION accepted=true reason=validated mode=screen documentsAvailable=true pendingSessionCreated=true urlCount=\(urls.count)")
             processPendingImportSession(session)
         case .files:
             do {
@@ -7538,8 +7495,6 @@ struct SettingsScreen: View {
     private func processPendingImportSession(_ session: PendingImportSession) {
         var session = session
         processTemplateRestorePairs(session: &session)
-        if session.importMode == .allFiles {
-        }
 
         while !session.remainingURLs.isEmpty {
             let sourceURL = session.remainingURLs.removeFirst()
@@ -7548,9 +7503,6 @@ struct SettingsScreen: View {
             let targetFileName = sourceURL.lastPathComponent
             let targetFileNameKey = targetFileName.lowercased()
             let targetURL = session.directoryURL.appendingPathComponent(targetFileName)
-            if session.importMode == .allFiles {
-            }
-
             if session.importMode == .allFiles,
                session.skipFileNameKeys.contains(targetFileNameKey) {
                 continue
@@ -7629,9 +7581,6 @@ struct SettingsScreen: View {
             }
 
             if isScreenDocumentFileExtension(pathExtension) {
-                let cachedFilenameExists = session.existingFileNames.contains(targetFileNameKey)
-                let destinationExists = FileManager.default.fileExists(atPath: targetURL.path)
-                print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_CHECK filename=\(targetFileName) extension=\(pathExtension) normalizedKey=\(targetFileNameKey) cachedExists=\(cachedFilenameExists) destinationExists=\(destinationExists) conflictDetected=\(cachedFilenameExists || destinationExists)")
                 if session.existingFileNames.contains(targetFileNameKey) ||
                     FileManager.default.fileExists(atPath: targetURL.path) {
                     if applyPendingImportConflictIfNeeded(
@@ -7831,14 +7780,9 @@ struct SettingsScreen: View {
                 continue
             }
 
-            if session.importMode == .screen {
-                print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_FILE_RESULT success=false filename=\(targetFileName) mode=screen reason=unsupported_extension extension=\(pathExtension)")
-            }
             db("IMPORT_TRACE file_rejected filename=\(targetFileName) reason=unsupported_extension extension=\(pathExtension) mode=\(session.importMode)")
         }
 
-        if session.importMode == .allFiles {
-        }
         finishPendingImportSession(session)
     }
 
@@ -7880,12 +7824,6 @@ struct SettingsScreen: View {
     ) {
         session.importedAnything = true
         session.importedFileCount += 1
-        if session.importMode == .screen {
-            print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_FILE_RESULT success=true filename=\(targetURL.lastPathComponent) mode=screen contentKind=\(String(describing: contentKind))")
-        }
-        if session.importMode == .allFiles {
-        }
-
         switch contentKind {
         case .document:
             session.existingFileNames.insert(fileNameKey)
@@ -7943,9 +7881,6 @@ struct SettingsScreen: View {
 
     private func recordImportFailure(fileName: String, error: Error, session: inout PendingImportSession) {
         session.failedFileCount += 1
-        if session.importMode == .screen {
-            print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_FILE_RESULT success=false filename=\(fileName) mode=screen reason=\(error.localizedDescription)")
-        }
         if session.importMode == .allFiles {
             db("IMPORT_FULL_COPY_FAILED filename=\(fileName) error=\(error.localizedDescription)")
         }
@@ -7972,8 +7907,6 @@ struct SettingsScreen: View {
         if let resolution = session.applyToAllResolution {
             switch resolution {
             case .replace:
-                if session.importMode == .allFiles {
-                }
                 importReplacingExistingFile(
                     sourceURL: sourceURL,
                     targetURL: targetURL,
@@ -7982,8 +7915,6 @@ struct SettingsScreen: View {
                     session: &session
                 )
             case .keepBoth:
-                if session.importMode == .allFiles {
-                }
                 importKeepingBothFiles(
                     sourceURL: sourceURL,
                     preferredTargetURL: targetURL,
@@ -7994,8 +7925,6 @@ struct SettingsScreen: View {
             return false
         }
 
-        if session.importMode == .allFiles {
-        }
         pendingImportSession = session
         pendingImportConflict = PendingImportConflict(
             sourceURL: sourceURL,
@@ -8004,7 +7933,6 @@ struct SettingsScreen: View {
             contentKind: contentKind
         )
         isImportConflictDialogPresented = true
-        print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_PENDING filename=\(fileName) mode=\(String(describing: session.importMode)) pendingConflictAssigned=\(pendingImportConflict != nil) returningForDialog=true")
         return true
     }
 
@@ -8015,7 +7943,6 @@ struct SettingsScreen: View {
             return
         }
 
-        print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_ACTION action=replace filename=\(conflict.fileName)")
         isImportConflictDialogPresented = false
         pendingImportConflict = nil
         pendingImportSession = nil
@@ -8024,8 +7951,6 @@ struct SettingsScreen: View {
             session.applyToAllResolution = .replace
         }
 
-        if session.importMode == .allFiles {
-        }
         importReplacingExistingFile(
             sourceURL: conflict.sourceURL,
             targetURL: conflict.targetURL,
@@ -8043,7 +7968,6 @@ struct SettingsScreen: View {
             return
         }
 
-        print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_ACTION action=keep_both filename=\(conflict.fileName)")
         isImportConflictDialogPresented = false
         pendingImportConflict = nil
         pendingImportSession = nil
@@ -8052,8 +7976,6 @@ struct SettingsScreen: View {
             session.applyToAllResolution = .keepBoth
         }
 
-        if session.importMode == .allFiles {
-        }
         importKeepingBothFiles(
             sourceURL: conflict.sourceURL,
             preferredTargetURL: conflict.targetURL,
@@ -8070,7 +7992,6 @@ struct SettingsScreen: View {
             return
         }
 
-        print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_ACTION action=skip filename=\(pendingImportConflict?.fileName ?? "nil")")
         isImportConflictDialogPresented = false
         pendingImportConflict = nil
         pendingImportSession = nil
@@ -8083,7 +8004,6 @@ struct SettingsScreen: View {
             await Task.yield()
             guard !Task.isCancelled else { return }
 
-            print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_CONFLICT_CONTINUE processing=true")
             processPendingImportSession(session)
         }
     }
@@ -8190,8 +8110,6 @@ struct SettingsScreen: View {
             return
         }
 
-        if session.importMode == .allFiles {
-        }
         session.wasCancelled = true
         pendingImportConflict = nil
         pendingImportSession = nil
@@ -8200,7 +8118,6 @@ struct SettingsScreen: View {
 
     private func finishPendingImportSession(_ session: PendingImportSession) {
         isImportConflictDialogPresented = false
-        let hadPendingConflict = pendingImportConflict != nil
         pendingImportConflict = nil
         pendingImportSession = nil
         importConflictApplyToAll = false
@@ -8221,13 +8138,6 @@ struct SettingsScreen: View {
            session.failedFileCount > 0,
            renameAlertMessage == nil {
             renameAlertMessage = "Some files couldn't be imported: \(session.failedFileCount) failed."
-        }
-
-        let completionStatus = session.importedAnything
-            ? "success"
-            : (session.failedFileCount > 0 ? "failure" : "no_import")
-        if session.importMode == .screen {
-            print("🐞 \(ISO8601DateFormatter().string(from: Date())) SCREEN_IMPORT_FINISH mode=screen successfulFileCount=\(session.importedFileCount) failedFileCount=\(session.failedFileCount) conflictState=\(hadPendingConflict) completion=\(completionStatus)")
         }
 
         guard session.importedAnything else { return }

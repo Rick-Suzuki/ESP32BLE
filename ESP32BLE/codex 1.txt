@@ -1,53 +1,83 @@
-ESP-FILES-001F — CURRENT VERIFICATION REPORT
+ESP-IMPORT-002A — COMPLETION REPORT
 
-1. Confirmed cause
+1. Exact files modified
 
-The collision error was returned correctly by renameScreenDocument() and propagated through renameSelectedScreenFile(to:).
+ESP32BLE/ESP32BLE/Scrns/Set_Screen/Set_Screen.swift
 
-commitNameEdit() previously kept the name editor active after an error. The rename could then be submitted again by the keyboard-dismiss observer, allowing a second attempt to replace the correct collision message with “Select a screen first.”
+ContentView.swift and Main_Screen.swift were not modified.
 
-2. Current correction
+2. Diagnostic statements removed
 
-The existing source already contains the correction at:
+25 temporary SCREEN_IMPORT_* print statements were removed, including diagnostics for:
 
-ESP32BLE/ESP32BLE/Scrns/Set_Screen/Set_Screen.swift:6046-6049
+Import start.
 
-The error path now performs:
+Picker results and selected URLs.
 
-renameAlertMessage = alertMessage
-cancelNameEditing()
-return
+Picker dismissal.
 
-No additional edit was made during this verification because the correction was already present.
+Selection validation.
 
-3. Duplicate attempts prevented
+Conflict detection.
 
-cancelNameEditing() closes the editor and clears focus. This makes isEditingDocumentName false before the keyboard-dismiss handler can submit the rename again.
+Conflict presentation state.
 
-4. Collision behavior
+Replace, Skip and Cancel actions.
 
-Genuine collisions remain rejected by renameScreenDocument() with:
+Import continuation.
 
-“A file with that name already exists.”
+File results.
 
-The original and destination screens remain unchanged.
+Import completion.
 
-5. Case-only rename behavior
+3. Diagnostic-only helpers and variables removed
 
-Case-only rename filesystem handling, associated configuration updates and metadata updates remain unchanged.
+Removed:
 
-6. Diagnostics
+logScreenImportPickerResult() and its call.
 
-Existing temporary 🐞 rename diagnostics remain present. No excessive logging was added.
+Temporary filename and URL logging variables.
 
-7. Scope verification
+Temporary completion-status variables.
 
-Home navigation, strict case-sensitive screen lookup, import/export, backups, serialization and the import confirmation overlay were not changed.
+Empty import-mode branches left solely around diagnostics.
+
+The ordinary import-processing state and filesystem checks remain.
+
+4. Diagnostics deliberately retained
+
+Existing db("IMPORT_TRACE") and db("IMPORT_CONFLICT") messages remain because they provide normal error and failure reporting.
+
+Unrelated Settings, sound, template, editor and other diagnostics remain.
+
+No global 🐞 cleanup was performed.
+
+5. Functional behavior
+
+ZIP reading, extraction, enumeration, conflict detection, filename handling, Replace, Skip, Cancel, continuation, completion, configuration import, backup/restore and export logic remain unchanged.
+
+6. Confirmation overlay
+
+The in-app conflict overlay was not redesigned or behaviorally changed. Its layout and action handlers remain intact.
+
+Only temporary logging and empty diagnostic scaffolding were removed.
+
+7. Verification
+
+Requested SCREEN_IMPORT_* markers remaining: 0.
+
+Temporary helper references remaining: 0.
+
+Diff check completed without errors.
 
 8. Build result
 
-The current project and scheme built successfully.
+The existing project and scheme built successfully.
 
 Build errors: none.
 
 No deployment, launch or Simulator use was performed.
+
+9. Unexpected findings
+
+No unexpected functional changes or build issues were found.
