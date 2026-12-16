@@ -1049,5 +1049,14 @@ V66.56
 Stage 2.4 — Add five custom colour cells
 261216 Wed 1426
 
+V66.57
+Stage 2.5A — Custom Colour Picker — Read-only probe
+Stage 2.5B — Double-tap gestures and temporary picker overlay
+Stage 2.5 B.2: Soft Editor crash — Structural simplification
+261216 Wed 1508
+
+
+
+
 
 

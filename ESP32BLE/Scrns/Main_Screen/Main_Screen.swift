@@ -1060,6 +1060,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     // filename insertion. Editor focus, color/keypad/table actions and session invalidation
     // must not dismiss the Tools panel.
     @State private var isSoftEditorAccessoryPaletteVisible = false
+    @State private var smartCustomColorPickerIndex: Int?
+    @State private var smartCustomColorPickerHex = ""
     @State private var smartButtonBrightness = 0.5
     @State private var smartButtonBrightnessBaseHex: String?
     @State private var smartButtonPreviewFontSize = 34.0
@@ -1180,6 +1182,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             }
             .onChange(of: editingSlotIndex) {
                 handleSpeechRecognitionEditingStateChange()
+                dismissSmartCustomColorPicker()
                 if editingSlotIndex != nil {
                     resetDirectionalDeleteState()
                     dismissMainGridActionMenu()
@@ -3693,6 +3696,24 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         .frame(maxWidth: outerMaxWidth, maxHeight: outerMaxHeight, alignment: .topLeading)
         .editorGeometryProbe(.smartView, isEnabled: debugEditorGeometry)
         .ignoresSafeArea(.keyboard)
+        .overlay {
+            smartCustomColorPickerPresentation
+        }
+    }
+
+    private var smartCustomColorPickerPresentation: AnyView {
+        guard let pickerIndex = smartCustomColorPickerIndex else {
+            return AnyView(EmptyView())
+        }
+
+        return AnyView(
+            SmartCustomColorPickerOverlay(
+                index: pickerIndex,
+                originalHex: smartCustomColorPickerHex,
+                onDone: dismissSmartCustomColorPicker,
+                onCancel: dismissSmartCustomColorPicker
+            )
+        )
     }
 
     private func iPhoneSmartEditorPresentation(availableWidth: CGFloat) -> some View {
@@ -4473,40 +4494,40 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
         return Group {
             if isPad {
-                IPadSmartButtonPanel(
-                    debugEditorGeometry: debugEditorGeometry,
-                    brightnessSliderColumn: {
-                        AnyView(smartButtonBrightnessSliderColumn)
-                    },
-                    preview: {
-                        AnyView(smartButtonPreview())
-                    },
-                    clearPreviewBackground: {
-                        AnyView(smartButtonClearPreviewBackground)
-                    },
-                    lowerEditingArea: {
-                        AnyView(
-                            smartButtonLowerEditingArea(editorWidth: resolvedEditorWidth)
-                        )
-                    },
-                    panelBorder: {
-                        AnyView(smartPanelBorder(edges: .all))
-                    }
-                )
+                    IPadSmartButtonPanel(
+                        debugEditorGeometry: debugEditorGeometry,
+                        brightnessSliderColumn: {
+                            AnyView(smartButtonBrightnessSliderColumn)
+                        },
+                        preview: {
+                            AnyView(smartButtonPreview())
+                        },
+                        clearPreviewBackground: {
+                            AnyView(smartButtonClearPreviewBackground)
+                        },
+                        lowerEditingArea: {
+                            AnyView(
+                                smartButtonLowerEditingArea(editorWidth: resolvedEditorWidth)
+                            )
+                        },
+                        panelBorder: {
+                            AnyView(smartPanelBorder(edges: .all))
+                        }
+                    )
             } else {
-                VStack(spacing: 0) {
-                    smartIPhoneButtonPreviewRow(editorWidth: resolvedEditorWidth)
+                    VStack(spacing: 0) {
+                        smartIPhoneButtonPreviewRow(editorWidth: resolvedEditorWidth)
 
-                    smartIPhoneButtonControlRow(editorWidth: resolvedEditorWidth)
+                        smartIPhoneButtonControlRow(editorWidth: resolvedEditorWidth)
 
-                    smartButtonLowerEditingArea(editorWidth: resolvedEditorWidth)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .background(Color.black)
-                .overlay {
-                    smartPanelBorder(edges: [.top, .trailing, .bottom])
-                }
-                .clipped()
+                        smartButtonLowerEditingArea(editorWidth: resolvedEditorWidth)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .background(Color.black)
+                    .overlay {
+                        smartPanelBorder(edges: [.top, .trailing, .bottom])
+                    }
+                    .clipped()
             }
         }
     }
@@ -4670,8 +4691,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     }
 
     private var smartCustomButtonColorSwatches: some View {
-        ForEach(smartCustomButtonSwatchHexColors, id: \.self) { hexColor in
-            smartButtonColorSwatch(hexColor, usesBrightnessAdjustedFill: false, marker: "p")
+        ForEach(Array(smartCustomButtonSwatchHexColors.enumerated()), id: \.offset) { index, hexColor in
+            smartCustomButtonColorSwatch(index: index, hexColor: hexColor)
         }
     }
 
@@ -5041,37 +5062,91 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             // Help text location: btn panel color swatches.
             smartCommandDescription = smartHelpButtonColor
         } label: {
-            ZStack {
-                Color(hex: displayHexColor)
-
-                if let marker {
-                    Text(marker)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .shadow(color: .black.opacity(0.5), radius: 1)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                }
-
-                if normalizedHexColor == "000000" {
-                    Text("black")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                }
-            }
-                .frame(maxWidth: .infinity, minHeight: smartButtonPanelColorCellHeight)
-                .overlay {
-                    Rectangle()
-                        .stroke(Color.white, lineWidth: 1)
-                }
-                .smartIPhoneRightTableVisibleCellHeightReader(isEnabled: !isPad)
-                .editorGeometryProbe(.rightTableVisibleCell, isEnabled: debugEditorGeometry)
+            smartButtonColorSwatchLabel(
+                normalizedHexColor: normalizedHexColor,
+                displayHexColor: displayHexColor,
+                marker: marker
+            )
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Set button color \(hexColor)")
         .editorGeometryProbe(.rightTableCell, isEnabled: debugEditorGeometry)
+    }
+
+    private func smartCustomButtonColorSwatch(index: Int, hexColor: String) -> some View {
+        let normalizedHexColor = hexColor.uppercased()
+
+        return smartButtonColorSwatchLabel(
+            normalizedHexColor: normalizedHexColor,
+            displayHexColor: hexColor,
+            marker: "p"
+        )
+        .contentShape(Rectangle())
+        .gesture(
+            TapGesture(count: 2)
+                .exclusively(before: TapGesture(count: 1))
+                .onEnded { gesture in
+                    switch gesture {
+                    case .first:
+                        presentSmartCustomColorPicker(index: index, hexColor: normalizedHexColor)
+                    case .second:
+                        ButtonClickFeedback.playIfEnabled()
+                        setSmartButtonColor(hexColor)
+                        smartCommandDescription = smartHelpButtonColor
+                    }
+                }
+        )
+        .accessibilityLabel("Set button color \(hexColor)")
+        .accessibilityAddTraits(.isButton)
+        .editorGeometryProbe(.rightTableCell, isEnabled: debugEditorGeometry)
+    }
+
+    private func smartButtonColorSwatchLabel(
+        normalizedHexColor: String,
+        displayHexColor: String,
+        marker: String?
+    ) -> some View {
+        ZStack {
+            Color(hex: displayHexColor)
+
+            if let marker {
+                Text(marker)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.5), radius: 1)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+
+            if normalizedHexColor == "000000" {
+                Text("black")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: smartButtonPanelColorCellHeight)
+        .overlay {
+            Rectangle()
+                .stroke(Color.white, lineWidth: 1)
+        }
+        .smartIPhoneRightTableVisibleCellHeightReader(isEnabled: !isPad)
+        .editorGeometryProbe(.rightTableVisibleCell, isEnabled: debugEditorGeometry)
+    }
+
+    private func presentSmartCustomColorPicker(index: Int, hexColor: String) {
+        guard smartCustomButtonSwatchHexColors.indices.contains(index) else {
+            return
+        }
+
+        smartCustomColorPickerIndex = index
+        smartCustomColorPickerHex = hexColor.uppercased()
+    }
+
+    private func dismissSmartCustomColorPicker() {
+        smartCustomColorPickerIndex = nil
+        smartCustomColorPickerHex = ""
     }
 
     private func smartVerticalSliderLabel(_ text: String) -> some View {
@@ -8872,6 +8947,59 @@ private enum SoftEditorAccessoryCatalog {
         ).filter { url in
             let values = try? url.resourceValues(forKeys: [.isRegularFileKey])
             return values?.isRegularFile == true
+        }
+    }
+}
+
+struct SmartCustomColorPickerOverlay: View {
+    let index: Int
+    let originalHex: String
+    let onDone: () -> Void
+    let onCancel: () -> Void
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                Color.black.opacity(0.6)
+                    .contentShape(Rectangle())
+
+                VStack(spacing: 12) {
+                    Text("Custom Colour \(index + 1)")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.white)
+
+                    Rectangle()
+                        .fill(Color(hex: originalHex))
+                        .frame(maxWidth: .infinity, minHeight: 52, maxHeight: 72)
+                        .overlay {
+                            Rectangle()
+                                .stroke(Color.white, lineWidth: 1)
+                        }
+
+                    Text(originalHex.uppercased())
+                        .font(.system(size: 16, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(.white)
+
+                    HStack(spacing: 12) {
+                        Button("Cancel", action: onCancel)
+                            .buttonStyle(.bordered)
+
+                        Button("Done", action: onDone)
+                            .buttonStyle(.borderedProminent)
+                    }
+                }
+                .padding(16)
+                .frame(
+                    width: min(max(geometry.size.width - 24, 1), 420),
+                    height: min(max(geometry.size.height - 24, 1), 250)
+                )
+                .background(Color(white: 0.12))
+                .overlay {
+                    Rectangle()
+                        .stroke(Color.white, lineWidth: 1)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }
