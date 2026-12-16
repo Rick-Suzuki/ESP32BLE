@@ -1,44 +1,368 @@
-ESP Stage 2.8A completed.
+ESP Stage 2.8B.1 read-only investigation report
 
-Modified file:
+No files were modified.
+
+1. Current picker architecture
+
+File:
+
 ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
 
-Custom markers:
-• Updated smartCustomButtonColorSwatch at lines 5141–5170.
-• Markers now use index + 1.
-• Custom cells display 1, 2, 3, 4 and 5.
-• Stable indices, storage, ordering, dimensions and gestures remain unchanged.
+Presentation state:
 
-Automatic contrast:
-• Updated smartButtonColorSwatchLabel at lines 5170–5194.
-• Foreground colour is calculated from the actual displayed swatch colour.
-• Brightness-adjusted display colours are therefore handled correctly.
-• Existing ESPColorConversion.contrastingTextColor was reused and upgraded.
+Lines 1127–1128
 
-Contrast calculation:
-• Uses standard sRGB linearization.
-• Uses relative luminance coefficients 0.2126, 0.7152 and 0.0722.
-• Compares black and white contrast ratios.
-• Selects the higher-contrast colour.
+• smartCustomColorPickerIndex: Int?
+• smartCustomColorPickerHex: String
 
-BLACK label:
-• Removed the special-case Text("black") presentation.
-• The standard black swatch is now plain black.
-• A custom black swatch displays its numeric marker in white.
-• Underlying black colour handling remains unchanged.
+The presentation host is attached to the main screen at lines 1591–1600.
 
-Preserved:
-• Permanent AppStorage palette storage.
-• Backup and restore integration.
-• Picker interface and tabs.
-• Clipboard copying.
-• Done and Cancel behaviour.
-• Palette ordering and gestures.
-• Brightness behaviour.
-• Existing CUSTOM-COLOR-PROBE diagnostics.
+SmartCustomColorPickerPresentationHost is defined at lines 9035–9063. It uses the optional index to select either EmptyView or SmartCustomColorPickerOverlay.
 
-Verification:
-• Xcode source diagnostics: no issues.
-• Full project build: succeeded.
-• No Main_Screen.swift warnings reported.
-• Physical-device visual testing was not performed.
+The current picker overlay is defined at lines 9073 onward.
+
+2. Current single-colour lifecycle
+
+Double-tap handling:
+
+Lines 5143–5170
+
+• The custom cell retains its stable index.
+• Double-tap calls presentSmartCustomColorPicker(index:hexColor:).
+• Single-tap continues to apply the selected custom colour through setSmartButtonColor.
+
+Presentation:
+
+Lines 5195–5206
+
+• Validates the selected index.
+• Stores the index in smartCustomColorPickerIndex.
+• Stores the selected colour in smartCustomColorPickerHex.
+• The presentation host constructs the picker using that one index and colour.
+
+Picker state:
+
+Lines 9079–9106
+
+The picker currently owns:
+
+• hue
+• saturation
+• brightness
+• selectedHex
+• selectedTab
+
+The picker is initialized from one originalHex value. Its initializer converts the initial RGB value to HSV and initializes selectedHex to the normalized original value.
+
+The last-used tab is stored in the static sessionTab property at lines 9083–9085.
+
+3. Current colour synchronization
+
+Spectrum:
+
+Lines 9161–9170 and 9241 onward.
+
+Hue, saturation and brightness are bindings. Changes call updateSelectedHex.
+
+Palette:
+
+Lines 9171–9175 and 9270 onward.
+
+The palette receives selectedHex and calls setDraftHex when a swatch is selected.
+
+RGB:
+
+Lines 9176–9181 and 9296 onward.
+
+The sliders bind directly to RGB components derived from selectedHex. Slider changes update selectedHex through setDraftRGB.
+
+Shared colour state:
+
+• selectedHex is the current authoritative draft colour.
+• HSV values are derived or updated alongside it.
+• The palette tab compares swatches directly with selectedHex.
+• The hexadecimal preview receives selectedHex.
+• Clipboard copying is therefore already tied to the active draft colour.
+
+4. Current Done and Cancel behaviour
+
+Bottom controls are at lines 9126–9138.
+
+Current layout:
+
+• Cancel
+• Done
+
+Done prints its diagnostic and returns one selectedHex value to MainScreen.
+
+MainScreen handles Done at lines 5208–5225:
+
+• Validates one picker index.
+• Copies the current persistent five-colour palette.
+• Replaces one index.
+• Encodes and writes the complete palette.
+• Dismisses the picker.
+
+Cancel calls dismissSmartCustomColorPicker at lines 5227–5231. It clears presentation state without writing storage.
+
+Editing-context changes also dismiss the picker at lines 1251–1265.
+
+5. Recommended temporary five-colour draft state
+
+The safest design is for SmartCustomColorPickerOverlay to own a temporary five-element draft palette.
+
+Recommended state:
+
+• draftPalette: five normalized hexadecimal strings.
+• activeIndex: current palette index from 0 through 4.
+• Existing hue, saturation, brightness and selectedHex state for the active colour.
+• Existing selectedTab state.
+
+When opening:
+
+• Pass the current validated five-colour palette into the picker.
+• Copy it into draftPalette.
+• Initialize activeIndex from the double-tapped cell.
+• Initialize selectedHex and HSV state from draftPalette[activeIndex].
+
+The persistent AppStorage value must not be copied back or modified during navigation or colour editing.
+
+This keeps the temporary editing session inside the independent picker boundary and avoids adding another persistent or session-level palette source to MainScreen.
+
+6. Recommended active-index ownership
+
+The picker should own the active palette index after presentation.
+
+MainScreen should retain only the optional presentation state required to show or dismiss the picker.
+
+This avoids using the presentation index as both:
+
+• The identity of the displayed overlay.
+• The currently navigated palette item.
+
+Changing the internal activeIndex would then not recreate the presentation host or interfere with the existing AnyView boundary.
+
+The picker would receive:
+
+• Initial palette.
+• Initial active index.
+• Done callback returning all five draft values.
+• Cancel callback.
+
+7. Navigation approach
+
+Add left and right arrow actions inside the existing bottom HStack.
+
+Recommended wraparound logic:
+
+• Left: (activeIndex + 4) modulo 5.
+• Right: (activeIndex + 1) modulo 5.
+
+Navigation should:
+
+• Update activeIndex.
+• Load the corresponding draft hexadecimal value.
+• Recalculate HSV controls from that value.
+• Leave selectedTab unchanged.
+• Keep the picker presented.
+• Avoid calling Done or Cancel.
+
+A separate helper such as loadDraftColour(at:) should update the active colour state in one place.
+
+8. Exact RGB preservation
+
+Navigation must load selectedHex directly from the draft palette value before deriving HSV state.
+
+It should not reconstruct the hexadecimal colour through HSV when merely navigating.
+
+Recommended sequence:
+
+• Read draftPalette[index].
+• Assign that exact six-digit value to selectedHex.
+• Derive hue, saturation and brightness only for control display.
+• Do not write the derived HSV result back to draftPalette.
+
+This preserves exact values for:
+
+• Black.
+• White.
+• Neutral greys.
+• Fully saturated colours.
+• Colours with leading zeroes.
+
+The existing active-colour logic already preserves hue when saturation becomes zero during editing. That behaviour should be retained.
+
+For achromatic colours loaded during navigation, the existing predictable hue fallback of zero is acceptable unless a future requirement needs per-colour hue memory. Navigation itself must not alter the RGB value.
+
+9. Draft updates during editing
+
+When the active colour changes through Spectrum, Palette or RGB:
+
+• Update selectedHex.
+• Update the corresponding draftPalette[activeIndex].
+• Keep the other four draft values unchanged.
+
+When returning to a previously edited colour:
+
+• Load its latest draft value.
+• Restore its current HSV controls.
+• Keep the selected tab unchanged.
+
+Switching tabs should continue to use the same active selectedHex and draft palette without conversion when no colour change occurs.
+
+10. Clipboard feedback
+
+SmartCustomColorSelectedPreview currently owns local Copied feedback state at approximately lines 9339 onward.
+
+Its feedback is already cleared when the supplied hex value changes.
+
+That existing behaviour should handle navigation:
+
+• Navigating to another colour changes selectedHex.
+• The preview receives a new hex value.
+• Copied feedback is cleared.
+• The new colour’s hexadecimal value is shown immediately.
+
+No global timer or new persistent state is required.
+
+11. Proposed bottom-row layout
+
+The existing picker card has:
+
+• Maximum width of 420 points.
+• Horizontal padding of 12 points.
+• Existing bottom HStack spacing of 12.
+• Existing picker dimensions unchanged.
+
+Current picker frame is defined around lines 9140–9147.
+
+Recommended structure:
+
+• Left control group containing left arrow, right arrow and a fixed-width number.
+• Spacer.
+• Right control group containing Cancel and Done.
+
+Conceptually:
+
+Left Arrow, Right Arrow, Number, Spacer, Cancel, Done
+
+The proposed controls should fit within the current 420-point maximum width, especially in landscape.
+
+Recommended details:
+
+• Fixed minimum widths for both arrows.
+• Fixed width for the number, such as enough space for “5”.
+• Preserve existing Cancel and Done button styles.
+• Use a stable number width so the row does not shift between 1 and 5.
+• Avoid adding a second row or changing the picker frame.
+
+Small-screen considerations:
+
+• iPhone landscape is the most constrained supported layout.
+• The arrow controls should use compact labels or system symbols.
+• The number should not use a large font.
+• The right-side buttons may require reduced HStack spacing.
+• Runtime testing is needed to confirm that the combined row does not clip on the smallest supported device.
+
+12. Revised Done path
+
+Done should change from returning one selectedHex value to returning the complete draftPalette.
+
+Recommended sequence:
+
+• Validate that draftPalette contains exactly five entries.
+• Validate every entry as six hexadecimal RGB digits.
+• Preserve the existing order.
+• Encode the complete palette using ESPCustomPaletteStorage.encodedPalette.
+• Perform one write to customButtonPaletteHexColorsData.
+• Dismiss the picker.
+
+The existing storage key, JSON format and shared encoding utility remain unchanged.
+
+Done must not call setSmartButtonColor and must not recolour the current ESP button.
+
+13. Revised Cancel and dismissal behaviour
+
+Cancel should discard the entire picker-owned draftPalette and call the existing dismissal callback.
+
+No persistent write should occur.
+
+Editing-context changes should continue to dismiss the picker. Since draftPalette belongs to the picker view, it will be discarded when the overlay disappears.
+
+Reopening the picker creates a new draft from the current validated persistent palette and the newly selected cell index.
+
+This prevents unfinished changes from leaking into later sessions.
+
+14. Persistence and backup compatibility
+
+No changes are required to:
+
+• customButtonPaletteHexColorsData.
+• The JSON storage representation.
+• Archive.json.
+• Full backup creation.
+• Full backup restoration.
+• Default values.
+
+Done would still write one complete five-element array, so existing backup and restore code remains compatible.
+
+15. Structural complexity risks
+
+The existing architecture should be preserved:
+
+• SmartCustomColorPickerPresentationHost remains unchanged as the presentation boundary.
+• SmartCustomColorPickerOverlay remains an independent concrete view.
+• Spectrum, Palette and RGB remain separate concrete views.
+• MainScreen should receive only the initial palette and callbacks.
+• The full draft palette should not be embedded in the large Soft Editor hierarchy.
+• No new presentation layer is needed.
+
+The main risk is state identity. If the picker is reconstructed when activeIndex changes, HSV and selectedHex state could reset. Keeping activeIndex and draftPalette inside the existing picker overlay avoids changing the presentation identity.
+
+16. Files and functions likely to change
+
+Primary file:
+
+ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
+
+Likely changes:
+
+• smartCustomColorPickerIndex and picker presentation arguments around lines 1127–1128.
+• smartCustomButtonColorSwatch around lines 5143–5170.
+• presentSmartCustomColorPicker around lines 5195–5206.
+• finishSmartCustomColorPicker around lines 5208–5225.
+• SmartCustomColorPickerPresentationHost around lines 9035–9063.
+• SmartCustomColorPickerOverlay around lines 9073 onward.
+• Bottom control HStack around lines 9126–9138.
+• setDraftHex, updateSelectedHex and related active-colour synchronization functions.
+
+No changes should be needed in the storage utility, backup code, ScreenConfig, picker tab views or palette gesture logic except for the callbacks and state supplied to the picker.
+
+17. Recommended implementation sequence
+
+1. Change the picker callback to return a complete draft palette.
+2. Add picker-owned draftPalette and activeIndex state.
+3. Initialize the draft from the validated persistent palette and opening index.
+4. Add a single active-colour loading helper.
+5. Update Spectrum, Palette and RGB changes to write only the active draft index.
+6. Add wrapped left and right navigation.
+7. Preserve selectedTab during navigation.
+8. Update the shared preview and clipboard feedback through selectedHex.
+9. Change Done to encode and save all five colours once.
+10. Verify Cancel and editing-context dismissal discard the entire draft.
+11. Build and perform manual regression testing.
+
+Recommended regression tests:
+
+• Open each custom cell and verify the initial number.
+• Navigate left and right from every index.
+• Verify wraparound in both directions.
+• Edit multiple colours before pressing Done.
+• Return to previously edited colours.
+• Switch tabs while navigating.
+• Press Done without changes and verify exact RGB preservation.
+• Press Cancel after editing several colours.
+• Close the Soft Editor while the picker is active.
+• Verify clipboard contents after navigation.
+• Verify single-tap application after saving.
+• Verify persistent storage and backup/restore remain unchanged.

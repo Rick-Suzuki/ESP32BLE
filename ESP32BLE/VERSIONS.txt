@@ -1078,3 +1078,10 @@ Stage 2.8A — Custom palette numbering and text contrast
 261216 Wed 1812
 
 V66.62
+Stage 2.8B.1 — Multiple custom colour editing probe
+Stage 2.8B.2 — Multiple custom colour editing
+Stage 2.8B.3 — Navigation control refinement
+Stage 2.8B.4 — Final navigation refinement
+Stage 2.8B.5 — Navigation spacing and background removal.
+261216 Wed 1847
+
