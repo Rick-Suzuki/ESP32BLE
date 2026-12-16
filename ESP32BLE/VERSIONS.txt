@@ -1060,5 +1060,13 @@ Stage 2.5C: Functional custom colour picker
 Stage 2.5C.3 — Presentation state correction
 261216 Wed 1538
 
+V66.59
+Stage 2.5D.1 — Layer ordering and dimming mask
 
+
+V66.60
+Stage 2.5D.1A — iPhone palette ordering
+Stage 2.5D.2 — Three-tab colour picker
+Stage 2.5D.2A — RGB simplification and hexadecimal copying
+261216 Wed 1735
 

@@ -1461,13 +1461,6 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
                 iPhoneButtonBrightnessTouchOverlay(containerFrame: containerFrame)
 
-                SmartCustomColorPickerPresentationHost(
-                    index: smartCustomColorPickerIndex,
-                    originalHex: smartCustomColorPickerHex,
-                    onDone: finishSmartCustomColorPicker,
-                    onCancel: dismissSmartCustomColorPicker
-                )
-
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .coordinateSpace(name: mainScreenPopupCoordinateSpaceName)
@@ -1527,6 +1520,16 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         }
         .overlay(alignment: .topLeading) {
             externalKeyboardShortcutLayer
+        }
+        .overlay {
+            SmartCustomColorPickerPresentationHost(
+                index: smartCustomColorPickerIndex,
+                originalHex: smartCustomColorPickerHex,
+                onDone: finishSmartCustomColorPicker,
+                onCancel: dismissSmartCustomColorPicker
+            )
+            .ignoresSafeArea()
+            .zIndex(1000)
         }
     }
 
@@ -4695,8 +4698,11 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             smartVisibilityButton
             smartClearColorButton
             smartRandomColorButton
+            ForEach(Array(smartIPhoneButtonSwatchHexColors.prefix(2)), id: \.self) { hexColor in
+                smartButtonColorSwatch(hexColor, usesBrightnessAdjustedFill: false)
+            }
             smartCustomButtonColorSwatches
-            ForEach(Array(smartIPhoneButtonSwatchHexColors), id: \.self) { hexColor in
+            ForEach(Array(smartIPhoneButtonSwatchHexColors.dropFirst(2)), id: \.self) { hexColor in
                 smartButtonColorSwatch(hexColor, usesBrightnessAdjustedFill: false)
             }
         }
@@ -8994,6 +9000,14 @@ struct SmartCustomColorPickerPresentationHost: View {
     }
 }
 
+private enum SmartCustomColorPickerTab: String, CaseIterable, Identifiable {
+    case spectrum = "Spectrum"
+    case palette = "Palette"
+    case rgb = "RGB"
+
+    var id: String { rawValue }
+}
+
 struct SmartCustomColorPickerOverlay: View {
     let index: Int
     let originalHex: String
@@ -9004,7 +9018,9 @@ struct SmartCustomColorPickerOverlay: View {
     @State private var saturation: Double
     @State private var brightness: Double
     @State private var selectedHex: String
-    @State private var hasChanged = false
+    @State private var selectedTab: SmartCustomColorPickerTab
+
+    private static var sessionTab = SmartCustomColorPickerTab.spectrum
 
     init(
         index: Int,
@@ -9025,6 +9041,7 @@ struct SmartCustomColorPickerOverlay: View {
         _saturation = State(initialValue: hsv.saturation)
         _brightness = State(initialValue: hsv.brightness)
         _selectedHex = State(initialValue: normalizedHex)
+        _selectedTab = State(initialValue: Self.sessionTab)
     }
 
     var body: some View {
@@ -9033,58 +9050,35 @@ struct SmartCustomColorPickerOverlay: View {
                 Color.black.opacity(0.6)
                     .contentShape(Rectangle())
 
-                VStack(spacing: 12) {
-                    Text("Custom Colour \(index + 1)")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.white)
+                VStack(spacing: 8) {
+                    SmartCustomColorPickerTabs(selectedTab: $selectedTab)
 
-                    HStack(spacing: 8) {
-                        smartColourPreview(title: "Original", hex: originalHex)
-                        smartColourPreview(title: "New", hex: selectedHex)
-                    }
-
-                    SmartHueSelector(hue: $hue)
-                        .frame(height: 28)
-                        .onChange(of: hue) {
-                            updateSelectedHex()
+                    activeTabContent
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .onChange(of: selectedTab) {
+                            Self.sessionTab = selectedTab
                         }
 
-                    SmartSaturationBrightnessSelector(
-                        hue: hue,
-                        saturation: $saturation,
-                        brightness: $brightness
-                    )
-                    .frame(maxWidth: .infinity, minHeight: 90, maxHeight: 180)
-                    .onChange(of: saturation) {
-                        updateSelectedHex()
-                    }
-                    .onChange(of: brightness) {
-                        updateSelectedHex()
-                    }
-
-                    Text(selectedHex)
-                        .font(.system(size: 16, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(.white)
+                    SmartCustomColorSelectedPreview(hex: selectedHex)
 
                     HStack(spacing: 12) {
                         Button("Cancel") {
                             print("[CUSTOM-COLOR-PROBE] CANCEL PRESSED index=\(index) hex=\(selectedHex)")
                             onCancel()
                         }
-                            .buttonStyle(.bordered)
+                        .buttonStyle(.bordered)
 
                         Button("Done") {
-                            let resultHex = hasChanged ? selectedHex : originalHex
-                            print("[CUSTOM-COLOR-PROBE] DONE PRESSED index=\(index) hex=\(resultHex)")
-                            onDone(resultHex)
+                            print("[CUSTOM-COLOR-PROBE] DONE PRESSED index=\(index) hex=\(selectedHex)")
+                            onDone(selectedHex)
                         }
-                            .buttonStyle(.borderedProminent)
+                        .buttonStyle(.borderedProminent)
                     }
                 }
-                .padding(16)
+                .padding(12)
                 .frame(
                     width: min(max(geometry.size.width - 24, 1), 420),
-                    height: min(max(geometry.size.height - 24, 1), 250)
+                    height: min(max(geometry.size.height - 24, 1), 420)
                 )
                 .background(Color(white: 0.12))
                 .overlay {
@@ -9102,31 +9096,209 @@ struct SmartCustomColorPickerOverlay: View {
         }
     }
 
-    private func smartColourPreview(title: String, hex: String) -> some View {
-        VStack(spacing: 4) {
-            Text(title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white)
+    @ViewBuilder
+    private var activeTabContent: some View {
+        switch selectedTab {
+        case .spectrum:
+            SmartCustomColorPickerSpectrumTab(
+                hue: $hue,
+                saturation: $saturation,
+                brightness: $brightness,
+                onChange: updateSelectedHex
+            )
+        case .palette:
+            SmartCustomColorPaletteTab(
+                selectedHex: selectedHex,
+                onSelect: setDraftHex
+            )
+        case .rgb:
+            SmartCustomColorRGBTab(
+                red: rgbBinding(component: 0),
+                green: rgbBinding(component: 1),
+                blue: rgbBinding(component: 2)
+            )
+        }
+    }
 
+    private func rgbBinding(component: Int) -> Binding<Double> {
+        Binding(
+            get: {
+                ESPColorConversion.rgbComponents(from: selectedHex)[component]
+            },
+            set: { value in
+                var components = ESPColorConversion.rgbComponents(from: selectedHex)
+                components[component] = min(max(value.rounded(), 0), 255)
+                setDraftRGB(components)
+            }
+        )
+    }
+
+    private func updateSelectedHex() {
+        setDraftHex(ESPColorConversion.hex(from: ESPHSVColor(
+            hue: hue,
+            saturation: saturation,
+            brightness: brightness
+        )))
+    }
+
+    private func setDraftHex(_ hex: String) {
+        guard let normalizedHex = ESPColorConversion.normalizedHex(hex) else {
+            return
+        }
+
+        let nextHSV = ESPColorConversion.hsv(from: normalizedHex)
+        selectedHex = normalizedHex
+        hue = nextHSV.saturation == 0 ? hue : nextHSV.hue
+        saturation = nextHSV.saturation
+        brightness = nextHSV.brightness
+    }
+
+    private func setDraftRGB(_ components: [Double]) {
+        setDraftHex(ESPColorConversion.hex(fromRGB: components))
+    }
+
+}
+
+private struct SmartCustomColorPickerTabs: View {
+    @Binding var selectedTab: SmartCustomColorPickerTab
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(SmartCustomColorPickerTab.allCases) { tab in
+                Button(tab.rawValue) {
+                    selectedTab = tab
+                }
+                .frame(maxWidth: .infinity, minHeight: 30)
+                .background(selectedTab == tab ? Color.white : Color.gray.opacity(0.35))
+                .foregroundStyle(selectedTab == tab ? Color.black : Color.white)
+            }
+        }
+    }
+}
+
+private struct SmartCustomColorPickerSpectrumTab: View {
+    @Binding var hue: Double
+    @Binding var saturation: Double
+    @Binding var brightness: Double
+    let onChange: () -> Void
+
+    var body: some View {
+        VStack(spacing: 8) {
+            SmartHueSelector(hue: $hue)
+                .frame(height: 26)
+                .onChange(of: hue) {
+                    onChange()
+                }
+
+            SmartSaturationBrightnessSelector(
+                hue: hue,
+                saturation: $saturation,
+                brightness: $brightness
+            )
+            .onChange(of: saturation) {
+                onChange()
+            }
+            .onChange(of: brightness) {
+                onChange()
+            }
+        }
+    }
+}
+
+private struct SmartCustomColorPaletteTab: View {
+    let selectedHex: String
+    let onSelect: (String) -> Void
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 8)
+
+    var body: some View {
+        LazyVGrid(columns: columns, spacing: 2) {
+            ForEach(Array(ESPColorConversion.paletteHexColors.enumerated()), id: \.offset) { item in
+                Button {
+                    onSelect(item.element)
+                } label: {
+                    Rectangle()
+                        .fill(Color(hex: item.element))
+                        .aspectRatio(1.8, contentMode: .fit)
+                        .overlay {
+                            Rectangle()
+                                .stroke(item.element == selectedHex ? Color.white : Color.clear, lineWidth: 3)
+                        }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
+private struct SmartCustomColorRGBTab: View {
+    @Binding var red: Double
+    @Binding var green: Double
+    @Binding var blue: Double
+
+    var body: some View {
+        VStack(spacing: 8) {
+            SmartCustomColorRGBSlider(value: $red, tint: .red)
+            SmartCustomColorRGBSlider(value: $green, tint: .green)
+            SmartCustomColorRGBSlider(value: $blue, tint: .blue)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+    }
+}
+
+private struct SmartCustomColorRGBSlider: View {
+    @Binding var value: Double
+    let tint: Color
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Slider(value: $value, in: 0...255, step: 1)
+                .tint(tint)
+            Text("\(Int(value.rounded()))")
+                .foregroundStyle(.white)
+                .monospacedDigit()
+                .frame(width: 44, alignment: .trailing)
+        }
+    }
+}
+
+private struct SmartCustomColorSelectedPreview: View {
+    let hex: String
+    @State private var showingCopied = false
+    @State private var copyGeneration = 0
+
+    var body: some View {
+        Button {
+            UIPasteboard.general.string = "0x\(hex)"
+            showingCopied = true
+            copyGeneration += 1
+        } label: {
             Rectangle()
                 .fill(Color(hex: hex))
-                .frame(maxWidth: .infinity, minHeight: 38, maxHeight: 54)
+                .frame(maxWidth: .infinity, minHeight: 38, maxHeight: 48)
+                .overlay {
+                    Text(showingCopied ? "Copied" : "0x\(hex)")
+                        .font(.system(size: 16, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(ESPColorConversion.contrastingTextColor(for: hex))
+                }
                 .overlay {
                     Rectangle()
                         .stroke(Color.white, lineWidth: 1)
                 }
         }
-    }
-
-    private func updateSelectedHex() {
-        selectedHex = ESPColorConversion.hex(
-            from: ESPHSVColor(
-                hue: hue,
-                saturation: saturation,
-                brightness: brightness
-            )
-        )
-        hasChanged = true
+        .buttonStyle(.plain)
+        .contentShape(Rectangle())
+        .onChange(of: hex) {
+            showingCopied = false
+            copyGeneration += 1
+        }
+        .task(id: copyGeneration) {
+            guard showingCopied else { return }
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            if !Task.isCancelled {
+                showingCopied = false
+            }
+        }
     }
 }
 
@@ -9137,6 +9309,16 @@ private struct ESPHSVColor {
 }
 
 private enum ESPColorConversion {
+    static let paletteHexColors: [String] = [
+        "000000", "242424", "484848", "6C6C6C", "909090", "B4B4B4", "D8D8D8", "FFFFFF",
+        "FFCCCC", "FFE0CC", "FFFFCC", "CCFFCC", "CCFFFF", "CCCCFF", "E6CCFF", "FFCCF2",
+        "FF9999", "FFC299", "FFFF99", "99FF99", "99FFFF", "9999FF", "CC99FF", "FF99DD",
+        "FF6666", "FF9933", "FFFF33", "33CC66", "33CCCC", "3366FF", "9933CC", "FF33CC",
+        "FF0000", "FF8000", "FFFF00", "00CC44", "00CCCC", "004CFF", "8000FF", "FF00CC",
+        "CC0000", "CC6600", "CCCC00", "009933", "009999", "0033CC", "6600CC", "CC0099",
+        "660000", "663300", "666600", "004D1A", "004D4D", "001A66", "330066", "66004D"
+    ]
+
     static func normalizedHex(_ hex: String) -> String? {
         let value = hex.trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: "#", with: "")
@@ -9221,8 +9403,40 @@ private enum ESPColorConversion {
         return String(format: "%02X%02X%02X", redByte, greenByte, blueByte)
     }
 
+    static func rgbComponents(from hex: String) -> [Double] {
+        guard let normalizedHex = normalizedHex(hex),
+              let value = UInt32(normalizedHex, radix: 16) else {
+            return [0, 0, 0]
+        }
+
+        return [
+            Double((value >> 16) & 0xFF),
+            Double((value >> 8) & 0xFF),
+            Double(value & 0xFF)
+        ]
+    }
+
+    static func hex(fromRGB components: [Double]) -> String {
+        let red = Int(min(max(components[safe: 0] ?? 0, 0), 255).rounded())
+        let green = Int(min(max(components[safe: 1] ?? 0, 0), 255).rounded())
+        let blue = Int(min(max(components[safe: 2] ?? 0, 0), 255).rounded())
+        return String(format: "%02X%02X%02X", red, green, blue)
+    }
+
+    static func contrastingTextColor(for hex: String) -> Color {
+        let components = rgbComponents(from: hex)
+        let luminance = (0.299 * components[0]) + (0.587 * components[1]) + (0.114 * components[2])
+        return luminance > 160 ? .black : .white
+    }
+
     private static func clamp(_ value: Double) -> Double {
         min(max(value, 0), 1)
+    }
+}
+
+private extension Array {
+    subscript(safe index: Index) -> Element? {
+        indices.contains(index) ? self[index] : nil
     }
 }
 
