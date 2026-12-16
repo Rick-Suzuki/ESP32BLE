@@ -1055,8 +1055,10 @@ Stage 2.5B — Double-tap gestures and temporary picker overlay
 Stage 2.5 B.2: Soft Editor crash — Structural simplification
 261216 Wed 1508
 
-
-
+V66.58
+Stage 2.5C: Functional custom colour picker
+Stage 2.5C.3 — Presentation state correction
+261216 Wed 1538
 
 
 

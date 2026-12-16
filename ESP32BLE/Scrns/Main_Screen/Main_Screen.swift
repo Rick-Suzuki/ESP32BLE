@@ -362,7 +362,7 @@ private let smartButtonSwatchHexColors = [
 	"007FFF"
 ]
 
-private let smartCustomButtonSwatchHexColors = [
+private static let smartDefaultCustomButtonSwatchHexColors = [
     "385D8A",
     "A63838",
     "36824A",
@@ -1060,6 +1060,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     // filename insertion. Editor focus, color/keypad/table actions and session invalidation
     // must not dismiss the Tools panel.
     @State private var isSoftEditorAccessoryPaletteVisible = false
+    @State private var smartCustomButtonSwatchHexColors = MainScreen.smartDefaultCustomButtonSwatchHexColors
     @State private var smartCustomColorPickerIndex: Int?
     @State private var smartCustomColorPickerHex = ""
     @State private var smartButtonBrightness = 0.5
@@ -1182,6 +1183,10 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             }
             .onChange(of: editingSlotIndex) {
                 handleSpeechRecognitionEditingStateChange()
+                print("[CUSTOM-COLOR-PROBE] EDITING SLOT CHANGED editingSlotIndex=\(String(describing: editingSlotIndex)) pickerIndex=\(String(describing: smartCustomColorPickerIndex))")
+                if smartCustomColorPickerIndex != nil {
+                    print("[CUSTOM-COLOR-PROBE] DISMISS TRIGGER=EDITING CONTEXT CHANGED")
+                }
                 dismissSmartCustomColorPicker()
                 if editingSlotIndex != nil {
                     resetDirectionalDeleteState()
@@ -1455,6 +1460,13 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                 )
 
                 iPhoneButtonBrightnessTouchOverlay(containerFrame: containerFrame)
+
+                SmartCustomColorPickerPresentationHost(
+                    index: smartCustomColorPickerIndex,
+                    originalHex: smartCustomColorPickerHex,
+                    onDone: finishSmartCustomColorPicker,
+                    onCancel: dismissSmartCustomColorPicker
+                )
 
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -3696,24 +3708,6 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         .frame(maxWidth: outerMaxWidth, maxHeight: outerMaxHeight, alignment: .topLeading)
         .editorGeometryProbe(.smartView, isEnabled: debugEditorGeometry)
         .ignoresSafeArea(.keyboard)
-        .overlay {
-            smartCustomColorPickerPresentation
-        }
-    }
-
-    private var smartCustomColorPickerPresentation: AnyView {
-        guard let pickerIndex = smartCustomColorPickerIndex else {
-            return AnyView(EmptyView())
-        }
-
-        return AnyView(
-            SmartCustomColorPickerOverlay(
-                index: pickerIndex,
-                originalHex: smartCustomColorPickerHex,
-                onDone: dismissSmartCustomColorPicker,
-                onCancel: dismissSmartCustomColorPicker
-            )
-        )
     }
 
     private func iPhoneSmartEditorPresentation(availableWidth: CGFloat) -> some View {
@@ -4691,8 +4685,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     }
 
     private var smartCustomButtonColorSwatches: some View {
-        ForEach(Array(smartCustomButtonSwatchHexColors.enumerated()), id: \.offset) { index, hexColor in
-            smartCustomButtonColorSwatch(index: index, hexColor: hexColor)
+        ForEach(Array(smartCustomButtonSwatchHexColors.enumerated()), id: \.offset) { item in
+            smartCustomButtonColorSwatch(index: item.offset, hexColor: item.element)
         }
     }
 
@@ -5088,8 +5082,10 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                 .onEnded { gesture in
                     switch gesture {
                     case .first:
+                        print("[CUSTOM-COLOR-PROBE] DOUBLE TAP index=\(index) hex=\(normalizedHexColor)")
                         presentSmartCustomColorPicker(index: index, hexColor: normalizedHexColor)
                     case .second:
+                        print("[CUSTOM-COLOR-PROBE] SINGLE TAP index=\(index) hex=\(normalizedHexColor)")
                         ButtonClickFeedback.playIfEnabled()
                         setSmartButtonColor(hexColor)
                         smartCommandDescription = smartHelpButtonColor
@@ -5136,15 +5132,32 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     }
 
     private func presentSmartCustomColorPicker(index: Int, hexColor: String) {
+        print("[CUSTOM-COLOR-PROBE] PRESENT REQUEST index=\(index) hex=\(hexColor) paletteCount=\(smartCustomButtonSwatchHexColors.count) currentPickerIndex=\(String(describing: smartCustomColorPickerIndex)) editingSlotIndex=\(String(describing: editingSlotIndex))")
         guard smartCustomButtonSwatchHexColors.indices.contains(index) else {
+            print("[CUSTOM-COLOR-PROBE] PRESENT REJECTED reason=INDEX OUT OF RANGE index=\(index) paletteCount=\(smartCustomButtonSwatchHexColors.count)")
             return
         }
 
+        print("[CUSTOM-COLOR-PROBE] GUARD PASSED")
         smartCustomColorPickerIndex = index
         smartCustomColorPickerHex = hexColor.uppercased()
+        print("[CUSTOM-COLOR-PROBE] PICKER STATE SET index=\(String(describing: smartCustomColorPickerIndex)) hex=\(smartCustomColorPickerHex)")
+    }
+
+    private func finishSmartCustomColorPicker(_ hexColor: String) {
+        guard let pickerIndex = smartCustomColorPickerIndex,
+              smartCustomButtonSwatchHexColors.indices.contains(pickerIndex),
+              let normalizedHex = ESPColorConversion.normalizedHex(hexColor) else {
+            dismissSmartCustomColorPicker()
+            return
+        }
+
+        smartCustomButtonSwatchHexColors[pickerIndex] = normalizedHex
+        dismissSmartCustomColorPicker()
     }
 
     private func dismissSmartCustomColorPicker() {
+        print("[CUSTOM-COLOR-PROBE] DISMISS REQUEST pickerIndex=\(String(describing: smartCustomColorPickerIndex)) hex=\(smartCustomColorPickerHex) editingSlotIndex=\(String(describing: editingSlotIndex))")
         smartCustomColorPickerIndex = nil
         smartCustomColorPickerHex = ""
     }
@@ -8951,11 +8964,68 @@ private enum SoftEditorAccessoryCatalog {
     }
 }
 
+struct SmartCustomColorPickerPresentationHost: View {
+    let index: Int?
+    let originalHex: String
+    let onDone: (String) -> Void
+    let onCancel: () -> Void
+
+    var body: some View {
+        AnyView(presentation)
+    }
+
+    private var presentation: AnyView {
+        print("[CUSTOM-COLOR-PROBE] PRESENTATION EVALUATED pickerIndex=\(String(describing: index)) hex=\(originalHex)")
+        guard let index else {
+            print("[CUSTOM-COLOR-PROBE] PRESENTATION BRANCH=EMPTY")
+            return AnyView(EmptyView())
+        }
+
+        print("[CUSTOM-COLOR-PROBE] PRESENTATION BRANCH=ACTIVE")
+        print("[CUSTOM-COLOR-PROBE] OVERLAY CREATED index=\(index) hex=\(originalHex)")
+        return AnyView(
+            SmartCustomColorPickerOverlay(
+                index: index,
+                originalHex: originalHex,
+                onDone: onDone,
+                onCancel: onCancel
+            )
+        )
+    }
+}
+
 struct SmartCustomColorPickerOverlay: View {
     let index: Int
     let originalHex: String
-    let onDone: () -> Void
+    let onDone: (String) -> Void
     let onCancel: () -> Void
+
+    @State private var hue: Double
+    @State private var saturation: Double
+    @State private var brightness: Double
+    @State private var selectedHex: String
+    @State private var hasChanged = false
+
+    init(
+        index: Int,
+        originalHex: String,
+        onDone: @escaping (String) -> Void,
+        onCancel: @escaping () -> Void
+    ) {
+        let normalizedHex = ESPColorConversion.normalizedHex(originalHex) ?? "000000"
+        let hsv = ESPColorConversion.hsv(from: normalizedHex)
+
+        print("[CUSTOM-COLOR-PROBE] PICKER INIT index=\(index) originalHex=\(normalizedHex) hue=\(hsv.hue) saturation=\(hsv.saturation) brightness=\(hsv.brightness) selectedHex=\(normalizedHex)")
+
+        self.index = index
+        self.originalHex = normalizedHex
+        self.onDone = onDone
+        self.onCancel = onCancel
+        _hue = State(initialValue: hsv.hue)
+        _saturation = State(initialValue: hsv.saturation)
+        _brightness = State(initialValue: hsv.brightness)
+        _selectedHex = State(initialValue: normalizedHex)
+    }
 
     var body: some View {
         GeometryReader { geometry in
@@ -8968,23 +9038,46 @@ struct SmartCustomColorPickerOverlay: View {
                         .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(.white)
 
-                    Rectangle()
-                        .fill(Color(hex: originalHex))
-                        .frame(maxWidth: .infinity, minHeight: 52, maxHeight: 72)
-                        .overlay {
-                            Rectangle()
-                                .stroke(Color.white, lineWidth: 1)
+                    HStack(spacing: 8) {
+                        smartColourPreview(title: "Original", hex: originalHex)
+                        smartColourPreview(title: "New", hex: selectedHex)
+                    }
+
+                    SmartHueSelector(hue: $hue)
+                        .frame(height: 28)
+                        .onChange(of: hue) {
+                            updateSelectedHex()
                         }
 
-                    Text(originalHex.uppercased())
+                    SmartSaturationBrightnessSelector(
+                        hue: hue,
+                        saturation: $saturation,
+                        brightness: $brightness
+                    )
+                    .frame(maxWidth: .infinity, minHeight: 90, maxHeight: 180)
+                    .onChange(of: saturation) {
+                        updateSelectedHex()
+                    }
+                    .onChange(of: brightness) {
+                        updateSelectedHex()
+                    }
+
+                    Text(selectedHex)
                         .font(.system(size: 16, weight: .semibold, design: .monospaced))
                         .foregroundStyle(.white)
 
                     HStack(spacing: 12) {
-                        Button("Cancel", action: onCancel)
+                        Button("Cancel") {
+                            print("[CUSTOM-COLOR-PROBE] CANCEL PRESSED index=\(index) hex=\(selectedHex)")
+                            onCancel()
+                        }
                             .buttonStyle(.bordered)
 
-                        Button("Done", action: onDone)
+                        Button("Done") {
+                            let resultHex = hasChanged ? selectedHex : originalHex
+                            print("[CUSTOM-COLOR-PROBE] DONE PRESSED index=\(index) hex=\(resultHex)")
+                            onDone(resultHex)
+                        }
                             .buttonStyle(.borderedProminent)
                     }
                 }
@@ -9000,6 +9093,204 @@ struct SmartCustomColorPickerOverlay: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onAppear {
+                print("[CUSTOM-COLOR-PROBE] PICKER APPEARED index=\(index) hex=\(originalHex)")
+            }
+            .onDisappear {
+                print("[CUSTOM-COLOR-PROBE] PICKER DISAPPEARED index=\(index) hex=\(originalHex)")
+            }
+        }
+    }
+
+    private func smartColourPreview(title: String, hex: String) -> some View {
+        VStack(spacing: 4) {
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white)
+
+            Rectangle()
+                .fill(Color(hex: hex))
+                .frame(maxWidth: .infinity, minHeight: 38, maxHeight: 54)
+                .overlay {
+                    Rectangle()
+                        .stroke(Color.white, lineWidth: 1)
+                }
+        }
+    }
+
+    private func updateSelectedHex() {
+        selectedHex = ESPColorConversion.hex(
+            from: ESPHSVColor(
+                hue: hue,
+                saturation: saturation,
+                brightness: brightness
+            )
+        )
+        hasChanged = true
+    }
+}
+
+private struct ESPHSVColor {
+    var hue: Double
+    var saturation: Double
+    var brightness: Double
+}
+
+private enum ESPColorConversion {
+    static func normalizedHex(_ hex: String) -> String? {
+        let value = hex.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "#", with: "")
+            .uppercased()
+
+        guard value.count == 6,
+              value.allSatisfy({ $0.isHexDigit }),
+              UInt32(value, radix: 16) != nil else {
+            return nil
+        }
+
+        return value
+    }
+
+    static func hsv(from hex: String) -> ESPHSVColor {
+        guard let normalizedHex = normalizedHex(hex),
+              let value = UInt32(normalizedHex, radix: 16) else {
+            return ESPHSVColor(hue: 0, saturation: 0, brightness: 0)
+        }
+
+        let red = Double((value >> 16) & 0xFF) / 255
+        let green = Double((value >> 8) & 0xFF) / 255
+        let blue = Double(value & 0xFF) / 255
+        let maximum = max(red, green, blue)
+        let minimum = min(red, green, blue)
+        let delta = maximum - minimum
+
+        let saturation = maximum == 0 ? 0 : delta / maximum
+        let hue: Double
+
+        if delta == 0 {
+            hue = 0
+        } else if maximum == red {
+            hue = ((green - blue) / delta).truncatingRemainder(dividingBy: 6) / 6
+        } else if maximum == green {
+            hue = ((blue - red) / delta + 2) / 6
+        } else {
+            hue = ((red - green) / delta + 4) / 6
+        }
+
+        return ESPHSVColor(
+            hue: clamp(hue >= 0 ? hue : hue + 1),
+            saturation: clamp(saturation),
+            brightness: clamp(maximum)
+        )
+    }
+
+    static func hex(from hsv: ESPHSVColor) -> String {
+        let hue = clamp(hsv.hue)
+        let saturation = clamp(hsv.saturation)
+        let brightness = clamp(hsv.brightness)
+
+        let red: Double
+        let green: Double
+        let blue: Double
+
+        if saturation == 0 {
+            red = brightness
+            green = brightness
+            blue = brightness
+        } else {
+            let scaledHue = hue * 6
+            let sector = Int(floor(scaledHue)) % 6
+            let fraction = scaledHue - floor(scaledHue)
+            let p = brightness * (1 - saturation)
+            let q = brightness * (1 - fraction * saturation)
+            let t = brightness * (1 - (1 - fraction) * saturation)
+
+            switch sector {
+            case 0: (red, green, blue) = (brightness, t, p)
+            case 1: (red, green, blue) = (q, brightness, p)
+            case 2: (red, green, blue) = (p, brightness, t)
+            case 3: (red, green, blue) = (p, q, brightness)
+            case 4: (red, green, blue) = (t, p, brightness)
+            default: (red, green, blue) = (brightness, p, q)
+            }
+        }
+
+        let redByte = Int((clamp(red) * 255).rounded())
+        let greenByte = Int((clamp(green) * 255).rounded())
+        let blueByte = Int((clamp(blue) * 255).rounded())
+        return String(format: "%02X%02X%02X", redByte, greenByte, blueByte)
+    }
+
+    private static func clamp(_ value: Double) -> Double {
+        min(max(value, 0), 1)
+    }
+}
+
+private struct SmartHueSelector: View {
+    @Binding var hue: Double
+
+    private let colours: [Color] = [
+        .red, .yellow, .green, .cyan, .blue, .purple, .red
+    ]
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                LinearGradient(
+                    colors: colours,
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 5))
+
+                Circle()
+                    .fill(Color.white)
+                    .overlay(Circle().stroke(Color.black, lineWidth: 2))
+                    .frame(width: 18, height: 18)
+                    .offset(x: hue * max(geometry.size.width - 18, 0))
+            }
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        hue = min(max(value.location.x / max(geometry.size.width, 1), 0), 1)
+                    }
+            )
+        }
+    }
+}
+
+private struct SmartSaturationBrightnessSelector: View {
+    let hue: Double
+    @Binding var saturation: Double
+    @Binding var brightness: Double
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .topLeading) {
+                Color(hue: hue, saturation: 1, brightness: 1)
+                LinearGradient(colors: [.white, .clear], startPoint: .leading, endPoint: .trailing)
+                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+
+                Circle()
+                    .fill(Color.clear)
+                    .overlay(Circle().stroke(Color.white, lineWidth: 2))
+                    .overlay(Circle().stroke(Color.black, lineWidth: 1))
+                    .frame(width: 20, height: 20)
+                    .offset(
+                        x: saturation * max(geometry.size.width - 20, 0),
+                        y: (1 - brightness) * max(geometry.size.height - 20, 0)
+                    )
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 5))
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        saturation = min(max(value.location.x / max(geometry.size.width, 1), 0), 1)
+                        brightness = min(max(1 - value.location.y / max(geometry.size.height, 1), 0), 1)
+                    }
+            )
         }
     }
 }

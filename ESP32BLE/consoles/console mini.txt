@@ -9,19 +9,39 @@ No Previews JIT entry point found.
 Gave PreviewsInjection a chance to run and it returned, continuing with debug dylib.
 Looking for main entry point.
 Opening debug dylib with '@rpath/ESP32BLE.debug.dylib'
-Debug dylib handle: 0x748e1010
+Debug dylib handle: 0x748e55a0
 No entry point found. Checking for alias.
 Calling provided entry point.
 Update the Info.plist: Support for all orientations will soon be required.
 [BLE-CONNECT-PROBE] 🐞 t=0.000s scan stop requested reason=stop() activePeripheralUUID=nil discoveredDeviceCount=0
-API MISUSE: <CBCentralManager: 0x1141b0300> can only accept this command while in the powered on state
-[BLE-CONNECT-PROBE] 🐞 t=0.001s scanning stopped
-[BLE-CONNECT-PROBE] 🐞 t=0.001s state isConnected previous=false new=false activePeripheralUUID=nil attempt=0
-🐞 2026-12-16T06:03:01Z SETTINGS TOOLBAR MAIN TAP mode=files
-🐞 2026-12-16T06:03:01Z SETTINGS TOOLBAR MAIN ACTION INVOKED
-UITextView 0x114eb4c00 is switching to TextKit 1 compatibility mode because its layoutManager was accessed. Break on void _UITextViewEnablingCompatibilityMode(UITextView *__strong, BOOL) to debug.
-<0x1141e1e00> Gesture: System gesture gate timed out.
-UITextView 0x114eb4c00 is switching to TextKit 1 compatibility mode because its layoutManager was accessed. Break on void _UITextViewEnablingCompatibilityMode(UITextView *__strong, BOOL) to debug.
-<0x1141e1e00> Gesture: System gesture gate timed out.
-<0x1141e1e00> Gesture: System gesture gate timed out.
-<0x1141e1e00> Gesture: System gesture gate timed out.
+API MISUSE: <CBCentralManager: 0x105ca0100> can only accept this command while in the powered on state
+[BLE-CONNECT-PROBE] 🐞 t=0.000s scanning stopped
+[BLE-CONNECT-PROBE] 🐞 t=0.000s state isConnected previous=false new=false activePeripheralUUID=nil attempt=0
+Hang detected: 0.57s (overlaps extended launch)
+Hang detected: 0.49s (overlaps extended launch)
+🐞 2026-12-16T06:25:53Z SETTINGS TOOLBAR MAIN TAP mode=files
+🐞 2026-12-16T06:25:53Z SETTINGS TOOLBAR MAIN ACTION INVOKED
+<0x105d09e00> Gesture: System gesture gate timed out.
+🐞 [ESP-BUTTON] Via="tap" | SF="" | Text="f14"
+🐞 [ESP-COMMAND] ⌥⇧⌘F16
+🐞 op → external
+🐞 sh → external
+🐞 cm → external
+🐞 F16 → external
+[ESP-OUTPUT] #1 "op"
+[ESP-OUTPUT] #2 "sh"
+[ESP-OUTPUT] #3 "cm"
+[ESP-OUTPUT] #4 "f16"
+[CUSTOM-COLOR-PROBE] EDITING SLOT CHANGED editingSlotIndex=Optional(31) pickerIndex=nil
+[CUSTOM-COLOR-PROBE] DISMISS REQUEST pickerIndex=nil hex= editingSlotIndex=Optional(31)
+UITextView 0x106604c00 is switching to TextKit 1 compatibility mode because its layoutManager was accessed. Break on void _UITextViewEnablingCompatibilityMode(UITextView *__strong, BOOL) to debug.
+<0x105d09e00> Gesture: System gesture gate timed out.
+[CUSTOM-COLOR-PROBE] SINGLE TAP index=0 hex=385D8A
+[CUSTOM-COLOR-PROBE] SINGLE TAP index=1 hex=A63838
+[CUSTOM-COLOR-PROBE] DOUBLE TAP index=2 hex=36824A
+[CUSTOM-COLOR-PROBE] PRESENT REQUEST index=2 hex=36824A paletteCount=5 currentPickerIndex=nil editingSlotIndex=Optional(31)
+[CUSTOM-COLOR-PROBE] GUARD PASSED
+[CUSTOM-COLOR-PROBE] PICKER STATE SET index=Optional(2) hex=36824A
+[CUSTOM-COLOR-PROBE] EDITING SLOT CHANGED editingSlotIndex=nil pickerIndex=Optional(2)
+[CUSTOM-COLOR-PROBE] DISMISS TRIGGER=EDITING CONTEXT CHANGED
+[CUSTOM-COLOR-PROBE] DISMISS REQUEST pickerIndex=Optional(2) hex=36824A editingSlotIndex=nil

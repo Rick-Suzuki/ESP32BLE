@@ -1,981 +1,242 @@
-ESP — Stage 2.5B.1 read-only investigation report
+ESP — Stage 2.5C.1 read-only investigation report
 
 Investigation status
 
-No files were modified. No diagnostics or debug prints were added. No Git operations changed the project.
+No files were modified. No diagnostics or debug prints were added.
 
-Current Git status shows the existing unrelated modifications plus the Stage 2.5B changes in:
+Current source was inspected and compared against the last committed Stage 2.5B.2 implementation.
 
-ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
+Relevant files
 
-No matching ESP crash report was found in the local DiagnosticReports directory.
+• ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
+• ESP32BLE/Scrns/Main_Screen/Main_GridSection.swift
+• ESP32BLE/Scrns/Main_Screen/Main_DocumentActions.swift
 
-Stage 2.5B changes identified
+Double-tap path
 
-1. Added picker state at Main_Screen.swift lines 1063–1064:
+The custom-cell gesture remains present at Main_Screen.swift lines 5077–5103.
 
-• smartCustomColorPickerIndex
-• smartCustomColorPickerHex
-
-2. Added picker cleanup to the existing editingSlotIndex change handler at lines 1183–1191:
-
-dismissSmartCustomColorPicker()
-
-3. Changed smartButtonPanel at lines 4474–4529:
-
-• The original Group was replaced by a ZStack.
-• The existing iPhone/iPad panel remains the base layer.
-• A conditional SmartCustomColorPickerOverlay is added when picker state is non-nil.
-
-4. Changed custom palette construction at lines 4688–4692:
-
-• The five colours now use enumerated indices.
-• Each cell calls smartCustomButtonColorSwatch.
-
-5. Refactored the swatch label rendering at lines 5057–5119:
-
-• Existing standard swatches now use smartButtonColorSwatchLabel.
-• The visual rendering was moved from the Button label into the shared helper.
-
-6. Added smartCustomButtonColorSwatch at lines 5071–5097:
-
-• Uses exclusive double/single tap recognition.
-• Double tap calls presentSmartCustomColorPicker.
-• Single tap calls the existing setSmartButtonColor path.
-
-7. Added picker state methods at lines 5135–5144:
-
-• presentSmartCustomColorPicker
-• dismissSmartCustomColorPicker
-
-8. Added SmartCustomColorPickerOverlay near line 8949.
-
-Soft Editor opening path
-
-The path is:
-
-1. Main_GridSection.editingGestures, Main_GridSection.swift lines 529–550.
-2. slotEditorLongPressGesture, lines 553–563.
-3. Long press calls onBeginSlotEditing(index), line 561.
-4. Main_Screen supplies beginSlotEditing at approximately line 1822.
-5. beginSlotEditing is implemented in Main_DocumentActions.swift lines 261–273.
-6. It validates the index, loads the editable button text, resets the Smart Script editing model, sets editingSlotIndex, and focuses the editor.
-7. Main_Screen detects editingSlotIndex != nil around lines 1425–1437.
-8. The iPad or iPhone Soft Editor is constructed.
-9. smartView calls smartButtonPanel at lines 3669–3690.
-10. smartButtonPanel builds the colour panel and the new ZStack.
-
-Code executed during normal Soft Editor construction
-
-The picker is initially closed because:
-
-• smartCustomColorPickerIndex is an optional with an initial nil value.
-• The picker overlay is guarded by if let pickerIndex.
-• No custom-cell selection is required to construct the normal editor.
-
-The following Stage 2.5B code does execute while the Soft Editor opens:
-
-• The new ZStack in smartButtonPanel.
-• The custom palette ForEach.
-• smartCustomButtonColorSwatch for each of the five cells.
-• smartButtonColorSwatchLabel for each cell.
-• The geometry and accessibility modifiers attached to those views.
-
-The following code does not execute as an active picker presentation unless a custom cell is double tapped:
-
-• SmartCustomColorPickerOverlay contents.
-• Picker buttons.
-• Picker GeometryReader layout.
-• Picker Done/Cancel callbacks.
-
-No force unwraps were introduced. The custom picker index is checked with:
-
-smartCustomButtonSwatchHexColors.indices.contains(index)
-
-before picker state is assigned.
-
-Gesture isolation
-
-The new exclusive gestures are restricted to smartCustomButtonColorSwatches at lines 4688–4692.
-
-Standard palette cells continue to use smartButtonColorSwatch and retain their original Button action.
-
-Main screen short press and long press handling remains in Main_GridSection.swift and was not modified.
-
-The Stage 2.5B diff contains no changes to:
-
-• editingGestures.
-• slotEditorLongPressGesture.
-• Main_GridSection.
-• beginSlotEditing.
-• Mini Editor presentation.
-• Soft Editor presentation conditions.
-
-Therefore, the new custom-cell gesture cannot directly alter the main-screen long-press recognizer before the Soft Editor opens.
-
-Confirmed defects
-
-No definite crash-producing defect was confirmed through static source inspection.
-
-The following facts are confirmed:
-
-• The project source compiles.
-• The new picker state starts closed.
-• No unsafe optional unwrapping was added.
-• No direct array subscript is used for the picker index.
-• Main screen gesture code was not changed.
-• Picker controls are conditionally rendered only when the picker index is non-nil.
-
-Most likely causes, ranked
-
-1. The smartButtonPanel Group-to-ZStack change
-
-Location: Main_Screen.swift lines 4474–4529.
-
-This is the highest-probability Stage 2.5B change because it executes immediately when the Soft Editor is constructed, even while the picker is closed.
-
-The original panel was returned directly as a Group. It is now embedded in a ZStack with a conditional GeometryReader-based overlay.
-
-Although the picker branch is inactive initially, the parent layout and sizing behaviour have changed. The panel is also later constrained by explicit width and height frames in smartView.
-
-This could expose an existing layout or runtime interaction problem that is not detectable by compilation.
-
-2. The new picker cleanup in the editingSlotIndex change handler
-
-Location: Main_Screen.swift lines 1183–1191.
-
-dismissSmartCustomColorPicker() is called whenever editingSlotIndex changes, including when the Soft Editor is opening.
-
-The method only assigns:
-
-• smartCustomColorPickerIndex = nil
-• smartCustomColorPickerHex = ""
-
-This is logically safe, but it is an additional state mutation during the same transition that presents the Soft Editor. It is less likely than the ZStack change, but should be isolated during correction.
-
-3. The custom swatch rendering refactor
-
-Locations:
-
-• smartCustomButtonColorSwatches: lines 4688–4692.
-• smartCustomButtonColorSwatch: lines 5071–5097.
-• smartButtonColorSwatchLabel: lines 5099–5119.
-
-These functions are executed while constructing the palette.
-
-There is no force unwrap or invalid index access. The enumerated ForEach uses offset as its identity, and the source array contains exactly five entries.
-
-This is a possible runtime rendering issue, but thereESP — Stage 2.5B.1 read-only investigation report
-
-Investigation status
-
-No files were modified. No diagnostics or debug prints were added. No commits or reversions were performed.
-
-Current Git status shows the existing unrelated modifications plus the Stage 2.5B changes in:
-
-ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
-
-No matching ESP crash report was found in the local DiagnosticReports directory.
-
-Stage 2.5B changes identified
-
-1. New picker state
-
-Main_Screen.swift lines 1063–1064:
-
-• smartCustomColorPickerIndex
-• smartCustomColorPickerHex
-
-Both are optional/string state values with safe initial values:
-
-• Index starts as nil.
-• Hex starts as an empty string.
-
-2. Picker dismissal on editor-index changes
-
-Main_Screen.swift line 1185:
-
-dismissSmartCustomColorPicker()
-
-This was added to the existing onChange(of: editingSlotIndex) callback.
-
-3. Soft Editor panel changed from Group to ZStack
-
-Main_Screen.swift lines 4474–4529.
-
-Before Stage 2.5B, smartButtonPanel returned a Group containing the iPhone/iPad editor panel.
-
-Stage 2.5B changed this to a ZStack so the picker could be layered over the existing panel.
-
-4. Conditional picker overlay
-
-Main_Screen.swift lines 4517–4527.
-
-The overlay is only inserted when:
-
-smartCustomColorPickerIndex != nil
-
-It creates SmartCustomColorPickerOverlay with the selected index and captured hex value.
-
-5. Custom-cell ForEach changed
-
-Main_Screen.swift lines 4688–4692.
-
-The custom cells now use enumerated indices:
-
-ForEach(Array(smartCustomButtonSwatchHexColors.enumerated()), id: .offset)
-
-This is used to identify which of the five cells was double-tapped.
-
-6. Standard swatch label extraction
-
-Main_Screen.swift lines 5050–5068 and 5099–5130.
-
-The existing inline swatch label was extracted into smartButtonColorSwatchLabel.
-
-This helper is used by both standard and custom colour cells.
-
-7. New custom-cell gesture path
-
-Main_Screen.swift lines 5071–5097.
-
-smartCustomButtonColorSwatch uses:
+It still uses:
 
 TapGesture(count: 2).exclusively(before: TapGesture(count: 1))
 
-Double tap opens the picker.
+The double-tap branch remains:
 
-Single tap performs:
+presentSmartCustomColorPicker(index: index, hexColor: normalizedHexColor)
+
+The single-tap branch still calls:
 
 • ButtonClickFeedback.playIfEnabled()
 • setSmartButtonColor(hexColor)
 • Existing help-text update.
 
-8. Picker state functions
+The gesture is still attached only through smartCustomButtonColorSwatches at lines 4694–4697.
 
-Main_Screen.swift lines 5135–5145.
+Standard palette cells continue using smartButtonColorSwatch and do not use this gesture.
 
-• presentSmartCustomColorPicker
-• dismissSmartCustomColorPicker
+The custom palette index is generated from the enumerated five-element array:
 
-The presentation function validates the index before storing it.
+• Index 0 through 4.
+• ID is based on offset.
+• The mutable array still contains the five default colours.
 
-The dismissal function clears both state values.
+No Stage 2.5C change removed or replaced the gesture.
 
-9. Picker overlay view
+Presentation path
 
-Main_Screen.swift lines 8949 onward.
+The path remains:
 
-SmartCustomColorPickerOverlay contains:
+1. Custom cell double tap.
+2. presentSmartCustomColorPicker.
+3. Validate the selected index.
+4. Set smartCustomColorPickerIndex.
+5. Set smartCustomColorPickerHex.
+6. SwiftUI recomputes smartView.
+7. smartCustomColorPickerPresentation returns the picker.
+8. SmartCustomColorPickerOverlay is created through AnyView.
 
-• GeometryReader.
-• Dimming background.
-• Preview rectangle.
-• Hex text.
-• Cancel button.
-• Done button.
+Relevant locations:
 
-It does not contain force unwraps, array indexing, colour conversion, or button-colour mutation.
-
-Soft Editor opening path
-
-The existing path is:
-
-1. Main_GridSection.editingGestures
-Main_GridSection.swift lines 529–550.
-
-2. slotEditorLongPressGesture
-Main_GridSection.swift lines 553–563.
-
-3. The long-press callback calls onBeginSlotEditing(index)
-Main_GridSection.swift line 561.
-
-4. Main_Screen supplies beginSlotEditing as the callback.
-Main_Screen.swift approximately line 1822.
-
-5. beginSlotEditing is implemented in Main_DocumentActions.swift lines 261–273.
-
-It:
-
-• Validates the index.
-• Resolves the editable function-key index.
-• Loads the current button text.
-• Resets Smart Script editing state.
-• Sets editingSlotIndex.
-• Focuses the editor.
-
-6. Main_Screen observes editingSlotIndex and presents the Soft Editor.
-Main_Screen.swift lines 1425–1437.
-
-7. The Soft Editor constructs smartView.
-Main_Screen.swift lines 3629–3699.
-
-8. smartView constructs smartButtonPanel.
-Main_Screen.swift lines 3669–3691.
-
-9. smartButtonPanel constructs the iPhone or iPad button editor and its colour grid.
-Main_Screen.swift lines 4474–4529.
-
-Code executed immediately when the Soft Editor opens
-
-The following Stage 2.5B code is involved in normal Soft Editor construction:
-
-• The ZStack in smartButtonPanel.
-• The conditional check of smartCustomColorPickerIndex.
-• Construction of the custom-cell views.
-• smartCustomButtonColorSwatches.
-• smartCustomButtonColorSwatch.
-• smartButtonColorSwatchLabel.
-
-The picker overlay body itself should not be rendered during normal opening because smartCustomColorPickerIndex is initially nil.
-
-No custom palette index is required for normal Soft Editor construction.
-
-There is no force unwrap of the index or colour.
-
-The picker is initially closed by state initialization.
+• presentSmartCustomColorPicker: lines 5139–5146.
+• smartCustomColorPickerIndex state: line 1063.
+• smartCustomColorPickerHex state: line 1064.
+• smartView overlay: lines 3700–3702.
+• smartCustomColorPickerPresentation: lines 3705–3718.
+• SmartCustomColorPickerOverlay: line 8967 onward.
 
 Confirmed findings
 
-1. The main-screen long-press gesture was not modified by Stage 2.5B.
+1. The double-tap callback remains connected.
 
-Main_GridSection.swift lines 529–563 are unchanged.
+2. The selected index is passed correctly from the custom-cell ForEach to the gesture handler.
 
-2. The short-press and long-press routing remains unchanged.
+3. The mutable palette array contains five values and should accept indices 0 through 4.
 
-3. The picker gesture is restricted to the five custom cells through smartCustomButtonColorSwatches.
+4. The index guard in presentSmartCustomColorPicker should not reject a normal custom-cell index.
 
-4. Standard palette cells continue using smartButtonColorSwatch and do not receive the exclusive gesture.
+5. The picker overlay remains at the same smartView presentation boundary used by Stage 2.5B.2.
 
-5. The picker index is bounds-checked before presentation.
+6. The picker is not dismissed by the editingSlotIndex change handler during a normal double tap because editingSlotIndex does not change when a palette cell is double-tapped.
 
-6. The picker overlay is conditionally rendered only when the picker index is non-nil.
+7. The picker’s Cancel callback still clears the presentation state.
 
-7. No unsafe optional unwrapping was introduced.
+8. The new Done callback does not execute during picker presentation. It only executes after pressing Done.
 
-8. No picker-specific code changes the current button during Soft Editor opening.
+9. No new modifier was added to the custom cells that would intentionally suppress the gesture.
 
-9. The project previously built successfully after Stage 2.5B, and current Xcode source diagnostics do not identify a compile-time issue.
+10. The previous Group-based smartButtonPanel architecture remains intact.
 
-10. No source-level defect was found that definitively explains an application crash during Soft Editor presentation.
+11. No inline picker ZStack was reintroduced.
 
-Potential causes ranked by likelihood
+Stage 2.5C changes compared with Stage 2.5B.2
 
-1. The smartButtonPanel Group-to-ZStack change
+The relevant changes are:
 
-This is the highest-probability Stage 2.5B change because it executes immediately during Soft Editor construction, even when the picker is closed.
+• Immutable custom palette constant changed to MainScreen.smartDefaultCustomButtonSwatchHexColors.
+• Added @State mutable palette storage.
+• Changed the picker Done callback from:
+dismissSmartCustomColorPicker
+to:
+finishSmartCustomColorPicker.
+• Changed the picker Done callback type from () -> Void to (String) -> Void.
+• Added HSV state to SmartCustomColorPickerOverlay.
+• Added picker initialization from RGB.
+• Added hue and saturation/brightness selector views.
+• Added RGB/HSV conversion logic.
+• Added finishSmartCustomColorPicker.
 
-The ZStack contains a full-size conditional overlay branch and is then constrained by several external frames in smartView.
+The custom-cell gesture and the overlay location were not changed by Stage 2.5C.
 
-Relevant locations:
+Most likely causes
 
-• smartButtonPanel: Main_Screen.swift lines 4474–4529.
-• smartView panel framing: Main_Screen.swift lines 3649–3699.
+1. Runtime state propagation or view-update issue involving the new @State palette array
 
-Potential risks include:
+This is the most plausible Stage 2.5C-specific area, although no source-level error is confirmed.
 
-• Changed layout proposal behaviour compared with Group.
-• Interaction with the existing fixed panel frames.
-• Interaction with AnyView wrapping in diagnostic and panel construction paths.
-• GeometryReader sizing inside the conditional overlay structure.
+The array is now:
 
-There is no confirmed source-level crash in this code, but this is the first change I would isolate.
+@State private var smartCustomButtonSwatchHexColors = MainScreen.smartDefaultCustomButtonSwatchHexColors
 
-2. The extracted swatch label helper
+The gesture depends on this state array for index validation.
 
-The helper is called while the Soft Editor colour grid is constructed.
+Under normal initialization it contains five entries, so the guard should pass. However, if the state is being recreated or is unexpectedly empty at runtime, presentSmartCustomColorPicker exits immediately at lines 5140–5142.
 
-Relevant locations:
+This would produce exactly the observed symptom: double tap appears to do nothing.
 
-• smartButtonColorSwatch: lines 5030–5068.
-• smartButtonColorSwatchLabel: lines 5099–5130.
+2. Picker initializer or state construction
 
-The helper appears semantically equivalent to the previous inline view, but it is a changed view hierarchy used by every standard and custom swatch.
+SmartCustomColorPickerOverlay now has a custom initializer that initializes:
 
-This is less likely than the ZStack because it contains no new state or unsafe operations, but it should be isolated if the crash occurs while the grid is being built.
+• hue
+• saturation
+• brightness
+• selectedHex
+• hasChanged
 
-3. The custom enumerated ForEach
+Relevant location: approximately lines 8967–9000.
 
-Relevant location:
+This initializer does not contain an explicit dismissal or early return. It should not prevent presentation based on static inspection.
 
-Main_Screen.swift lines 4688–4692.
+However, it is the main new operation performed after smartCustomColorPickerIndex changes, so it remains a possible runtime issue requiring a trace or temporary diagnostic confirmation.
 
-The implementation uses Array.enumerated() and id: .offset. This is normally safe, and no out-of-range indexing is performed.
+3. AnyView presentation refresh
 
-It is possible but unlikely that the crash is related to the custom cell view construction or an existing LazyVGrid interaction.
+The existing presentation boundary remains:
 
-4. The new editingSlotIndex onChange call
+smartCustomColorPickerPresentation -> AnyView(...)
 
-Relevant location:
+This worked in Stage 2.5B.2.
 
-Main_Screen.swift line 1185.
+Stage 2.5C changed the concrete picker’s initializer and callback type, but did not change the AnyView boundary itself.
 
-dismissSmartCustomColorPicker only assigns nil and an empty string. It does not access the custom array or update the current button.
+This is possible but less likely than the palette-state guard because SwiftUI should recompute the computed property when the parent @State changes.
 
-This is unlikely to cause a crash, but it is the only new state mutation executed directly during the transition into the Soft Editor.
+4. Callback type change
 
-5. Picker overlay body
+The Done callback changed from no arguments to a String argument.
 
-Relevant location:
+This affects only Done handling. It cannot explain why the picker fails to appear unless the picker initializer itself is failing to construct, because the callback is not invoked during presentation.
 
-Main_Screen.swift line 8949 onward.
+5. Editing-context dismissal
 
-This is unlikely to be involved in the opening crash because the overlay is behind an if-let condition and the picker index starts nil.
+The existing handler at lines 1184–1195 calls dismissSmartCustomColorPicker whenever editingSlotIndex changes.
 
-It would only become relevant after a custom-cell double tap.
+This is not expected to run during a custom-cell double tap. It would become relevant only if another action changes editingSlotIndex at the same time as the double tap.
 
-6. Exclusive custom-cell gestures
+This is considered low probability.
 
-Relevant location:
+Gesture identity and mutable storage
 
-Main_Screen.swift lines 5071–5097.
+Changing the palette from an immutable array to @State does not inherently change the gesture identity.
 
-These gestures are only attached to the five custom cells inside the Soft Editor. They cannot affect the main-screen short press or long press before the Soft Editor has opened.
+The ForEach now uses:
 
-They are therefore not a likely cause of the reported opening crash.
+Array(smartCustomButtonSwatchHexColors.enumerated())
 
-Gesture isolation result
+with:
 
-Stage 2.5B did not modify:
+id: .offset
 
-• Main-screen short-press handling.
-• Main-screen long-press handling.
-• Mini Editor callback routing.
-• Soft Editor callback routing.
-• Main_GridSection editingGestures.
-• slotEditorLongPressGesture.
+The five indices remain stable from 0 through 4.
 
-The new gesture is isolated to smartCustomButtonColorSwatch.
+No source-level indexing defect was found.
+
+One concern is that offset-based identity is positional. It is acceptable here because the collection always contains exactly five cells and cells are never reordered or inserted. It is not the likely cause of the presentation failure.
+
+Structural complexity
+
+The Stage 2.5B.2 protections remain intact:
+
+• Group-based smartButtonPanel.
+• Picker attached at smartView.
+• AnyView boundary around the optional picker.
+• Concrete SmartCustomColorPickerOverlay.
+• Separate concrete hue selector.
+• Separate concrete saturation/brightness selector.
+• Conversion logic outside MainScreen’s view hierarchy.
+
+Stage 2.5C did increase the internal size of SmartCustomColorPickerOverlay, but it did not propagate that hierarchy through smartButtonPanel.
+
+No evidence indicates that the previous generic metadata crash structure has been reintroduced.
 
 Recommended narrowly scoped correction
 
-The first correction should isolate the new overlay architecture from the existing panel construction.
+Before changing architecture, verify which of these events occurs:
 
-Recommended diagnostic sequence:
+1. The custom-cell double-tap gesture fires.
+2. presentSmartCustomColorPicker is entered.
+3. The index guard passes.
+4. smartCustomColorPickerIndex changes from nil to an index.
+5. smartCustomColorPickerPresentation returns the functional picker.
 
-1. Temporarily compare smartButtonPanel with the pre-Stage-2.5B Group structure.
-2. Preserve the new picker state and gesture code.
-3. Reintroduce the picker overlay through a narrower overlay on the already-built panel rather than changing the panel root to ZStack.
-4. If the crash remains, isolate the extracted swatch label helper.
-5. Then isolate the custom enumerated ForEach.
+The narrowest diagnostic focus should be the guard and state transition in presentSmartCustomColorPicker.
 
-The likely implementation direction is to retain the original panel view hierarchy and attach the picker presentation only at the enclosing editor container, rather than changing the root return type of smartButtonPanel.
+If the guard is rejecting the index, the correction should be limited to the mutable palette state/validation path.
 
-No source fix was applied because this stage is read-only.
+If the state changes but the overlay does not appear, the correction should be limited to the smartView overlay refresh or AnyView boundary.
 
-Additional evidence required
+If the overlay construction crashes or fails during SmartCustomColorPickerOverlay initialization, the correction should be limited to picker state initialization.
 
-An Xcode crash trace is required to distinguish:
+No restoration of the old inline ZStack architecture is recommended.
 
-• A runtime layout/AttributeGraph issue.
-• A UIKit/SwiftUI assertion.
-• A pre-existing data/index failure exposed by the changed view construction.
-• A crash unrelated to Stage 2.5B.
+Temporary diagnostics
 
-The most useful evidence would be:
+Temporary diagnostics would be useful if the user approves them, specifically around:
 
-• Exception type.
-• Crashed thread.
-• Top 10–20 stack frames.
-• Whether the crash occurs on the main thread.
-• Any “precondition failed”, “index out of range”, “AttributeGraph”, or SwiftUI layout messages.
+• Entry into the double-tap branch.
+• Entry into presentSmartCustomColorPicker.
+• Index and palette count.
+• smartCustomColorPickerIndex transition.
+• Picker overlay construction.
+
+No diagnostics were added because this investigation was explicitly read-only.
 
 Conclusion
 
-The long-press-to-Soft-Editor path itself remains unchanged and contains no new picker dependency.
+The Stage 2.5C source still contains a complete double-tap-to-picker path. No definite disconnected callback or invalid index was found through static inspection.
 
-No confirmed unsafe indexing, force unwrap, or invalid initial picker state was found.
+The most likely issue is the new mutable palette state or its index guard, followed by a possible picker initialization or AnyView refresh issue.
 
-The highest-probability Stage 2.5B suspect is the replacement of the original Group with a ZStack in smartButtonPanel, because that change affects Soft Editor construction immediately. The new picker overlay, custom gestures, and selected-cell state are not expected to execute during normal Soft Editor opening.
+The Done callback change cannot by itself prevent the picker from appearing.
 
-An Xcode crash trace is required before identifying the crash location with confidence.ESP — Stage 2.5B.1 read-only investigation report
-
-Investigation status
-
-No files were modified. No diagnostics or debug prints were added. No Git operations changed the project.
-
-Current Git status shows the existing unrelated modifications plus the Stage 2.5B changes in:
-
-ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
-
-No matching ESP crash report was found in the local DiagnosticReports directory.
-
-Stage 2.5B changes identified
-
-1. Added picker state at Main_Screen.swift lines 1063–1064:
-
-• smartCustomColorPickerIndex
-• smartCustomColorPickerHex
-
-2. Added picker cleanup to the existing editingSlotIndex change handler at lines 1183–1191:
-
-dismissSmartCustomColorPicker()
-
-3. Changed smartButtonPanel at lines 4474–4529:
-
-• The original Group was replaced by a ZStack.
-• The existing iPhone/iPad panel remains the base layer.
-• A conditional SmartCustomColorPickerOverlay is added when picker state is non-nil.
-
-4. Changed custom palette construction at lines 4688–4692:
-
-• The five colours now use enumerated indices.
-• Each cell calls smartCustomButtonColorSwatch.
-
-5. Refactored the swatch label rendering at lines 5057–5119:
-
-• Existing standard swatches now use smartButtonColorSwatchLabel.
-• The visual rendering was moved from the Button label into the shared helper.
-
-6. Added smartCustomButtonColorSwatch at lines 5071–5097:
-
-• Uses exclusive double/single tap recognition.
-• Double tap calls presentSmartCustomColorPicker.
-• Single tap calls the existing setSmartButtonColor path.
-
-7. Added picker state methods at lines 5135–5144:
-
-• presentSmartCustomColorPicker
-• dismissSmartCustomColorPicker
-
-8. Added SmartCustomColorPickerOverlay near line 8949.
-
-Soft Editor opening path
-
-The path is:
-
-1. Main_GridSection.editingGestures, Main_GridSection.swift lines 529–550.
-2. slotEditorLongPressGesture, lines 553–563.
-3. Long press calls onBeginSlotEditing(index), line 561.
-4. Main_Screen supplies beginSlotEditing at approximately line 1822.
-5. beginSlotEditing is implemented in Main_DocumentActions.swift lines 261–273.
-6. It validates the index, loads the editable button text, resets the Smart Script editing model, sets editingSlotIndex, and focuses the editor.
-7. Main_Screen detects editingSlotIndex != nil around lines 1425–1437.
-8. The iPad or iPhone Soft Editor is constructed.
-9. smartView calls smartButtonPanel at lines 3669–3690.
-10. smartButtonPanel builds the colour panel and the new ZStack.
-
-Code executed during normal Soft Editor construction
-
-The picker is initially closed because:
-
-• smartCustomColorPickerIndex is an optional with an initial nil value.
-• The picker overlay is guarded by if let pickerIndex.
-• No custom-cell selection is required to construct the normal editor.
-
-The following Stage 2.5B code does execute while the Soft Editor opens:
-
-• The new ZStack in smartButtonPanel.
-• The custom palette ForEach.
-• smartCustomButtonColorSwatch for each of the five cells.
-• smartButtonColorSwatchLabel for each cell.
-• The geometry and accessibility modifiers attached to those views.
-
-The following code does not execute as an active picker presentation unless a custom cell is double tapped:
-
-• SmartCustomColorPickerOverlay contents.
-• Picker buttons.
-• Picker GeometryReader layout.
-• Picker Done/Cancel callbacks.
-
-No force unwraps were introduced. The custom picker index is checked with:
-
-smartCustomButtonSwatchHexColors.indices.contains(index)
-
-before picker state is assigned.
-
-Gesture isolation
-
-The new exclusive gestures are restricted to smartCustomButtonColorSwatches at lines 4688–4692.
-
-Standard palette cells continue to use smartButtonColorSwatch and retain their original Button action.
-
-Main screen short press and long press handling remains in Main_GridSection.swift and was not modified.
-
-The Stage 2.5B diff contains no changes to:
-
-• editingGestures.
-• slotEditorLongPressGesture.
-• Main_GridSection.
-• beginSlotEditing.
-• Mini Editor presentation.
-• Soft Editor presentation conditions.
-
-Therefore, the new custom-cell gesture cannot directly alter the main-screen long-press recognizer before the Soft Editor opens.
-
-Confirmed defects
-
-No definite crash-producing defect was confirmed through static source inspection.
-
-The following facts are confirmed:
-
-• The project source compiles.
-• The new picker state starts closed.
-• No unsafe optional unwrapping was added.
-• No direct array subscript is used for the picker index.
-• Main screen gesture code was not changed.
-• Picker controls are conditionally rendered only when the picker index is non-nil.
-
-Most likely causes, ranked
-
-1. The smartButtonPanel Group-to-ZStack change
-
-Location: Main_Screen.swift lines 4474–4529.
-
-This is the highest-probability Stage 2.5B change because it executes immediately when the Soft Editor is constructed, even while the picker is closed.
-
-The original panel was returned directly as a Group. It is now embedded in a ZStack with a conditional GeometryReader-based overlay.
-
-Although the picker branch is inactive initially, the parent layout and sizing behaviour have changed. The panel is also later constrained by explicit width and height frames in smartView.
-
-This could expose an existing layout or runtime interaction problem that is not detectable by compilation.
-
-2. The new picker cleanup in the editingSlotIndex change handler
-
-Location: Main_Screen.swift lines 1183–1191.
-
-dismissSmartCustomColorPicker() is called whenever editingSlotIndex changes, including when the Soft Editor is opening.
-
-The method only assigns:
-
-• smartCustomColorPickerIndex = nil
-• smartCustomColorPickerHex = ""
-
-This is logically safe, but it is an additional state mutation during the same transition that presents the Soft Editor. It is less likely than the ZStack change, but should be isolated during correction.
-
-3. The custom swatch rendering refactor
-
-Locations:
-
-• smartCustomButtonColorSwatches: lines 4688–4692.
-• smartCustomButtonColorSwatch: lines 5071–5097.
-• smartButtonColorSwatchLabel: lines 5099–5119.
-
-These functions are executed while constructing the palette.
-
-There is no force unwrap or invalid index access. The enumerated ForEach uses offset as its identity, and the source array contains exactly five entries.
-
-This is a possible runtime rendering issue, but thereESP — Stage 2.5B.1 read-only investigation report
-
-Investigation status
-
-No files were modified. No diagnostics or debug prints were added. No commits or reversions were performed.
-
-Current Git status shows the existing unrelated modifications plus the Stage 2.5B changes in:
-
-ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
-
-No matching ESP crash report was found in the local DiagnosticReports directory.
-
-Stage 2.5B changes identified
-
-1. New picker state
-
-Main_Screen.swift lines 1063–1064:
-
-• smartCustomColorPickerIndex
-• smartCustomColorPickerHex
-
-Both are optional/string state values with safe initial values:
-
-• Index starts as nil.
-• Hex starts as an empty string.
-
-2. Picker dismissal on editor-index changes
-
-Main_Screen.swift line 1185:
-
-dismissSmartCustomColorPicker()
-
-This was added to the existing onChange(of: editingSlotIndex) callback.
-
-3. Soft Editor panel changed from Group to ZStack
-
-Main_Screen.swift lines 4474–4529.
-
-Before Stage 2.5B, smartButtonPanel returned a Group containing the iPhone/iPad editor panel.
-
-Stage 2.5B changed this to a ZStack so the picker could be layered over the existing panel.
-
-4. Conditional picker overlay
-
-Main_Screen.swift lines 4517–4527.
-
-The overlay is only inserted when:
-
-smartCustomColorPickerIndex != nil
-
-It creates SmartCustomColorPickerOverlay with the selected index and captured hex value.
-
-5. Custom-cell ForEach changed
-
-Main_Screen.swift lines 4688–4692.
-
-The custom cells now use enumerated indices:
-
-ForEach(Array(smartCustomButtonSwatchHexColors.enumerated()), id: .offset)
-
-This is used to identify which of the five cells was double-tapped.
-
-6. Standard swatch label extraction
-
-Main_Screen.swift lines 5050–5068 and 5099–5130.
-
-The existing inline swatch label was extracted into smartButtonColorSwatchLabel.
-
-This helper is used by both standard and custom colour cells.
-
-7. New custom-cell gesture path
-
-Main_Screen.swift lines 5071–5097.
-
-smartCustomButtonColorSwatch uses:
-
-TapGesture(count: 2).exclusively(before: TapGesture(count: 1))
-
-Double tap opens the picker.
-
-Single tap performs:
-
-• ButtonClickFeedback.playIfEnabled()
-• setSmartButtonColor(hexColor)
-• Existing help-text update.
-
-8. Picker state functions
-
-Main_Screen.swift lines 5135–5145.
-
-• presentSmartCustomColorPicker
-• dismissSmartCustomColorPicker
-
-The presentation function validates the index before storing it.
-
-The dismissal function clears both state values.
-
-9. Picker overlay view
-
-Main_Screen.swift lines 8949 onward.
-
-SmartCustomColorPickerOverlay contains:
-
-• GeometryReader.
-• Dimming background.
-• Preview rectangle.
-• Hex text.
-• Cancel button.
-• Done button.
-
-It does not contain force unwraps, array indexing, colour conversion, or button-colour mutation.
-
-Soft Editor opening path
-
-The existing path is:
-
-1. Main_GridSection.editingGestures
-Main_GridSection.swift lines 529–550.
-
-2. slotEditorLongPressGesture
-Main_GridSection.swift lines 553–563.
-
-3. The long-press callback calls onBeginSlotEditing(index)
-Main_GridSection.swift line 561.
-
-4. Main_Screen supplies beginSlotEditing as the callback.
-Main_Screen.swift approximately line 1822.
-
-5. beginSlotEditing is implemented in Main_DocumentActions.swift lines 261–273.
-
-It:
-
-• Validates the index.
-• Resolves the editable function-key index.
-• Loads the current button text.
-• Resets Smart Script editing state.
-• Sets editingSlotIndex.
-• Focuses the editor.
-
-6. Main_Screen observes editingSlotIndex and presents the Soft Editor.
-Main_Screen.swift lines 1425–1437.
-
-7. The Soft Editor constructs smartView.
-Main_Screen.swift lines 3629–3699.
-
-8. smartView constructs smartButtonPanel.
-Main_Screen.swift lines 3669–3691.
-
-9. smartButtonPanel constructs the iPhone or iPad button editor and its colour grid.
-Main_Screen.swift lines 4474–4529.
-
-Code executed immediately when the Soft Editor opens
-
-The following Stage 2.5B code is involved in normal Soft Editor construction:
-
-• The ZStack in smartButtonPanel.
-• The conditional check of smartCustomColorPickerIndex.
-• Construction of the custom-cell views.
-• smartCustomButtonColorSwatches.
-• smartCustomButtonColorSwatch.
-• smartButtonColorSwatchLabel.
-
-The picker overlay body itself should not be rendered during normal opening because smartCustomColorPickerIndex is initially nil.
-
-No custom palette index is required for normal Soft Editor construction.
-
-There is no force unwrap of the index or colour.
-
-The picker is initially closed by state initialization.
-
-Confirmed findings
-
-1. The main-screen long-press gesture was not modified by Stage 2.5B.
-
-Main_GridSection.swift lines 529–563 are unchanged.
-
-2. The short-press and long-press routing remains unchanged.
-
-3. The picker gesture is restricted to the five custom cells through smartCustomButtonColorSwatches.
-
-4. Standard palette cells continue using smartButtonColorSwatch and do not receive the exclusive gesture.
-
-5. The picker index is bounds-checked before presentation.
-
-6. The picker overlay is conditionally rendered only when the picker index is non-nil.
-
-7. No unsafe optional unwrapping was introduced.
-
-8. No picker-specific code changes the current button during Soft Editor opening.
-
-9. The project previously built successfully after Stage 2.5B, and current Xcode source diagnostics do not identify a compile-time issue.
-
-10. No source-level defect was found that definitively explains an application crash during Soft Editor presentation.
-
-Potential causes ranked by likelihood
-
-1. The smartButtonPanel Group-to-ZStack change
-
-This is the highest-probability Stage 2.5B change because it executes immediately during Soft Editor construction, even when the picker is closed.
-
-The ZStack contains a full-size conditional overlay branch and is then constrained by several external frames in smartView.
-
-Relevant locations:
-
-• smartButtonPanel: Main_Screen.swift lines 4474–4529.
-• smartView panel framing: Main_Screen.swift lines 3649–3699.
-
-Potential risks include:
-
-• Changed layout proposal behaviour compared with Group.
-• Interaction with the existing fixed panel frames.
-• Interaction with AnyView wrapping in diagnostic and panel construction paths.
-• GeometryReader sizing inside the conditional overlay structure.
-
-There is no confirmed source-level crash in this code, but this is the first change I would isolate.
-
-2. The extracted swatch label helper
-
-The helper is called while the Soft Editor colour grid is constructed.
-
-Relevant locations:
-
-• smartButtonColorSwatch: lines 5030–5068.
-• smartButtonColorSwatchLabel: lines 5099–5130.
-
-The helper appears semantically equivalent to the previous inline view, but it is a changed view hierarchy used by every standard and custom swatch.
-
-This is less likely than the ZStack because it contains no new state or unsafe operations, but it should be isolated if the crash occurs while the grid is being built.
-
-3. The custom enumerated ForEach
-
-Relevant location:
-
-Main_Screen.swift lines 4688–4692.
-
-The implementation uses Array.enumerated() and id: .offset. This is normally safe, and no out-of-range indexing is performed.
-
-It is possible but unlikely that the crash is related to the custom cell view construction or an existing LazyVGrid interaction.
-
-4. The new editingSlotIndex onChange call
-
-Relevant location:
-
-Main_Screen.swift line 1185.
-
-dismissSmartCustomColorPicker only assigns nil and an empty string. It does not access the custom array or update the current button.
-
-This is unlikely to cause a crash, but it is the only new state mutation executed directly during the transition into the Soft Editor.
-
-5. Picker overlay body
-
-Relevant location:
-
-Main_Screen.swift line 8949 onward.
-
-This is unlikely to be involved in the opening crash because the overlay is behind an if-let condition and the picker index starts nil.
-
-It would only become relevant after a custom-cell double tap.
-
-6. Exclusive custom-cell gestures
-
-Relevant location:
-
-Main_Screen.swift lines 5071–5097.
-
-These gestures are only attached to the five custom cells inside the Soft Editor. They cannot affect the main-screen short press or long press before the Soft Editor has opened.
-
-They are therefore not a likely cause of the reported opening crash.
-
-Gesture isolation result
-
-Stage 2.5B did not modify:
-
-• Main-screen short-press handling.
-• Main-screen long-press handling.
-• Mini Editor callback routing.
-• Soft Editor callback routing.
-• Main_GridSection editingGestures.
-• slotEditorLongPressGesture.
-
-The new gesture is isolated to smartCustomButtonColorSwatch.
-
-Recommended narrowly scoped correction
-
-The first correction should isolate the new overlay architecture from the existing panel construction.
-
-Recommended diagnostic sequence:
-
-1. Temporarily compare smartButtonPanel with the pre-Stage-2.5B Group structure.
-2. Preserve the new picker state and gesture code.
-3. Reintroduce the picker overlay through a narrower overlay on the already-built panel rather than changing the panel root to ZStack.
-4. If the crash remains, isolate the extracted swatch label helper.
-5. Then isolate the custom enumerated ForEach.
-
-The likely implementation direction is to retain the original panel view hierarchy and attach the picker presentation only at the enclosing editor container, rather than changing the root return type of smartButtonPanel.
-
-No source fix was applied because this stage is read-only.
-
-Additional evidence required
-
-An Xcode crash trace is required to distinguish:
-
-• A runtime layout/AttributeGraph issue.
-• A UIKit/SwiftUI assertion.
-• A pre-existing data/index failure exposed by the changed view construction.
-• A crash unrelated to Stage 2.5B.
-
-The most useful evidence would be:
-
-• Exception type.
-• Crashed thread.
-• Top 10–20 stack frames.
-• Whether the crash occurs on the main thread.
-• Any “precondition failed”, “index out of range”, “AttributeGraph”, or SwiftUI layout messages.
-
-Conclusion
-
-The long-press-to-Soft-Editor path itself remains unchanged and contains no new picker dependency.
-
-No confirmed unsafe indexing, force unwrap, or invalid initial picker state was found.
-
-The highest-probability Stage 2.5B suspect is the replacement of the original Group with a ZStack in smartButtonPanel, because that change affects Soft Editor construction immediately. The new picker overlay, custom gestures, and selected-cell state are not expected to execute during normal Soft Editor opening.
-
-An Xcode crash trace is required before identifying the crash location with confidence.
+An approved temporary diagnostic pass, or an Xcode runtime breakpoint on presentSmartCustomColorPicker and SmartCustomColorPickerOverlay initialization, is required to distinguish these possibilities safely.
