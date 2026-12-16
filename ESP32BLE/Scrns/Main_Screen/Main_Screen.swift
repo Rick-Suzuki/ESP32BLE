@@ -4949,6 +4949,15 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
     private func setSmartButtonSFSymbol(_ symbolName: String) {
         let currentText = smartButtonTextBinding.wrappedValue
+        if let imageDisplay = smartButtonImageDisplayComponents(from: currentText) {
+            var components = [imageDisplay.filename, symbolName]
+            if !imageDisplay.foregroundText.isEmpty {
+                components.append(imageDisplay.foregroundText)
+            }
+            smartButtonTextBinding.wrappedValue = components.joined(separator: ":")
+            return
+        }
+
         let symbolText = smartButtonSymbolTextComponents(from: currentText)
 
         if let symbolText {
@@ -4962,6 +4971,32 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
     private func smartButtonSymbolTextComponents(from text: String) -> (name: String, subtitle: String)? {
         smartButtonEditorSFSymbolComponents(from: text)
+    }
+
+    private func smartButtonImageDisplayComponents(from text: String) -> (filename: String, symbolName: String?, foregroundText: String)? {
+        let components = text.components(separatedBy: ":")
+        let supportedExtensions = Set(["png", "jpg", "jpeg", "heic", "heif", "gif", "bmp", "tif", "tiff", "webp"])
+        guard let imageComponentIndex = components.firstIndex(where: { component in
+            let filename = component.trimmingCharacters(in: .whitespacesAndNewlines)
+            return !filename.isEmpty && supportedExtensions.contains((filename as NSString).pathExtension.lowercased())
+        }) else {
+            return nil
+        }
+
+        let filename = components[imageComponentIndex].trimmingCharacters(in: .whitespacesAndNewlines)
+        let foregroundComponents = Array(components.dropFirst(imageComponentIndex + 1))
+        let candidateSymbol = foregroundComponents.first?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let hasValidSymbol = foregroundComponents.count > 0 &&
+            !candidateSymbol.isEmpty &&
+            !candidateSymbol.contains(where: \.isWhitespace) &&
+            UIImage(systemName: candidateSymbol) != nil
+        let symbolName = hasValidSymbol ? candidateSymbol : nil
+        let textComponents = hasValidSymbol ? Array(foregroundComponents.dropFirst()) : foregroundComponents
+        return (
+            filename,
+            symbolName,
+            textComponents.joined(separator: ":").trimmingCharacters(in: .whitespacesAndNewlines)
+        )
     }
 
     private var smartVisibilityButton: some View {
@@ -6402,6 +6437,15 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
     private func clearSmartButtonSFSymbol() {
         let currentText = smartButtonTextBinding.wrappedValue
+        if let imageDisplay = smartButtonImageDisplayComponents(from: currentText),
+           imageDisplay.symbolName != nil {
+            let components = imageDisplay.foregroundText.isEmpty
+                ? [imageDisplay.filename]
+                : [imageDisplay.filename, imageDisplay.foregroundText]
+            smartButtonTextBinding.wrappedValue = components.joined(separator: ":")
+            return
+        }
+
         let components = currentText.components(separatedBy: ":")
         let candidateName = components.first?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
 

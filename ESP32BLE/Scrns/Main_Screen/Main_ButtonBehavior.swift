@@ -2644,6 +2644,7 @@ extension MainScreen {
             rightTitle: rightTitle,
             imageFilename: symbolImageFilename ?? plainImageDisplay?.filename ?? "",
             resolveImageURL: { resolvedPreviewFileURL(named: $0) },
+            imageForegroundSymbolName: symbolDisplay == nil ? plainImageDisplay?.symbolName : nil,
             imageForegroundText: symbolDisplay == nil ? (plainImageDisplay?.foregroundText ?? "") : "",
             isMainScreenVisible: isMainScreenVisible,
             displayMode: displayMode,
@@ -2846,7 +2847,7 @@ extension MainScreen {
         return (candidateName, subtitle.isEmpty ? nil : subtitle)
     }
 
-    private func parsedPlainImageDisplay(for entry: FunctionKeyEntry) -> (filename: String, foregroundText: String)? {
+    private func parsedPlainImageDisplay(for entry: FunctionKeyEntry) -> (filename: String, symbolName: String?, foregroundText: String)? {
         guard parsedSFSymbolDisplay(for: entry) == nil else { return nil }
         let rightText = displayText(from: resolvedAlternateDisplayText(for: entry))
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -2858,10 +2859,18 @@ extension MainScreen {
         }) else { return nil }
 
         let filename = components[imageComponentIndex].trimmingCharacters(in: .whitespacesAndNewlines)
-        let foregroundText = components.dropFirst(imageComponentIndex + 1)
+        let foregroundComponents = Array(components.dropFirst(imageComponentIndex + 1))
+        let candidateSymbol = foregroundComponents.first?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let hasValidSymbol = foregroundComponents.count > 0 &&
+            !candidateSymbol.isEmpty &&
+            !candidateSymbol.contains(where: \.isWhitespace) &&
+            UIImage(systemName: candidateSymbol) != nil
+        let symbolName = hasValidSymbol ? candidateSymbol : nil
+        let textComponents = hasValidSymbol ? Array(foregroundComponents.dropFirst()) : foregroundComponents
+        let foregroundText = textComponents
             .joined(separator: ":")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return (filename, foregroundText)
+        return (filename, symbolName, foregroundText)
     }
 
     func parsedEmojiDisplay(for entry: FunctionKeyEntry) -> (emoji: String, subtitle: String?)? {

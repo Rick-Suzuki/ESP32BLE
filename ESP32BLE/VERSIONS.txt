@@ -1100,6 +1100,7 @@ ESP — Stage 5.1A - Button image loading, downsampling and caching — Read-onl
 Stage 5.2 — Image background with foreground text
 261216 Wed 2058
 
-
-
+V66.66
+Stage 5.3 — Image background + SF Symbol + text
+261216 Wed 2109
 

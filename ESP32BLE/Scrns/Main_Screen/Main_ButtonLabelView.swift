@@ -46,6 +46,7 @@ struct MainScreenButtonLabelView: View {
     let rightTitle: String
     let imageFilename: String
     let resolveImageURL: (String) -> URL?
+    let imageForegroundSymbolName: String?
     let imageForegroundText: String
     let isMainScreenVisible: Bool
     @Environment(\.displayScale) private var displayScale
@@ -220,7 +221,8 @@ struct MainScreenButtonLabelView: View {
             }
         } else if displayedImage != nil {
             imageBackgroundForegroundContent()
-        } else if hasImageDisplayCandidate && rightSymbolDisplay == nil && !imageForegroundText.isEmpty {
+        } else if hasImageDisplayCandidate && rightSymbolDisplay == nil &&
+                    (imageForegroundSymbolName != nil || !imageForegroundText.isEmpty) {
             imageBackgroundForegroundContent()
         } else if let rightSymbolDisplay {
             switch displayMode {
@@ -273,23 +275,50 @@ struct MainScreenButtonLabelView: View {
         case .left:
             EmptyView()
         case .right:
-            if imageForegroundText.isEmpty {
+            if imageForegroundSymbolName == nil && imageForegroundText.isEmpty {
                 EmptyView()
+            } else if let imageForegroundSymbolName {
+                imageForegroundSymbolContent(name: imageForegroundSymbolName, text: imageForegroundText)
             } else {
                 textLabel(title: imageForegroundText)
             }
         case .last:
-            if imageForegroundText.isEmpty {
+            if imageForegroundSymbolName == nil && imageForegroundText.isEmpty {
                 EmptyView()
+            } else if let imageForegroundSymbolName {
+                imageForegroundSymbolContent(
+                    name: imageForegroundSymbolName,
+                    text: imageForegroundText.isEmpty ? nil : displayTextAfterLastColon(in: imageForegroundText)
+                )
             } else {
                 textLabel(title: displayTextAfterLastColon(in: imageForegroundText))
             }
         case .both:
-            VStack(spacing: imageForegroundText.isEmpty ? 0 : 6) {
+            VStack(spacing: imageForegroundSymbolName == nil && imageForegroundText.isEmpty ? 0 : 6) {
                 textLabel(title: leftTitle)
-                if !imageForegroundText.isEmpty {
+                if let imageForegroundSymbolName {
+                    imageForegroundSymbolContent(name: imageForegroundSymbolName, text: imageForegroundText)
+                } else if !imageForegroundText.isEmpty {
                     textLabel(title: imageForegroundText)
                 }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func imageForegroundSymbolContent(name: String, text: String?) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: name)
+                .resizable()
+                .scaledToFit()
+                .foregroundStyle(symbolForegroundColor(for: name))
+                .frame(
+                    width: max(18, CGFloat(boxFontSize) * 1.5),
+                    height: max(18, CGFloat(boxFontSize) * 1.5)
+                )
+
+            if let text, !text.isEmpty {
+                textLabel(title: text)
             }
         }
     }
