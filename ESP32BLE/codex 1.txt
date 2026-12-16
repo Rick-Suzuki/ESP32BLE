@@ -1,362 +1,734 @@
-Stage 3.1 read-only investigation report
+ESP Stage 5.1A — Read-only investigation report
 
-No files were modified.
+No files were modified. No caches or image files were created. No build or performance measurement was performed.
 
-1. Current brightness control
+1. Current button image-loading path
 
-The existing vertical slider is implemented in:
+The main button rendering path is:
 
-ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
+1. Button display text is parsed in Main_ButtonBehavior.swift.
+2. An image filename is passed into MainScreenButtonLabelView.
+3. Main_ButtonLabelView resolves the file URL through a closure.
+4. The image dimensions are read with ImageIO.
+5. A downsampled UIImage is decoded on a detached background task.
+6. The resulting UIImage is stored in view-local state.
+7. SwiftUI renders it as the button background using scaledToFill.
 
-Relevant locations:
+Relevant files:
 
-• iPad slider column: lines 4607–4616.
-• iPhone vertical slider: lines 4619–4630.
-• iPhone preview row containing the slider and button preview: lines 4632–4683.
-• iPad panel integration: lines 4564–4605.
-• iPhone brightness touch overlay: lines 1612–1648.
-• Supporting overlay types and geometry preferences:
-ESP32BLE/Scrns/Main_Screen/Main_EditorGeometrySupport.swift, lines 104–162.
+ESP32BLE/Scrns/Main_Screen/Main_ButtonBehavior.swift
 
-The iPad panel receives the slider through the generic IPadSmartButtonPanel at Main_EditorShellViews.swift, lines 170–232.
+• mainGridButtonLabel, approximately lines 2610–2675.
+• resolvedPreviewFileURL(named:), approximately lines 1985–2025.
+• parsedSFSymbolDisplay(for:), approximately lines 2821–2843.
 
-The iPhone slider is additionally tracked with geometry and receives a transparent drag overlay so the user can drag across the slider area.
+ESP32BLE/Scrns/Main_Screen/Main_ButtonLabelView.swift
 
-2. Current brightness state
+• mainButtonImage(at:pixelSize:), lines 11–23.
+• MainScreenButtonLabelView, beginning at line 36.
+• Image-loading state and request identity, approximately lines 47–62.
+• Image-loading task, approximately lines 140–169.
+• Background image rendering, approximately lines 184–205.
 
-MainScreen currently declares:
+2. File resolution
 
-@State private var smartButtonBrightness = 0.5
+resolvedPreviewFileURL(named:) is in Main_ButtonBehavior.swift, approximately lines 1985–2025.
 
-@State private var smartButtonBrightnessBaseHex: String?
+It searches:
 
-Main_Screen.swift, lines 1136–1137.
+1. The application Documents directory.
+2. The application bundle resources.
 
-Confirmed behavior:
+It requires a matching regular file and supports the existing filename behavior.
 
-• The state is session-local to the current MainScreen instance.
-• It is not stored in AppStorage.
-• It does not survive MainScreen reconstruction, application termination or relaunch.
-• When editingSlotIndex changes, brightness resets to 0.5 and the base colour is reset to the current button colour.
-• This reset occurs at lines 1258–1272.
-• Clearing the button colour also resets brightness to 0.5 at lines 5041–5047.
+The main button image loader additionally requires:
 
-The current 0.5 value represents the original colour, not 100 directly.
+• A supported image extension.
+• No slash or backslash.
+• No newline.
+• A valid regular file URL.
 
-3. Existing brightness calculation
+Supported extensions include:
 
-The calculation is implemented by:
+png, jpg, jpeg, heic, heif, gif, bmp, tif, tiff and webp.
 
-• adjustedSmartButtonColorHex: lines 5392–5394.
-• adjustedHexColor: lines 5396–5419.
-• rgbComponents: lines 5421–5434.
+3. Genuine downsampling
 
-Current normalized behavior:
+ESP already performs genuine ImageIO downsampling for main button images.
 
-• 0.0 produces black.
-• 0.5 produces the original RGB values.
-• 1.0 produces white.
-• Values below 0.5 blend toward black.
-• Values above 0.5 blend toward white.
-• Calculation always starts from the supplied original RGB value.
-• Components are rounded and clamped to 0–255.
+The shared utility is:
 
-This formula already supports the requested 0–200 range if the future brightness value is mapped as:
+downsampledUIImage(at:maxPixelDimension:)
 
-brightness / 200
+File:
+ESP32BLE/Scrns/ContentView.swift
 
-Therefore:
+Lines 151–176.
 
-• 0 maps to 0.0.
-• 100 maps to 0.5.
-• 200 maps to 1.0.
+It uses:
 
-The existing calculation can likely be reused without cumulative degradation.
+• CGImageSourceCreateWithURL
+• kCGImageSourceShouldCache: false
+• CGImageSourceCreateThumbnailAtIndex
+• kCGImageSourceCreateThumbnailFromImageAlways
+• kCGImageSourceCreateThumbnailWithTransform
+• kCGImageSourceShouldCacheImmediately: false
+• kCGImageSourceThumbnailMaxPixelSize
 
-4. Current coupling to the edited button
+This means the normal button-image path does not decode the full-resolution photograph and then resize it with SwiftUI.
 
-The current slider does not adjust the palette swatches. It adjusts the current ESP button directly.
+The returned UIImage is already reduced to an appropriate pixel size before SwiftUI renders it.
 
-Both slider implementations call:
+The only fallback to UIImage(contentsOfFile:) occurs when the requested maximum pixel dimension is not positive. The main button path supplies a positive target dimension, so that fallback is not normally used there.
 
-applySmartButtonBrightness()
+4. Orientation handling
 
-The function is at lines 5380–5390. It:
+mainButtonImage(at:pixelSize:) reads the source image properties using ImageIO.
 
-• Reads smartButtonBrightnessBaseHex or the current button colour.
-• Calculates an adjusted colour.
-• Writes the adjusted colour back into the button’s right-side text binding.
+Lines 11–23 of Main_ButtonLabelView.swift:
 
-The button preview reads the colour prefix from the edited button text, so the preview changes because the button’s stored text is modified.
+• It reads pixel width and height.
+• It reads the EXIF orientation.
+• It swaps width and height for orientations 5 through 8.
+• It calculates the target dimension using the oriented dimensions.
+• It passes the image to downsampledUIImage.
 
-This conflicts with the new requirement that brightness changes affect only standard swatch appearance.
+The thumbnail creation uses kCGImageSourceCreateThumbnailWithTransform: true, so the decoded thumbnail is orientation-corrected.
 
-5. Standard swatch rendering
+The original image file is not modified.
 
-Standard palette construction is in Main_Screen.swift:
+5. Target resolution calculation
 
-• Base standard colours: lines 411–438.
-• White insertion after black: lines 333–341.
-• Combined iPhone palette: lines 309–332.
-• iPad palette extension: lines 4740–4742.
-• iPad colour grid: lines 4712–4738.
-• iPhone colour grid: lines 4771–4784.
+The target pixel size is calculated in Main_ButtonLabelView.swift, approximately lines 154–156:
 
-Standard swatches are rendered through:
+buttonSize.width * displayScale
+and
+buttonSize.height * displayScale
 
-smartButtonColorSwatch(_:usesBrightnessAdjustedFill:marker:)
+The button’s actual SwiftUI size is therefore available when loading begins.
 
-Lines 5126–5147.
+The main image helper calculates a maximum pixel dimension suitable for the existing scaled-to-fill behavior:
 
-The display calculation is present at line 5131:
+• It requests enough pixels to cover the larger target axis.
+• It avoids upscaling smaller source images.
+• It preserves the aspect ratio.
+• SwiftUI later performs visual scaled-to-fill rendering and cropping.
 
-adjustedSmartButtonColorHex(for: hexColor) ?? hexColor
+This is appropriate for different grid sizes, iPhone/iPad layouts and Retina display scales.
 
-However, all current standard swatch call sites explicitly pass:
+6. Image lifetime and ownership
 
-usesBrightnessAdjustedFill: false
+MainScreenButtonLabelView owns:
 
-Examples:
+• @State private var buttonImage: UIImage?
+• @State private var loadedImageRequest
 
-• iPad grid: line 4733.
-• iPhone first palette section: line 4777.
-• iPhone remaining palette section: line 4781.
+The state retains the downsampled UIImage while that button view remains active.
 
-Therefore, standard swatches currently display their original colours and do not visually respond to the existing slider.
+The original full-resolution UIImage is not retained by this path.
 
-6. Current custom swatch behavior
+The ImageIO source and intermediate CGImage are local to the background decoding operation and are released after the operation completes, subject to normal framework lifetime behavior.
 
-Custom swatches are constructed at lines 4765–4769 and use:
+The decoded downsampled UIImage remains in the individual button view’s state.
 
-smartCustomButtonColorSwatch(index:hexColor:)
+7. SwiftUI rendering and loading frequency
 
-The custom swatch displays the stored hexadecimal value directly at lines 5149–5176.
+Image decoding is not performed directly in the view body.
 
-This preserves the exact custom colour appearance.
+It is performed in:
 
-However, the single-tap path currently calls:
+.task(id: imageRequest)
 
-setSmartButtonColor(hexColor)
+The task begins around line 140 of Main_ButtonLabelView.swift.
 
-at line 5168.
+The request identity includes:
 
-setSmartButtonColor is implemented at lines 5371–5378 and applies the current brightness adjustment before writing the colour to the edited button.
+• Image filename.
+• Button width and height.
+• Display scale.
+• Image refresh revision.
+• Main-screen visibility.
+• Scene phase.
+• Display mode.
+• Widget presence.
 
-Therefore, although custom swatches display their exact stored values, their single-tap application currently passes through the old brightness adjustment. This is an existing inconsistency and must be separated during implementation.
+Ordinary body reevaluation alone does not necessarily restart image decoding. The task restarts when the request ID changes or when the view is recreated.
 
-The recommended behavior is:
+Confirmed reload triggers include:
 
-• Standard swatch display: adjusted using persistent palette brightness.
-• Standard swatch selection: apply the adjusted displayed colour.
-• Custom swatch display: exact stored RGB.
-• Custom swatch selection: exact stored RGB, bypassing palette brightness.
+• Different image filename.
+• Button size changes.
+• Display scale changes.
+• Main screen visibility changes.
+• Scene phase changes.
+• Display mode changes.
+• Widget state changes.
+• Image refresh notification.
 
-The custom picker itself remains independent and does not need modification.
+Button colour changes do not appear in the image request identity, so changing only a button’s colour should not cause image decoding to repeat.
 
-7. Current button colour lifecycle
+The image decoding is performed using:
 
-The current button colour is extracted from the right-side text prefix by smartButtonColorHex, lines 5313–5323.
+Task.detached(priority: .utility)
 
-The preview uses that stored prefix through smartButtonPreview and related preview properties, beginning around line 4802.
+This keeps the ImageIO work off the main actor.
 
-Currently:
+8. Image refresh behavior
 
-• Selecting a colour changes the button’s stored text.
-• Moving the brightness slider changes the button’s stored text.
-• The preview reflects the stored text.
-• Brightness is therefore coupled to the edited button rather than being only a palette display preference.
+Main_ButtonLabelView listens for:
 
-The new implementation should prevent the brightness control from calling applySmartButtonBrightness or modifying the current button text.
+.mainButtonImageFilesDidRefresh
 
-8. Other colour controls
+The notification is declared in Main_ButtonLabelView.swift and posted from ContentView.swift when document image files are refreshed.
 
-Random colour:
+Each button increments its local imageRefreshRevision, causing its image task to restart.
 
-• Implemented at lines 5064–5086.
-• Generates a random RGB value.
-• Calls setSmartButtonColor.
-• Therefore the current brightness value affects the random colour applied to the button.
+This is useful after image import, replacement or deletion, but it can cause every visible image button to reload even if only one unrelated image changed.
 
-Clear colour:
+That is a confirmed potential source of unnecessary repeated decoding during global image-file refreshes.
 
-• Implemented at lines 5041–5062.
-• Removes the colour prefix.
-• Resets the brightness state and base colour.
-• This reset behavior is tied to the existing button-coupled brightness model.
+9. Existing caching
 
-Image-based colour selection:
+No project-wide NSCache, UIImage cache, decoded-image dictionary or persistent thumbnail cache was found for main button images.
 
-• applySmartColorSelection is around lines 5259–5266.
-• It calls setSmartButtonColor.
-• Therefore it also currently applies the old brightness adjustment.
+The current caching is view-local only:
 
-Visibility control:
+• Each button keeps its own downsampled UIImage in @State.
+• Multiple buttons referencing the same image do not share decoded image data.
+• Recreated button views decode independently.
+• Switching screens or recreating the main grid can reload images.
+• Opening and closing the Soft Editor does not directly use the main button image loader, but reconstructing the main grid afterward can reload images.
 
-• Implemented around lines 5010–5038.
-• Does not use brightness.
+Other image-loading paths also use downsampling:
 
-Background images and background opacity:
+• ContentView background image loading.
+• Main_FilePreviewOverlay.
+• Settings image panels.
 
-• Are separate from the button palette brightness.
-• Existing backgroundImageOpacity should remain unrelated.
+There is a duplicate settings-specific downsampling helper in:
 
-Recommended future behavior:
+ESP32BLE/Scrns/Set_Screen/Table_Img/Set_ImgPanel.swift, approximately lines 214–238.
 
-• Random and image-selected colours should retain their existing behavior unless explicitly changed.
-• The new palette brightness control should not automatically affect those controls.
-• The standard/custom palette selection paths should be separated from the general setSmartButtonColor path.
+No shared decoded-image cache was found.
 
-9. Standard black and white behavior
+10. Main-thread behavior
 
-The standard black colour is defined at line 412.
+The main button image decoding path is background-based:
 
-White is inserted immediately after black at lines 333–339.
+• Image metadata and downsampling are performed inside a detached utility-priority task.
+• The resulting UIImage is assigned on the main actor after cancellation and request checks.
 
-There is no remaining BLACK text-label special case in the current swatch renderer. Marker rendering is generic and uses contrast calculation.
+The SwiftUI rendering of the resulting UIImage occurs normally on the main UI path, but the expensive ImageIO decode is not intentionally performed there.
 
-The existing brightness formula itself would produce the requested behavior:
+The image-loading task also guards against stale results by checking:
 
-• Black remains black from 0 through 100, then blends toward white above 100.
-• White blends from black toward white below 100, then remains white from 100 through 200.
+• Task cancellation.
+• Matching request identity.
+• Current visibility and scene state.
+• Current image path and filename.
 
-At present, the standard swatches pass usesBrightnessAdjustedFill: false, so this calculation is not currently applied to their display.
+11. Scaling and clipping
 
-10. Persistent brightness recommendation
+The decoded image is rendered in buttonVisualShell, approximately lines 184–205:
 
-ESP already uses AppStorage extensively for application-wide settings.
+• Image(uiImage:)
+• .resizable()
+• .scaledToFill()
+• A frame equal to the button size.
+• Rounded-rectangle clipping.
 
-Examples include:
+This preserves the existing visual behavior:
 
-• ContentView.swift, lines 188–195.
-• Main_Screen.swift, lines 1159–1165.
-• Set_Screen.swift, lines 485–592.
-• KB_Screen.swift, lines 22–26.
+• Aspect ratio is maintained.
+• The image fills the button.
+• Excess image area is cropped.
+• Button dimensions remain unchanged.
 
-Recommended storage:
+The ImageIO downsampling target is calculated to support this fill-and-crop behavior.
 
-@AppStorage("smartButtonPaletteBrightness") private var smartButtonPaletteBrightnessStorage = 100
+12. Potential memory and performance implications
 
-The value should be:
+Confirmed:
 
-• Shared across MainScreen instances.
-• Independent of the current edited button.
-• Restored after application restart.
-• Defaulted to 100.
-• Clamped to 0–200.
-• Normalized to a multiple of 10.
+• Main button images are downsampled before the returned UIImage is stored.
+• Decoded images are not shared between buttons.
+• The view-local image state retains one reduced image per active button.
+• A global image refresh can restart multiple image tasks.
 
-A small validation helper should sanitize values before display or adjustment. Increment and decrement actions should write only values in the valid sequence:
+Theoretical implications:
 
-0, 10, 20, ..., 200.
+• One large photograph should be substantially cheaper than retaining a full-resolution UIImage because the button path requests a reduced thumbnail.
+• Twenty to fifty buttons referencing different large images can still consume meaningful memory because each button may retain its own decoded thumbnail.
+• Multiple buttons referencing the same image may duplicate decoded memory because there is no shared cache.
+• Repeated screen reconstruction or global refresh notifications can cause repeated background decoding and temporary allocation.
+• Older devices may be more sensitive to a screen containing many distinct images, despite the existing downsampling.
 
-The reset action should write 100.
+No source evidence demonstrates a current user-visible performance problem.
 
-No new settings architecture appears necessary.
+No measured memory, CPU or frame-rate data is available.
 
-11. Recommended replacement control
+13. GIF and transparency considerations
 
-A small independent concrete SwiftUI view would be preferable to adding another complex inline control hierarchy to MainScreen.
+GIF files are accepted by the existing extension filter.
 
-The control should receive:
+The current ImageIO thumbnail call requests index 0, so animated GIF behavior is not represented by this button image path. It will generally use the first frame or a static thumbnail.
 
-• Current brightness value.
-• Up callback.
-• Reset callback.
-• Down callback.
+Transparency is preserved by the ImageIO/CGImage path where supported by the source format, although the final visual result is composited into the button background shell.
 
-Recommended layout:
+14. Existing background image paths
 
-• arrowtriangle.up.fill
-• fixed-width numeric Text
-• arrowtriangle.down.fill
+The main application background uses a related but separate path in ContentView.swift.
 
-The numeric area should have a fixed width sufficient for “200” and a monospaced font to prevent horizontal movement.
+Relevant functions include:
 
-The new control can use:
+• startBackgroundImageDecode, approximately lines 650–680.
+• downsampledUIImage, lines 151–176.
 
-• 30–40 point button hit areas.
-• Compact vertical spacing.
-• Existing blue or yellow editor styling, subject to manual design confirmation.
+Background images are also downsampled on a detached task using a geometry-derived target dimension.
 
-The control should not contain any current-button colour state.
+This path does not provide a shared cache either.
 
-12. Layout considerations
+Settings image panels use their own duplicate downsampling helper in Set_ImgPanel.swift.
 
-Current layout constants include:
+15. Recommended improvements
 
-• iPad slider column width: 48 points, line 274.
-• iPhone preview content width: 322 points, line 295.
-• iPhone preview enclosure height: derived at lines 298–300.
-• iPhone preview slider column width: calculated at line 4648 as 14% of editor width.
-• Overall Soft Editor height: 338 points, lines 255 and 268.
+The existing implementation already performs the most important optimization: genuine target-sized ImageIO downsampling on a background task.
 
-The iPhone preview row currently calculates preview width by subtracting the slider column width from the available editor width, lines 4652–4658.
+Immediate recommendation:
 
-Replacing the slider with a compact fixed-width control can reuse the same column allocation. The button preview may become slightly wider if the control is narrower, without changing the overall editor dimensions.
+• Leave the current main button downsampling architecture unchanged for Stage 5.2.
+• Do not add a cache unless profiling shows repeated image decoding is a practical problem.
 
-The iPad panel already reserves a dedicated left-side brightness column through IPadSmartButtonPanel.
+If optimization is later justified, the smallest useful improvement would be a shared in-memory NSCache containing downsampled UIImages.
 
-No additional scroll container or presentation layer is required.
+A cache key should include at least:
 
-13. Redundant or obsolete components after implementation
+• Resolved file URL or stable file identity.
+• Target pixel width and height, or equivalent maximum pixel dimension.
+• Display scale.
+• File modification metadata or another invalidation token.
 
-The following components may become redundant after the new control is implemented:
+The cache would need invalidation for:
 
-• smartButtonBrightnessSliderColumn, lines 4607–4616.
-• smartIPhoneButtonBrightnessSlider, lines 4619–4630.
-• iPhoneButtonBrightnessTouchOverlay, lines 1612–1634.
-• updateIPhoneButtonBrightnessFromOverlay, lines 1636–1648.
-• iPhoneButtonBrightnessSliderGlobalFrame state, line 1143.
-• IPhoneButtonBrightnessSliderFramePreferenceKey handling, lines 1582–1586.
-• IPhoneButtonBrightnessTouchOverlay and related geometry helpers in Main_EditorGeometrySupport.swift, lines 104–162.
-• smartButtonBrightnessBaseHex, line 1137.
-• applySmartButtonBrightness, lines 5380–5390.
+• Image replacement.
+• Image deletion.
+• Image import.
+• Full archive restoration.
+• Global image refresh notifications.
+• Changed button dimensions or display scale.
 
-These should only be removed after confirming no other code uses them.
+A cache should not be persistent and should not affect archive formats.
 
-14. Recommended implementation sequence
+16. Risks of adding a cache
 
-Stage 3.2 should:
+A cache would improve sharing when many buttons use the same image, but it would also introduce:
 
-1. Add validated persistent brightness storage with default 100.
-2. Add a compact independent vertical brightness control.
-3. Replace the iPad and iPhone slider views.
-4. Preserve overall panel dimensions.
-5. Convert the stored brightness to normalized calculation input.
-6. Apply adjusted brightness only when rendering standard palette swatches.
-7. Add a standard-swatch selection path that applies the adjusted displayed colour.
-8. Add a custom-swatch selection path that applies exact stored RGB.
-9. Stop slider/button coupling and remove current-button brightness writes.
-10. Preserve clear, random and image-based behavior unless explicitly required otherwise.
-11. Remove obsolete slider geometry code only after reference checks.
-12. Test iPhone, iPad and Mac layouts.
+• Invalidation complexity.
+• Potential stale-image behavior after replacement.
+• Additional global memory retention.
+• More interaction with document/image refresh notifications.
+• Larger architectural scope before the mixed-content feature.
 
-15. Regression risks and manual testing
+Because the existing implementation already downsamples efficiently and decodes off the main thread, adding a cache without measurements could create more lifecycle risk than benefit.
 
-Important risks:
+17. Relationship to Stage 5.2
 
-• Existing custom swatch taps currently pass through brightness adjustment.
-• Existing standard swatch appearance is not currently brightness-adjusted despite the helper supporting it.
-• Random and image-based colour selection also use the brightness-adjusting setSmartButtonColor path.
-• The current editingSlotIndex change handler resets brightness to 100-equivalent.
-• Removing the iPhone transparent drag overlay could affect interaction layering if not done carefully.
-• The generic IPadSmartButtonPanel currently expects a brightness view and may require only a type-preserving replacement.
+Image optimization is largely independent of the upcoming combined image/SF Symbol/text display work.
 
-Recommended manual tests:
+The current loader can continue to provide an optional downsampled background image while a separate foreground renderer is added.
 
-• Brightness values 0, 10, 100, 190 and 200.
-• Reset by tapping the numeric value.
-• Closing and reopening the Soft Editor.
-• Switching between buttons and screens.
-• Relaunching ESP.
-• Standard black, white, grey, saturated and pastel swatches.
-• Custom swatches at every brightness value.
-• Custom palette picker behavior after brightness changes.
-• Random colour behavior.
-• Image-based colour selection.
-• Clear-colour behavior.
-• iPhone landscape, smaller iPhone landscape, iPad and Mac.
+Recommendation:
 
-Confirmed conclusion:
+• Proceed with Stage 5.2 without changing image loading.
+• Keep image loading and foreground mixed-content rendering as separate responsibilities.
+• Revisit caching only if manual testing or Instruments demonstrates repeated decoding or excessive memory use.
 
-The existing brightness formula is reusable, but the current state and application path are coupled to the edited button. The key implementation change will be separating standard palette display/application from custom palette application and moving brightness state from @State to validated @AppStorage.
+18. Overall conclusion
+
+ESP’s current button-image implementation is already reasonably efficient:
+
+• It resolves files without modifying them.
+• It calculates target dimensions from actual button size and display scale.
+• It handles EXIF orientation.
+• It performs genuine ImageIO downsampling before creating the UIImage.
+• It decodes off the main thread.
+• It avoids decoding directly in the SwiftUIESP Stage 5.1A — Read-only investigation report
+
+No files were modified. No image files were changed. No cache or diagnostic code was added.
+
+1. Current button image-loading path
+
+Main rendering begins in:
+
+ESP32BLE/Scrns/Main_Screen/Main_ButtonBehavior.swift
+
+Function:
+mainGridButtonLabel(entry:index:buttonHeight:buttonSize:...), approximately lines 2610–2675.
+
+It passes the image filename into MainScreenButtonLabelView using:
+
+• The SF Symbol subtitle, when present.
+• Otherwise the resolved right-side display text.
+
+The image URL is resolved through:
+
+resolvedPreviewFileURL(named:)
+
+Main_ButtonBehavior.swift, approximately lines 1985–2025.
+
+Resolution searches:
+
+• The app Documents directory.
+• The application bundle.
+• Matching regular files only.
+
+The button view is:
+
+ESP32BLE/Scrns/Main_Screen/Main_ButtonLabelView.swift
+
+MainScreenButtonLabelView, beginning around line 36.
+
+2. Button dimensions and target resolution
+
+MainScreenButtonLabelView receives the actual button size through:
+
+buttonSize: CGSize
+
+It also reads:
+
+@Environment(\.displayScale)
+
+at approximately lines 50–51.
+
+The image request uses:
+
+buttonSize.width * displayScale
+and
+buttonSize.height * displayScale
+
+This occurs around lines 154–155.
+
+Therefore, the image loader knows:
+
+• The logical button dimensions.
+• The current Retina/display scale.
+• The current display mode.
+• Whether the image files have been refreshed.
+• Whether the main screen is visible.
+• The current scene phase.
+
+The target pixel size is calculated per button rather than using one fixed thumbnail size.
+
+This supports different:
+
+• Grid configurations.
+• Button dimensions.
+• iPhone layouts.
+• iPad layouts.
+• Mac window sizes.
+• Display scales.
+
+3. Genuine image downsampling
+
+ESP already performs genuine ImageIO downsampling for button images.
+
+Relevant code:
+
+ESP32BLE/Scrns/Main_Screen/Main_ButtonLabelView.swift
+
+mainButtonImage(at:pixelSize:), lines 11–23.
+
+ESP32BLE/Scrns/ContentView.swift
+
+downsampledUIImage(at:maxPixelDimension:), lines 151–176.
+
+The process is:
+
+1. Create an ImageIO source from the file URL.
+2. Read image metadata and dimensions.
+3. Account for EXIF orientation.
+4. Calculate the required pixel size for the button.
+5. Use CGImageSourceCreateThumbnailAtIndex.
+6. Set kCGImageSourceThumbnailMaxPixelSize.
+7. Request orientation transformation.
+8. Return a UIImage created from the reduced CGImage.
+
+Relevant ImageIO options include:
+
+• kCGImageSourceShouldCache: false
+• kCGImageSourceCreateThumbnailFromImageAlways: true
+• kCGImageSourceCreateThumbnailWithTransform: true
+• kCGImageSourceShouldCacheImmediately: false
+• kCGImageSourceThumbnailMaxPixelSize
+
+This is actual pixel-resolution reduction before the image is stored in the button view state. It is not merely a SwiftUI visual resize.
+
+4. Orientation handling
+
+mainButtonImage(at:pixelSize:) reads the source image orientation metadata at approximately lines 12–20.
+
+For EXIF orientations that swap width and height, it swaps the source dimensions before calculating the target scale.
+
+The downsampling utility requests:
+
+kCGImageSourceCreateThumbnailWithTransform: true
+
+This means the returned thumbnail is orientation-corrected before rendering.
+
+The original image file is not modified.
+
+5. Final SwiftUI rendering
+
+The reduced UIImage is stored in:
+
+@State private var buttonImage: UIImage?
+
+Main_ButtonLabelView.swift, approximately lines 51–54.
+
+It is rendered in buttonVisualShell, approximately lines 184–205.
+
+The final display uses:
+
+• Image(uiImage:)
+• .resizable()
+• .scaledToFill()
+• A frame matching the button dimensions.
+• Rounded clipping.
+
+The scaledToFill modifier changes presentation and crops according to the button aspect ratio. It does not restore the original image resolution.
+
+The decoded full-resolution photograph is not retained by this button rendering path after downsampling. The button view retains the reduced UIImage instead.
+
+6. Image lifetime and ownership
+
+Each MainScreenButtonLabelView owns its own @State image value.
+
+There is no application-wide decoded-image owner for button images.
+
+The image remains alive while that view instance retains it and is released when the view/state is discarded or replaced.
+
+This provides per-button lifetime management but does not provide sharing between buttons.
+
+7. Existing image-loading caches
+
+No project-wide NSCache or equivalent shared decoded-image cache was found for button images.
+
+No persistent thumbnail cache was found.
+
+No in-memory dictionary of button thumbnails was found.
+
+Existing image-related infrastructure includes:
+
+• ImageIO downsampling in ContentView.swift.
+• A similar settings-preview downsampling utility in Set_ImgPanel.swift.
+• Per-view @State storage in Main_ButtonLabelView.swift.
+• Notification-based image refresh invalidation.
+
+The button-image path does not currently share decoded image data between buttons.
+
+8. Repeated loading and decoding
+
+The button image is loaded through:
+
+.task(id: imageRequest)
+
+Main_ButtonLabelView.swift, approximately lines 139–166.
+
+The request identity includes:
+
+• Image filename.
+• Button width and height.
+• Display scale.
+• Image refresh revision.
+• Main-screen visibility.
+• Scene phase.
+• Display mode.
+• Widget presence.
+
+The task clears the prior image and starts a detached utility-priority task for ImageIO decoding.
+
+Ordinary SwiftUI body reevaluation alone should not restart the task when imageRequest is unchanged.
+
+Confirmed reload triggers include:
+
+• A different image filename.
+• A changed button size.
+• A changed display scale.
+• A changed display mode.
+• Scene visibility/phase changes.
+• The image refresh notification.
+• Recreating the button view, such as when switching documents or screens.
+
+The notification .mainButtonImageFilesDidRefresh increments imageRefreshRevision for every active button image view. This intentionally causes revalidation after image imports, replacements or deletions, but also causes all image-backed buttons to reload when the notification is posted.
+
+9. Background-thread behavior
+
+Image decoding is performed inside:
+
+Task.detached(priority: .utility)
+
+Main_ButtonLabelView.swift, approximately lines 156–160.
+
+The ImageIO downsampling work is therefore moved off the main actor.
+
+The resulting image is assigned to SwiftUI state only after the task completes and confirms:
+
+• The task has not been cancelled.
+• The request identity is still current.
+
+This prevents an older decode result from replacing a newer image request.
+
+The image URL resolution and file checks occur before the detached decode task. Those operations are lightweight compared with image decoding.
+
+10. Existing other image paths
+
+ContentView.swift also uses downsampledUIImage for background image loading.
+
+The background image path:
+
+• Calculates a geometry-based target size.
+• Starts a detached decode task.
+• Uses request IDs to reject stale results.
+• Stores the downsampled image in state.
+
+This is separate from the button image state.
+
+Set_ImgPanel.swift contains a similar, duplicated downsampling implementation for settings image previews.
+
+Main_FilePreviewOverlay.swift also uses downsampled image loading for image/PDF preview content.
+
+No shared cache currently connects these paths.
+
+11. Memory and performance implications
+
+Confirmed positive behavior:
+
+• Button photographs are downsampled before being retained by the button view.
+• Decode work occurs off the main actor.
+• The target resolution is based on actual button dimensions and display scale.
+• Images are not unnecessarily upscaled when the source is smaller than the target.
+• Stale asynchronous results are rejected.
+
+Remaining theoretical cost:
+
+• Multiple buttons using the same image can decode the same source independently.
+• A screen containing 20–50 image buttons may hold multiple reduced UIImage instances.
+• Switching screens or recreating views can cause repeated decoding.
+• Image refresh notifications can cause all visible image-backed buttons to reload.
+• Different button sizes or display scales create separate image requests.
+
+The actual memory cost depends on the image dimensions and device display scale. No Instruments measurement or device performance test was performed, so a demonstrated performance problem cannot be claimed.
+
+For ordinary small button dimensions, the existing downsampling substantially reduces the risk associated with large source photographs.
+
+12. Caching assessment
+
+The current implementation has no shared decoded-image cache.
+
+Consequences:
+
+• Two buttons referencing the same image do not explicitly share a decoded UIImage.
+• Navigating away and back may cause the image to be decoded again.
+• Repeated image refresh notifications cause reloading.
+• A per-view image remains available while that view remains alive.
+
+This is not necessarily incorrect. It avoids stale-cache complexity and ensures imported or replaced files are rechecked.
+
+13. Potential caching strategy
+
+If profiling later shows repeated decoding to be expensive, the smallest useful improvement would be a bounded in-memory cache of downsampled images.
+
+The cache key would need to include at least:
+
+• Resolved file identity.
+• Target pixel dimensions.
+• Display scale.
+• File modification information or another invalidation token.
+
+A filename-only cache would be unsafe because an imported or replaced file could reuse the same name.
+
+The cache should also be invalidated or versioned when:
+
+• Image files are imported or replaced.
+• Images are deleted.
+• A full archive is restored.
+• Image refresh notifications are posted.
+
+Memory-warning handling would also be required.
+
+However, adding a cache before measuring would increase complexity and could retain many reduced images unnecessarily.
+
+14. Existing image refresh behavior
+
+ContentView.swift posts:
+
+.mainButtonImageFilesDidRefresh
+
+after refreshing document image files, approximately around line 538.
+
+Main_ButtonLabelView listens for this notification and increments imageRefreshRevision.
+
+This is an existing invalidation mechanism for image replacement and import scenarios.
+
+It is preferable to preserve this mechanism even if a future cache is introduced.
+
+15. Relationship to Stage 5.2
+
+The current image-loading code is sufficiently independent from foreground content rendering to optimize separately.
+
+Stage 5.2 can retain:
+
+• The image as an optional full-button background.
+• Existing button colour behavior.
+• Foreground SF Symbols.
+• Foreground multiline text.
+
+The image loader already receives an image filename independently of the foreground rendering decision.
+
+However, Stage 5.2 must preserve the existing request identity and stale-task protection when the display-content parser changes.
+
+The image optimization work should not be coupled to the mixed-content parser unless Stage 5.2 changes the meaning of imageFilename.
+
+16. Recommendation
+
+The current button image implementation is already reasonably efficient:
+
+• Genuine ImageIO downsampling exists.
+• EXIF orientation is handled.
+• Target size uses button dimensions and display scale.
+• Decoding occurs off the main actor.
+• Stale requests are rejected.
+• Original image files remain untouched.
+
+I recommend leaving the current button image-loading implementation unchanged before Stage 5.2.
+
+A shared thumbnail cache should be considered only after measured evidence from Instruments or physical-device testing shows that repeated decoding causes a real responsiveness or memory problem.
+
+The duplicated ImageIO helper in Set_ImgPanel.swift could eventually be consolidated, but that is unrelated to the button-display objective and should not be included without a separate scope decision.
+
+17. Risks and manual testing
+
+No confirmed button-image performance defect was identified from source inspection.
+
+Manual testing should include:
+
+• One large photograph in a small button.
+• Several different large photographs.
+• Multiple buttons using the same image.
+• 20–50 image-backed buttons.
+• iPhone landscape.
+• iPad landscape.
+• Mac window resizing.
+• Image import and replacement using the same filename.
+• Image deletion.
+• Switching screens and documents.
+• Entering and leaving Edit Mode.
+• Reopening the Soft Editor.
+• Full archive restore containing images.
+• Different image aspect ratios and EXIF orientations.
+• Transparent PNG images.
+• Animated GIF files, since the current thumbnail path requests the first ImageIO image index.
+
+Conclusion:
+
+ESP already performs real, geometry-aware ImageIO downsampling for button background images and decodes them asynchronously. There is no shared image cache, but source inspection alone does not establish that a cache is necessary. The safest recommendation is to preserve the existing implementation and proceed with Stage 5.2 independently, adding caching only if runtime profiling demonstrates a need.

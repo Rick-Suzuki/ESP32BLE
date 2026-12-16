@@ -2626,6 +2626,14 @@ extension MainScreen {
             index: index,
             defaultMIDIChannel: defaultMIDIChannel
         )
+        let symbolDisplay = parsedSFSymbolDisplay(for: entry)
+        let plainImageDisplay = parsedPlainImageDisplay(for: entry)
+        let symbolImageFilename = symbolDisplay?.subtitle
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .flatMap { filename in
+                let supportedExtensions = Set(["png", "jpg", "jpeg", "heic", "heif", "gif", "bmp", "tif", "tiff", "webp"])
+                return supportedExtensions.contains((filename as NSString).pathExtension.lowercased()) ? filename : nil
+            }
 
         return MainScreenButtonLabelView(
             entry: entry,
@@ -2634,10 +2642,9 @@ extension MainScreen {
             title: title,
             leftTitle: leftTitle,
             rightTitle: rightTitle,
-            imageFilename: (parsedSFSymbolDisplay(for: entry)?.subtitle
-                ?? displayText(from: resolvedAlternateDisplayText(for: entry)))
-                .trimmingCharacters(in: .whitespacesAndNewlines),
+            imageFilename: symbolImageFilename ?? plainImageDisplay?.filename ?? "",
             resolveImageURL: { resolvedPreviewFileURL(named: $0) },
+            imageForegroundText: symbolDisplay == nil ? (plainImageDisplay?.foregroundText ?? "") : "",
             isMainScreenVisible: isMainScreenVisible,
             displayMode: displayMode,
             widgetDescriptor: targetWidgetDescriptorForGridEntry(entry),
@@ -2837,6 +2844,24 @@ extension MainScreen {
             .trimmingCharacters(in: .whitespacesAndNewlines)
 
         return (candidateName, subtitle.isEmpty ? nil : subtitle)
+    }
+
+    private func parsedPlainImageDisplay(for entry: FunctionKeyEntry) -> (filename: String, foregroundText: String)? {
+        guard parsedSFSymbolDisplay(for: entry) == nil else { return nil }
+        let rightText = displayText(from: resolvedAlternateDisplayText(for: entry))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let components = rightText.components(separatedBy: ":")
+        let supportedExtensions = Set(["png", "jpg", "jpeg", "heic", "heif", "gif", "bmp", "tif", "tiff", "webp"])
+        guard let imageComponentIndex = components.firstIndex(where: { component in
+            let filename = component.trimmingCharacters(in: .whitespacesAndNewlines)
+            return !filename.isEmpty && supportedExtensions.contains((filename as NSString).pathExtension.lowercased())
+        }) else { return nil }
+
+        let filename = components[imageComponentIndex].trimmingCharacters(in: .whitespacesAndNewlines)
+        let foregroundText = components.dropFirst(imageComponentIndex + 1)
+            .joined(separator: ":")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return (filename, foregroundText)
     }
 
     func parsedEmojiDisplay(for entry: FunctionKeyEntry) -> (emoji: String, subtitle: String?)? {

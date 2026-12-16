@@ -46,6 +46,7 @@ struct MainScreenButtonLabelView: View {
     let rightTitle: String
     let imageFilename: String
     let resolveImageURL: (String) -> URL?
+    let imageForegroundText: String
     let isMainScreenVisible: Bool
     @Environment(\.displayScale) private var displayScale
     @Environment(\.scenePhase) private var scenePhase
@@ -59,6 +60,10 @@ struct MainScreenButtonLabelView: View {
 
     private var displayedImage: UIImage? {
         loadedImageRequest == imageRequest ? buttonImage : nil
+    }
+
+    private var hasImageDisplayCandidate: Bool {
+        !imageFilename.isEmpty
     }
     let displayMode: FunctionKeyDisplayMode
     let widgetDescriptor: MainGridWidgetDescriptor?
@@ -214,9 +219,9 @@ struct MainScreenButtonLabelView: View {
                 widgetContent(descriptor: widgetDescriptor)
             }
         } else if displayedImage != nil {
-            if displayMode == .both {
-                textLabel(title: leftTitle)
-            }
+            imageBackgroundForegroundContent()
+        } else if hasImageDisplayCandidate && rightSymbolDisplay == nil && !imageForegroundText.isEmpty {
+            imageBackgroundForegroundContent()
         } else if let rightSymbolDisplay {
             switch displayMode {
             case .left:
@@ -260,6 +265,43 @@ struct MainScreenButtonLabelView: View {
         } else {
             textLabel(title: title)
         }
+    }
+
+    @ViewBuilder
+    private func imageBackgroundForegroundContent() -> some View {
+        switch displayMode {
+        case .left:
+            EmptyView()
+        case .right:
+            if imageForegroundText.isEmpty {
+                EmptyView()
+            } else {
+                textLabel(title: imageForegroundText)
+            }
+        case .last:
+            if imageForegroundText.isEmpty {
+                EmptyView()
+            } else {
+                textLabel(title: displayTextAfterLastColon(in: imageForegroundText))
+            }
+        case .both:
+            VStack(spacing: imageForegroundText.isEmpty ? 0 : 6) {
+                textLabel(title: leftTitle)
+                if !imageForegroundText.isEmpty {
+                    textLabel(title: imageForegroundText)
+                }
+            }
+        }
+    }
+
+    private func displayTextAfterLastColon(in text: String) -> String {
+        let components = text.components(separatedBy: ":")
+        guard let lastComponent = components.last?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !lastComponent.isEmpty else {
+            return text
+        }
+
+        return lastComponent
     }
 
     private func usesCorrectedWidgetDisplayModes(_ descriptor: MainGridWidgetDescriptor) -> Bool {

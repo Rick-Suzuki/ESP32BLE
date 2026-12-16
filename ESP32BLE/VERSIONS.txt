@@ -1094,4 +1094,12 @@ Stage 3.2 — Persistent standard colour brightness control
 Stage 3.2A — iPad brightness control alignment
 261216 Wed 2007
 
+V66.65
+Stage 5.1 — Combined button display content investigation
+ESP — Stage 5.1A - Button image loading, downsampling and caching — Read-only investigation
+Stage 5.2 — Image background with foreground text
+261216 Wed 2058
+
+
+
 

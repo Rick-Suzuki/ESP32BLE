@@ -1,47 +1,1827 @@
-Looking up debug dylib relative path
-Found debug dylib relative path string `ESP32BLE.debug.dylib`
-Looking up debug dylib entry point name
-No debug dylib entry point name defined.
-Looking up debug dylib install name
-Found debug dylib install name string `@rpath/ESP32BLE.debug.dylib`
-Looking for Previews JIT link entry point.
-No Previews JIT entry point found.
-Gave PreviewsInjection a chance to run and it returned, continuing with debug dylib.
-Looking for main entry point.
-Opening debug dylib with '@rpath/ESP32BLE.debug.dylib'
-Debug dylib handle: 0x748e55a0
-No entry point found. Checking for alias.
-Calling provided entry point.
-Update the Info.plist: Support for all orientations will soon be required.
-[BLE-CONNECT-PROBE] 🐞 t=0.000s scan stop requested reason=stop() activePeripheralUUID=nil discoveredDeviceCount=0
-API MISUSE: <CBCentralManager: 0x105ca0100> can only accept this command while in the powered on state
-[BLE-CONNECT-PROBE] 🐞 t=0.000s scanning stopped
-[BLE-CONNECT-PROBE] 🐞 t=0.000s state isConnected previous=false new=false activePeripheralUUID=nil attempt=0
-Hang detected: 0.57s (overlaps extended launch)
-Hang detected: 0.49s (overlaps extended launch)
-🐞 2026-12-16T06:25:53Z SETTINGS TOOLBAR MAIN TAP mode=files
-🐞 2026-12-16T06:25:53Z SETTINGS TOOLBAR MAIN ACTION INVOKED
-<0x105d09e00> Gesture: System gesture gate timed out.
-🐞 [ESP-BUTTON] Via="tap" | SF="" | Text="f14"
-🐞 [ESP-COMMAND] ⌥⇧⌘F16
-🐞 op → external
-🐞 sh → external
-🐞 cm → external
-🐞 F16 → external
-[ESP-OUTPUT] #1 "op"
-[ESP-OUTPUT] #2 "sh"
-[ESP-OUTPUT] #3 "cm"
-[ESP-OUTPUT] #4 "f16"
-[CUSTOM-COLOR-PROBE] EDITING SLOT CHANGED editingSlotIndex=Optional(31) pickerIndex=nil
-[CUSTOM-COLOR-PROBE] DISMISS REQUEST pickerIndex=nil hex= editingSlotIndex=Optional(31)
-UITextView 0x106604c00 is switching to TextKit 1 compatibility mode because its layoutManager was accessed. Break on void _UITextViewEnablingCompatibilityMode(UITextView *__strong, BOOL) to debug.
-<0x105d09e00> Gesture: System gesture gate timed out.
-[CUSTOM-COLOR-PROBE] SINGLE TAP index=0 hex=385D8A
-[CUSTOM-COLOR-PROBE] SINGLE TAP index=1 hex=A63838
-[CUSTOM-COLOR-PROBE] DOUBLE TAP index=2 hex=36824A
-[CUSTOM-COLOR-PROBE] PRESENT REQUEST index=2 hex=36824A paletteCount=5 currentPickerIndex=nil editingSlotIndex=Optional(31)
-[CUSTOM-COLOR-PROBE] GUARD PASSED
-[CUSTOM-COLOR-PROBE] PICKER STATE SET index=Optional(2) hex=36824A
-[CUSTOM-COLOR-PROBE] EDITING SLOT CHANGED editingSlotIndex=nil pickerIndex=Optional(2)
-[CUSTOM-COLOR-PROBE] DISMISS TRIGGER=EDITING CONTEXT CHANGED
-[CUSTOM-COLOR-PROBE] DISMISS REQUEST pickerIndex=Optional(2) hex=36824A editingSlotIndex=nil
+//
+// libraries, GHD test
+//
+#include <Arduino.h>
+#include "esp32-hal-rgb-led.h"
+#include "USB.h"
+#include "USBHIDKeyboard.h"
+
+#include <BLEDevice.h>
+#include <BLEServer.h>
+#include <BLEUtils.h>
+#include <BLE2902.h>
+
+#include <WiFi.h>
+#include <WebServer.h>
+#include <ESPmDNS.h>
+
+// -----------------------------------------------------------------------------
+// Board settings (edit before uploading)
+// -----------------------------------------------------------------------------
+static constexpr char version[] = "V1.15";
+
+// Board ID: one uppercase hexadecimal digit (0-F).
+// BLE uses the digit as-is; mDNS prefixes its lowercase form with esp.
+static constexpr char BOARD_ID[] = "7";
+
+// 0: black N8R2 development board. 1: red Freenove with camera attached.
+#define FREENOVE_CAMERA_BOARD 0
+
+// The generic ESP32S3 Dev Module uses GPIO 48. Set 38 for a black board
+// whose RGB LED is wired to GPIO 38.
+constexpr uint8_t BLACK_BOARD_RGB_PIN = 48;
+
+// Editable RGB palette. Keep names lowercase and unique. Values are 0xRRGGBB.
+// Commands can select colors by name or zero-based row number.
+static constexpr struct {
+  const char* name;
+  uint32_t value;
+} RGB_PALETTE[] = {
+//0
+    {"black", 0x000000},
+    {"white", 0xffffff},
+    {"red", 0xff0000},
+    {"green", 0x008000},
+    {"blue", 0x0000ff},
+
+  //05
+    {"orange", 0xcc6600},
+    {"yellowish", 0xffff00},
+    {"teal", 0x008080},
+    {"lime", 0x00ff00},
+    {"violet", 0x8000ff},
+  
+//10
+    {"magenta", 0xff00ff},
+    {"azure", 0x0080ff},
+    {"spring", 0x00ff80},
+    {"cyan", 0x00ffff},
+    {"olive", 0x808000},
+
+//15
+    {"gray", 0x404040},
+    {"lightblue", 0x8080ff},
+    {"greenish", 0x80ff00},
+    {"lightcyan", 0x80ffff},
+};
+
+// BLE UART-style service UUIDs
+static const char* SERVICE_UUID           = "6E400001-B5A3-F393-E0A9-E50E24DCCA9E";
+static const char* CHARACTERISTIC_UUID_RX = "6E400002-B5A3-F393-E0A9-E50E24DCCA9E";
+static const char* CHARACTERISTIC_UUID_TX = "6E400003-B5A3-F393-E0A9-E50E24DCCA9E";
+
+static const char* DEVICE_ID_UUID         = "6E400004-B5A3-F393-E0A9-E50E24DCCA9E";
+
+enum class OutputMode { Off, On, Pulse, Flash, Pwm };
+enum class PinRole { Unassigned, Input, Adc, Output, Pwm };
+
+struct ManagedPin {
+  uint8_t pin;
+  PinRole role;
+  bool adcCapable;
+  bool high = false;
+  OutputMode mode = OutputMode::Off;
+  unsigned long changedAt = 0;
+  unsigned long interval = 0;
+};
+
+bool isCameraPin(uint8_t pin) {
+#if FREENOVE_CAMERA_BOARD
+  return (pin >= 4 && pin <= 13) || (pin >= 15 && pin <= 18);
+#else
+  return false;
+#endif
+}
+
+// -----------------------------------------------------------------------------
+// USB keyboard
+// -----------------------------------------------------------------------------
+USBHIDKeyboard Keyboard;
+
+// -----------------------------------------------------------------------------
+// BLE globals
+// -----------------------------------------------------------------------------
+BLEServer*         bleServer = nullptr;
+BLECharacteristic* txCharacteristic = nullptr;
+BLECharacteristic* rxCharacteristic = nullptr;
+BLECharacteristic* idCharacteristic = nullptr;
+BLEAdvertising*    bleAdvertising = nullptr;
+
+bool bleClientConnected = false;
+bool oldBleClientConnected = false;
+
+bool advertisingWanted = false;
+bool advertisingActive = false;
+unsigned long lastBleHealthCheckMs = 0;
+
+// restart advertising if disconnected and not advertising
+const unsigned long BLE_HEALTH_CHECK_MS = 2000;
+
+// -----------------------------------------------------------------------------
+// Simple line-based queue
+// -----------------------------------------------------------------------------
+String rxAccum;
+String lineQueue[16];
+int queueHead = 0;
+int queueTail = 0;
+
+// -----------------------------------------------------------------------------
+// Sticky modifiers
+// -----------------------------------------------------------------------------
+bool modCtrl  = false;
+bool modShift = false;
+bool modAlt   = false;
+bool modGui   = false;
+
+// -----------------------------------------------------------------------------
+// Status LED
+// -----------------------------------------------------------------------------
+constexpr uint8_t RGB_LED_PIN = FREENOVE_CAMERA_BOARD ? 48 : BLACK_BOARD_RGB_PIN;
+constexpr unsigned long RGB_FADE_STEP_MS = 20;
+constexpr uint8_t RGB_STATUS_LEVEL = 32;
+constexpr unsigned long RGB_STATUS_ACTIVITY_MS = 160;
+constexpr unsigned long RGB_STATUS_ACTIVITY_GAP_MS = 120;
+
+enum class RgbMode { Off, On, FadeBrightness, FadeOut, FadeColor };
+
+struct RgbLedState {
+  uint8_t red = 255;
+  uint8_t green = 255;
+  uint8_t blue = 255;
+  uint8_t brightness = 32;
+  bool showBleStatus = true;
+  bool statusActivity = false;
+  unsigned long statusActivityStartedAt = 0;
+  RgbMode mode = RgbMode::Off;
+  unsigned long startedAt = 0;
+  bool flashActive = false;
+  unsigned long flashStartedAt = 0;
+  unsigned long mark = 0;
+  unsigned long space = 0;
+  unsigned long fadeDuration = 0;
+  uint8_t fadeStartLevel = 0;
+  uint32_t fadeStartColor = 0;
+  bool repeatFade = false;
+  uint8_t displayedLevel = 0;
+  uint32_t displayedUnscaledColor = 0xffffff;
+  uint32_t displayedColor = 0;
+};
+
+RgbLedState rgbLed;
+
+// -----------------------------------------------------------------------------
+// Timing used for all normal key presses
+// -----------------------------------------------------------------------------
+int KEY_DOWN_MS = 20;
+int KEY_GAP_MS  = 70;
+
+// -----------------------------------------------------------------------------
+// Forward declarations
+// -----------------------------------------------------------------------------
+void updateRgbLed();
+void updatePhysicalOutputs();
+void delayWithLed(unsigned long ms);
+
+void startBleAdvertising(const char* reason);
+void ensureBleAdvertising(const char* reason);
+void bleHealthCheck();
+
+// -----------------------------------------------------------------------------
+// Helpers
+// -----------------------------------------------------------------------------
+bool queueIsEmpty() {
+  return queueHead == queueTail;
+}
+
+bool queueIsFull() {
+  return ((queueTail + 1) % 16) == queueHead;
+}
+
+bool enqueueLine(const String& s) {
+  if (queueIsFull()) return false;
+  lineQueue[queueTail] = s;
+  queueTail = (queueTail + 1) % 16;
+  return true;
+}
+
+bool dequeueLine(String& out) {
+  if (queueIsEmpty()) return false;
+  out = lineQueue[queueHead];
+  queueHead = (queueHead + 1) % 16;
+  return true;
+}
+
+void delayWithLed(unsigned long ms) {
+  unsigned long start = millis();
+  while (millis() - start < ms) {
+    updateRgbLed();
+    updatePhysicalOutputs();
+    delay(1);
+  }
+}
+
+// -----------------------------------------------------------------------------
+// BLE advertising helpers
+// -----------------------------------------------------------------------------
+
+
+void startBleAdvertising(const char* reason) {
+  if (bleAdvertising == nullptr) {
+    Serial.print("BLE advertising start failed (null advertising): ");
+    Serial.println(reason);
+    advertisingWanted = true;
+    advertisingActive = false;
+    return;
+  }
+
+  advertisingWanted = true;
+
+  bleAdvertising->stop();
+  delay(20);
+
+  bleAdvertising->start();
+  advertisingActive = true;
+
+  Serial.print("BLE advertising started: ");
+  Serial.println(reason);
+
+}
+
+void ensureBleAdvertising(const char* reason) {
+  if (bleClientConnected) {
+    return;
+  }
+
+  if (!advertisingWanted || !advertisingActive) {
+    startBleAdvertising(reason);
+  }
+}
+
+void writeRgbColor(uint8_t red, uint8_t green, uint8_t blue) {
+  const uint32_t color = (uint32_t(red) << 16) | (uint32_t(green) << 8) | blue;
+  if (color != rgbLed.displayedColor) {
+    rgbLed.displayedColor = color;
+    rgbLedWrite(RGB_LED_PIN, red, green, blue);
+  }
+}
+
+uint8_t rampRgbChannel(uint8_t from, uint8_t to, unsigned long step, unsigned long duration) {
+  return (from * (duration - step) + to * step + duration / 2) / duration;
+}
+
+void updateRgbLed() {
+  const unsigned long now = millis();
+  if (rgbLed.showBleStatus) {
+    if (!bleClientConnected) {
+      rgbLed.statusActivity = false;
+      if (now % 1000 < 60) {
+        writeRgbColor(RGB_STATUS_LEVEL, RGB_STATUS_LEVEL / 3, 0);
+      } else {
+        writeRgbColor(0, 0, 0);
+      }
+      return;
+    }
+
+    if (rgbLed.statusActivity) {
+      const unsigned long elapsed = now - rgbLed.statusActivityStartedAt;
+      if (elapsed < RGB_STATUS_ACTIVITY_MS + RGB_STATUS_ACTIVITY_GAP_MS) {
+        const bool green = elapsed < RGB_STATUS_ACTIVITY_MS && elapsed % 80 < 40;
+        writeRgbColor(0, green ? RGB_STATUS_LEVEL : 0, 0);
+        return;
+      }
+      rgbLed.statusActivity = false;
+    }
+
+    const uint8_t white = now % 100 < 25 ? RGB_STATUS_LEVEL : 0;
+    writeRgbColor(white, white, white);
+    return;
+  }
+
+  const unsigned long elapsed = now - rgbLed.startedAt;
+  unsigned long progress = elapsed;
+  if (rgbLed.repeatFade &&
+      (rgbLed.mode == RgbMode::FadeColor || rgbLed.mode == RgbMode::FadeBrightness)) {
+    const unsigned long phase = elapsed % (2 * rgbLed.fadeDuration);
+    progress = phase <= rgbLed.fadeDuration ? phase : 2 * rgbLed.fadeDuration - phase;
+  }
+  const unsigned long step = progress == rgbLed.fadeDuration
+      ? progress : progress - progress % RGB_FADE_STEP_MS;
+  uint8_t level = 0;
+  uint8_t red = rgbLed.red;
+  uint8_t green = rgbLed.green;
+  uint8_t blue = rgbLed.blue;
+
+  switch (rgbLed.mode) {
+    case RgbMode::Off:
+      break;
+    case RgbMode::On:
+      level = rgbLed.brightness;
+      break;
+    case RgbMode::FadeBrightness:
+    case RgbMode::FadeOut:
+      if (!rgbLed.repeatFade && elapsed >= rgbLed.fadeDuration) {
+        if (rgbLed.mode == RgbMode::FadeBrightness) {
+          rgbLed.mode = RgbMode::On;
+          level = rgbLed.brightness;
+        } else {
+          rgbLed.mode = RgbMode::Off;
+        }
+      } else {
+        const uint8_t target = rgbLed.mode == RgbMode::FadeOut ? 0 : rgbLed.brightness;
+        level = rampRgbChannel(rgbLed.fadeStartLevel, target, step, rgbLed.fadeDuration);
+      }
+      break;
+    case RgbMode::FadeColor:
+      level = rgbLed.brightness;
+      if (!rgbLed.repeatFade && elapsed >= rgbLed.fadeDuration) {
+        rgbLed.mode = RgbMode::On;
+      } else {
+        red = rampRgbChannel(rgbLed.fadeStartColor >> 16, red, step, rgbLed.fadeDuration);
+        green = rampRgbChannel((rgbLed.fadeStartColor >> 8) & 0xff, green, step, rgbLed.fadeDuration);
+        blue = rampRgbChannel(rgbLed.fadeStartColor & 0xff, blue, step, rgbLed.fadeDuration);
+      }
+      break;
+  }
+
+  rgbLed.displayedLevel = level;
+  rgbLed.displayedUnscaledColor = (uint32_t(red) << 16) | (uint32_t(green) << 8) | blue;
+  // The flash timer only gates the LED. Fades keep updating in the dark phase.
+  const bool flashDark = rgbLed.flashActive &&
+      (now - rgbLed.flashStartedAt) % (rgbLed.mark + rgbLed.space) >= rgbLed.mark;
+  const uint8_t outputLevel = flashDark ? 0 : level;
+  writeRgbColor((red * outputLevel + 127) / 255,
+                (green * outputLevel + 127) / 255,
+                (blue * outputLevel + 127) / 255);
+}
+
+// -----------------------------------------------------------------------------
+// Send status back to iPad over BLE notifications
+// -----------------------------------------------------------------------------
+void bleNotify(const String& msg) {
+  if (!bleClientConnected || txCharacteristic == nullptr) return;
+  txCharacteristic->setValue(msg.c_str());
+  txCharacteristic->notify();
+}
+// -----------------------------------------------------------------------------
+/* Runtime GPIO / PWM output support
+//
+// PWM uses a fixed frequency; mark:space controls duty cycle only.
+// Example: pwm:48:1:3 = 25% ON, 75% OFF
+
+*/
+const uint32_t PWM_FREQ_HZ = 1000;          // 1 kHz PWM frequency
+const uint8_t  PWM_RESOLUTION_BITS = 8;    // duty range: 0 to 255
+const uint32_t PWM_MAX_DUTY = (1UL << PWM_RESOLUTION_BITS) - 1; // 255
+
+// Arduino-ESP32 GPIO/LEDC pin argument is uint8_t.
+// This also lets digital output commands disable PWM cleanly.
+bool pwmActivePins[256] = { false };
+int adjustablePwmPin = -1;
+uint32_t adjustablePwmHz = 0;
+constexpr uint32_t PWM_MIN_HTTP_HZ = 100;
+constexpr uint32_t PWM_MAX_HTTP_HZ = 100000;
+
+void recordPhysicalOutput(uint8_t pin, OutputMode mode);
+void setPhysicalOutput(ManagedPin& output, bool high);
+const char* outputModeName(OutputMode mode);
+void handleHttpOutput(ManagedPin& output, const String& command, const String& pathArgs);
+
+bool canDrivePin(const ManagedPin& pin);
+ManagedPin* findManagedPin(uint8_t pin);
+void applyPinRole(ManagedPin& pin, PinRole role);
+const char* pinRoleName(PinRole role);
+void handlePinConfig(ManagedPin& pin, const String& pathRole);
+
+ManagedPin managedPins[] = {
+  {1, PinRole::Unassigned, true},
+#if !FREENOVE_CAMERA_BOARD
+  {4, PinRole::Output, true},
+  {5, PinRole::Output, true},
+  {6, PinRole::Output, true},
+  {7, PinRole::Adc, true},
+  {8, PinRole::Adc, true},
+  {15, PinRole::Input, false},
+  {16, PinRole::Unassigned, false},
+  {17, PinRole::Unassigned, false},
+  {18, PinRole::Unassigned, false},
+#endif
+  {21, PinRole::Unassigned, false},
+  {47, PinRole::Unassigned, false},
+};
+
+bool canDrivePin(const ManagedPin& pin) {
+  return pin.role == PinRole::Output || pin.role == PinRole::Pwm;
+}
+
+ManagedPin* findManagedPin(uint8_t pin) {
+  for (ManagedPin& entry : managedPins) {
+    if (entry.pin == pin) return &entry;
+  }
+  return nullptr;
+}
+
+void stopOutputPwm(uint8_t pin) {
+  if (pwmActivePins[pin]) {
+    ledcDetach(pin);
+    pwmActivePins[pin] = false;
+  }
+  if (adjustablePwmPin == pin) {
+    adjustablePwmPin = -1;
+    adjustablePwmHz = 0;
+  }
+}
+
+// Recording a new mode cancels any pending pulse or flash on the pin.
+void recordPhysicalOutput(uint8_t pin, OutputMode mode) {
+  for (ManagedPin& output : managedPins) {
+    if (output.pin == pin) {
+      output.mode = mode;
+      output.high = mode == OutputMode::On;
+      return;
+    }
+  }
+}
+
+void setPhysicalOutput(ManagedPin& output, bool high) {
+  if (pwmActivePins[output.pin]) {
+    stopOutputPwm(output.pin);
+    pinMode(output.pin, OUTPUT);
+  }
+  digitalWrite(output.pin, high ? HIGH : LOW);
+  output.high = high;
+}
+
+const char* writePinPwm(uint8_t pin, uint32_t frequency, uint32_t duty) {
+  // LEDC channels can share a timer. Use a single pin whenever running at
+  // a frequency other than the existing BLE default.
+  if (frequency != PWM_FREQ_HZ) {
+    for (size_t other = 0; other < sizeof(pwmActivePins) / sizeof(pwmActivePins[0]); ++other) {
+      if (other != pin && pwmActivePins[other]) {
+        return "Stop PWM on the other pins before changing frequency";
+      }
+    }
+  } else if (adjustablePwmPin != -1 && adjustablePwmPin != pin) {
+    return "Stop adjustable-frequency PWM before starting another PWM pin";
+  }
+
+  const uint32_t previousFrequency = adjustablePwmPin == pin ? adjustablePwmHz : PWM_FREQ_HZ;
+  const bool reconfiguring = pwmActivePins[pin] && previousFrequency != frequency;
+  if (reconfiguring) {
+    stopOutputPwm(pin);
+    pinMode(pin, OUTPUT);
+    digitalWrite(pin, LOW);
+    recordPhysicalOutput(pin, OutputMode::Off);
+  }
+
+  if (!pwmActivePins[pin]) {
+    if (!ledcAttach(pin, frequency, PWM_RESOLUTION_BITS)) {
+      return "Could not attach PWM";
+    }
+    pwmActivePins[pin] = true;
+  }
+
+  if (!ledcWrite(pin, duty)) {
+    stopOutputPwm(pin);
+    pinMode(pin, OUTPUT);
+    digitalWrite(pin, LOW);
+    recordPhysicalOutput(pin, OutputMode::Off);
+    return "Could not write PWM duty";
+  }
+
+  if (frequency != PWM_FREQ_HZ) {
+    adjustablePwmPin = pin;
+    adjustablePwmHz = frequency;
+  }
+  recordPhysicalOutput(pin, OutputMode::Pwm);
+  return nullptr;
+}
+
+void applyPinRole(ManagedPin& pin, PinRole role) {
+  stopOutputPwm(pin.pin);
+  pin.role = role;
+  pin.mode = OutputMode::Off;
+  pin.high = false;
+  pin.changedAt = 0;
+  pin.interval = 0;
+
+  // Unassigned pins are high impedance. ADC reads attach the analog peripheral on demand.
+  pinMode(pin.pin, canDrivePin(pin) ? OUTPUT : INPUT);
+  if (canDrivePin(pin)) digitalWrite(pin.pin, LOW);
+}
+
+void updatePhysicalOutputs() {
+  const unsigned long now = millis();
+  for (ManagedPin& output : managedPins) {
+    if (now - output.changedAt < output.interval) continue;
+
+    if (output.mode == OutputMode::Pulse) {
+      setPhysicalOutput(output, false);
+      output.mode = OutputMode::Off;
+    } else if (output.mode == OutputMode::Flash) {
+      setPhysicalOutput(output, !output.high);
+      output.changedAt = now;
+    }
+  }
+}
+
+// Prevent malformed commands such as out:x:1 becoming GPIO0.
+bool parsePositiveNumber(const String& text, uint32_t& value) {
+  if (text.length() == 0) return false;
+
+  uint32_t result = 0;
+
+  for (size_t i = 0; i < text.length(); i++) {
+    char c = text[i];
+
+    if (c < '0' || c > '9') return false;
+
+    result = (result * 10) + (c - '0');
+  }
+
+  value = result;
+  return true;
+}
+
+const char* managedPinOutputError(uint8_t pin, bool requireDigitalOutput) {
+  if (isCameraPin(pin)) return "GPIO is assigned to the camera connector";
+  if (pin == RGB_LED_PIN) return "GPIO is assigned to the RGB LED";
+  const ManagedPin* entry = findManagedPin(pin);
+  if (entry == nullptr) return nullptr;
+  if (entry->role == PinRole::Unassigned) return "Assign a role to this GPIO first";
+  if (!canDrivePin(*entry)) return "GPIO is configured as an input";
+  if (requireDigitalOutput && entry->role == PinRole::Pwm) return "GPIO is configured for PWM";
+  return nullptr;
+}
+
+bool isPossibleEsp32S3Pin(uint8_t pin) {
+  return (pin <= 21) || (pin >= 26 && pin <= 48);
+}
+//
+// -----------------------------------------------------------------------------
+// Runtime timing command: set:20:70
+//
+bool handleSetTimingCommand(String line) {
+  line.trim();
+  line.toLowerCase();
+
+  if (!line.startsWith("set:")) return false;
+
+  int firstColon = line.indexOf(':');
+  int secondColon = line.indexOf(':', firstColon + 1);
+
+  if (firstColon < 0 || secondColon < 0) {
+    bleNotify("ERROR: use set:down:gap");
+    Serial.println("TIMING SET: ERROR:use set:down:gap");
+    return true;
+  }
+
+  String downText = line.substring(firstColon + 1, secondColon);
+  String gapText  = line.substring(secondColon + 1);
+
+  downText.trim();
+  gapText.trim();
+
+  int newDown = downText.toInt();
+  int newGap  = gapText.toInt();
+
+  if (newDown < 0 || newDown > 1000 || newGap < 0 || newGap > 3000) {
+    bleNotify("ERROR: timing out of range");
+    Serial.println("TIMING SET: ERROR:timing out of range");
+    return true;
+  }
+
+  KEY_DOWN_MS = newDown;
+  KEY_GAP_MS  = newGap;
+
+  String msg = "TIMING SET: down=" + String(KEY_DOWN_MS) +
+               " gap=" + String(KEY_GAP_MS);
+  bleNotify(msg);
+  Serial.println(msg);
+
+  return true;
+}
+// -----------------------------------------------------------------------------
+// Pin output command: out:48:1
+//
+// out:pin:1 = set GPIO HIGH
+// out:pin:0 = set GPIO LOW
+//
+// This deliberately attempts any GPIO number from 0 to 255.
+// Whether it physically works depends on the connected ESP32 board.
+// -----------------------------------------------------------------------------
+bool handleOutPinCommand(String line) {
+  line.trim();
+  line.toLowerCase();
+
+  if (!line.startsWith("out:")) return false;
+
+  int firstColon  = line.indexOf(':');
+  int secondColon = line.indexOf(':', firstColon + 1);
+
+  if (firstColon < 0 || secondColon < 0) {
+    bleNotify("ERROR: use out:pin:state");
+    Serial.println("OUT ERROR: use out:pin:state");
+    return true;
+  }
+
+  String pinText   = line.substring(firstColon + 1, secondColon);
+  String stateText = line.substring(secondColon + 1);
+
+  pinText.trim();
+  stateText.trim();
+
+  uint32_t pinValue = 0;
+  uint32_t stateValue = 0;
+
+  if (!parsePositiveNumber(pinText, pinValue) || pinValue > 255) {
+    bleNotify("ERROR: invalid output pin");
+    Serial.println("OUT ERROR: invalid output pin");
+    return true;
+  }
+
+  if (!parsePositiveNumber(stateText, stateValue) || stateValue > 1) {
+    bleNotify("ERROR: state must be 0 or 1");
+    Serial.println("OUT ERROR: state must be 0 or 1");
+    return true;
+  }
+
+  uint8_t pinNum = (uint8_t)pinValue;
+  if (const char* error = managedPinOutputError(pinNum, stateValue == 1)) {
+    const String msg = "ERROR: " + String(error) + " (pin " + String(pinNum) + ")";
+    bleNotify(msg);
+    Serial.println(msg);
+    return true;
+  }
+  if (!isPossibleEsp32S3Pin(pinNum)) {
+    String msg = "ERROR: not an ESP32-S3 GPIO pin=" + String(pinNum);
+    bleNotify(msg);
+    Serial.println(msg);
+    return true;
+  }
+
+  // If this pin was previously being used for PWM, stop PWM first.
+  stopOutputPwm(pinNum);
+  pinMode(pinNum, OUTPUT);
+  digitalWrite(pinNum, stateValue == 1 ? HIGH : LOW);
+  recordPhysicalOutput(pinNum, stateValue == 1 ? OutputMode::On : OutputMode::Off);
+
+  String msg = "OUT: pin=" + String(pinNum) +
+               " state=" + String(stateValue);
+
+  bleNotify(msg);
+  Serial.println(msg);
+
+  return true;
+}
+// -----------------------------------------------------------------------------
+// PWM output command: pwm:48:mark:space
+//
+// pwm:48:1:1 = 50% duty cycle
+// pwm:48:1:3 = 25% duty cycle
+// pwm:48:3:1 = 75% duty cycle
+// pwm:48:0:1 = always LOW
+// pwm:48:1:0 = always HIGH
+// pwm:48:0:0 = stop PWM and set pin LOW
+//
+// PWM frequency is fixed at PWM_FREQ_HZ.
+// mark and space define the ON/OFF ratio.
+// -----------------------------------------------------------------------------
+bool handleOutPWMCommand(String line) {
+  line.trim();
+  line.toLowerCase();
+
+  if (!line.startsWith("pwm:")) return false;
+
+  int firstColon  = line.indexOf(':');
+  int secondColon = line.indexOf(':', firstColon + 1);
+  int thirdColon  = line.indexOf(':', secondColon + 1);
+
+  if (firstColon < 0 || secondColon < 0 || thirdColon < 0) {
+    bleNotify("ERROR: use pwm:pin:mark:space");
+    Serial.println("PWM ERROR: use pwm:pin:mark:space");
+    return true;
+  }
+
+  String pinText   = line.substring(firstColon + 1, secondColon);
+  String markText  = line.substring(secondColon + 1, thirdColon);
+  String spaceText = line.substring(thirdColon + 1);
+
+  pinText.trim();
+  markText.trim();
+  spaceText.trim();
+
+  uint32_t pinValue = 0;
+  uint32_t mark = 0;
+  uint32_t space = 0;
+
+  if (!parsePositiveNumber(pinText, pinValue) || pinValue > 255) {
+    bleNotify("ERROR: invalid PWM pin");
+    Serial.println("PWM ERROR: invalid PWM pin");
+    return true;
+  }
+
+  if (!parsePositiveNumber(markText, mark) ||
+      !parsePositiveNumber(spaceText, space)) {
+    bleNotify("ERROR: invalid mark or space");
+    Serial.println("PWM ERROR: invalid mark or space");
+    return true;
+  }
+
+  uint8_t pinNum = (uint8_t)pinValue;
+  if (const char* error = managedPinOutputError(pinNum, false)) {
+    const String msg = "ERROR: " + String(error) + " (pin " + String(pinNum) + ")";
+    bleNotify(msg);
+    Serial.println(msg);
+    return true;
+  }
+  if (!isPossibleEsp32S3Pin(pinNum)) {
+    String msg = "ERROR: not an ESP32-S3 GPIO pin=" + String(pinNum);
+    bleNotify(msg);
+    Serial.println(msg);
+    return true;
+  }
+  // pwm:pin:0:0 stops PWM and leaves the output LOW.
+  if (mark == 0 && space == 0) {
+    stopOutputPwm(pinNum);
+    pinMode(pinNum, OUTPUT);
+    digitalWrite(pinNum, LOW);
+    recordPhysicalOutput(pinNum, OutputMode::Off);
+
+    String msg = "PWM OFF: pin=" + String(pinNum);
+    bleNotify(msg);
+    Serial.println(msg);
+
+    return true;
+  }
+
+  const uint64_t total = static_cast<uint64_t>(mark) + space;
+
+  // Calculate 8-bit PWM duty from the mark:space ratio.
+  uint32_t duty = ((uint64_t)mark * PWM_MAX_DUTY + (total / 2)) / total;
+  uint32_t percent = ((uint64_t)mark * 100 + (total / 2)) / total;
+
+  if (const char* error = writePinPwm(pinNum, PWM_FREQ_HZ, duty)) {
+    const String msg = "PWM ERROR: " + String(error) + " pin=" + String(pinNum);
+    bleNotify(msg);
+    Serial.println(msg);
+    return true;
+  }
+
+  String msg = "PWM: pin=" + String(pinNum) +
+               " mark=" + String(mark) +
+               " space=" + String(space) +
+               " duty=" + String(percent) + "%";
+
+  bleNotify(msg);
+  Serial.println(msg);
+
+  return true;
+}
+// -----------------------------------------------------------------------------
+// Modifier helpers
+// -----------------------------------------------------------------------------
+void pressPendingModifiers() {
+  if (modCtrl)  Keyboard.press(KEY_LEFT_CTRL);
+  if (modShift) Keyboard.press(KEY_LEFT_SHIFT);
+  if (modAlt)   Keyboard.press(KEY_LEFT_ALT);
+  if (modGui)   Keyboard.press(KEY_LEFT_GUI);
+}
+
+void releasePendingModifiers() {
+  if (modCtrl)  Keyboard.release(KEY_LEFT_CTRL);
+  if (modShift) Keyboard.release(KEY_LEFT_SHIFT);
+  if (modAlt)   Keyboard.release(KEY_LEFT_ALT);
+  if (modGui)   Keyboard.release(KEY_LEFT_GUI);
+}
+
+void clearPendingModifiers() {
+  modCtrl  = false;
+  modShift = false;
+  modAlt   = false;
+  modGui   = false;
+}
+
+// -----------------------------------------------------------------------------
+// Key send helpers
+// -----------------------------------------------------------------------------
+void pressKeyTimed(uint8_t key) {
+  pressPendingModifiers();
+
+  Keyboard.press(key);
+  delayWithLed(KEY_DOWN_MS);
+
+  Keyboard.release(key);
+  releasePendingModifiers();
+  delayWithLed(KEY_GAP_MS);
+
+  clearPendingModifiers();
+}
+
+void pressCtrlComboTimed(char keyChar) {
+  Keyboard.press(KEY_LEFT_CTRL);
+  Keyboard.press(keyChar);
+  delayWithLed(KEY_DOWN_MS);
+  Keyboard.releaseAll();
+  delayWithLed(KEY_GAP_MS);
+}
+
+void pressCmdComboTimed(char keyChar) {
+  Keyboard.press(KEY_LEFT_GUI);
+  Keyboard.press(keyChar);
+  delayWithLed(KEY_DOWN_MS);
+  Keyboard.releaseAll();
+  delayWithLed(KEY_GAP_MS);
+}
+
+// -----------------------------------------------------------------------------
+// Type text with inline escapes
+// \n  new line
+// \t  tab
+// \\  backslash
+// \"  double quote
+// -----------------------------------------------------------------------------
+void typeTextSlow(const String& text) {
+  for (size_t i = 0; i < text.length(); i++) {
+    char c = text[i];
+
+    if (c == ' ') {
+      pressKeyTimed(KEY_SPACE);
+      continue;
+    }
+
+    if (c == '\\' && (i + 1) < text.length()) {
+      char next = text[i + 1];
+
+      if (next == 'n') {
+        pressKeyTimed(KEY_RETURN);
+        i++;
+        continue;
+      }
+
+      if (next == 't') {
+        pressKeyTimed(KEY_TAB);
+        i++;
+        continue;
+      }
+
+      if (next == '\\') {
+        pressKeyTimed('\\');
+        i++;
+        continue;
+      }
+
+      if (next == '"') {
+        pressKeyTimed('"');
+        i++;
+        continue;
+      }
+    }
+
+    pressKeyTimed((uint8_t)c);
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Command / text dispatcher
+// -----------------------------------------------------------------------------
+void sendCommandOrText(String line) {
+  if (line.length() == 0) return;
+
+  if (handleSetTimingCommand(line)) return;
+  if (handleOutPinCommand(line)) return;
+  if (handleOutPWMCommand(line)) return;
+
+  if (line == "ct" || line == "ctl" || line == "control") {
+    modCtrl = true;
+    return;
+  }
+
+  if (line == "sh" || line == "shift") {
+    modShift = true;
+    return;
+  }
+
+  if (line == "op" || line == "opt" || line == "option" || line == "alt") {
+    modAlt = true;
+    return;
+  }
+
+  if (line == "cm" || line == "cmd" || line == "command" || line == "win") {
+    modGui = true;
+    return;
+  }
+
+  if (line == "off") {
+    clearPendingModifiers();
+    Keyboard.releaseAll();
+    return;
+  }
+
+  String line2 = line;
+  String line3 = line2;
+  line3.toLowerCase();
+
+  if (line3 == "f1")  { pressKeyTimed(KEY_F1);  return; }
+  if (line3 == "f2")  { pressKeyTimed(KEY_F2);  return; }
+  if (line3 == "f3")  { pressKeyTimed(KEY_F3);  return; }
+  if (line3 == "f4")  { pressKeyTimed(KEY_F4);  return; }
+
+  if (line3 == "f5")  { pressKeyTimed(KEY_F5);  return; }
+  if (line3 == "f6")  { pressKeyTimed(KEY_F6);  return; }
+  if (line3 == "f7")  { pressKeyTimed(KEY_F7);  return; }
+  if (line3 == "f8")  { pressKeyTimed(KEY_F8);  return; }
+
+  if (line3 == "f9")  { pressKeyTimed(KEY_F9);  return; }
+  if (line3 == "f10") { pressKeyTimed(KEY_F10); return; }
+  if (line3 == "f11") { pressKeyTimed(KEY_F11); return; }
+  if (line3 == "f12") { pressKeyTimed(KEY_F12); return; }
+
+  if (line3 == "f13") { pressKeyTimed(KEY_F13); return; }
+  if (line3 == "f14") { pressKeyTimed(KEY_F14); return; }
+  if (line3 == "f15") { pressKeyTimed(KEY_F15); return; }
+  if (line3 == "f16") { pressKeyTimed(KEY_F16); return; }
+
+  if (line3 == "f17") { pressKeyTimed(KEY_F17); return; }
+  if (line3 == "f18") { pressKeyTimed(KEY_F18); return; }
+  if (line3 == "f19") { pressKeyTimed(KEY_F19); return; }
+  if (line3 == "f20") { pressKeyTimed(KEY_F20); return; }
+
+  if (line3 == "f21") { pressKeyTimed(KEY_F21); return; }
+  if (line3 == "f22") { pressKeyTimed(KEY_F22); return; }
+  if (line3 == "f23") { pressKeyTimed(KEY_F23); return; }
+  if (line3 == "f24") { pressKeyTimed(KEY_F24); return; }
+
+  if (line3 == "kp0") { pressKeyTimed(KEY_KP_0); return; }
+  if (line3 == "kp1") { pressKeyTimed(KEY_KP_1); return; }
+  if (line3 == "kp2") { pressKeyTimed(KEY_KP_2); return; }
+  if (line3 == "kp3") { pressKeyTimed(KEY_KP_3); return; }
+  if (line3 == "kp4") { pressKeyTimed(KEY_KP_4); return; }
+
+  if (line3 == "kp5") { pressKeyTimed(KEY_KP_5); return; }
+  if (line3 == "kp6") { pressKeyTimed(KEY_KP_6); return; }
+  if (line3 == "kp7") { pressKeyTimed(KEY_KP_7); return; }
+  if (line3 == "kp8") { pressKeyTimed(KEY_KP_8); return; }
+  if (line3 == "kp9") { pressKeyTimed(KEY_KP_9); return; }
+
+  if (line3 == "kp.") { pressKeyTimed(KEY_KP_DOT); return; }
+  if (line3 == "kp+") { pressKeyTimed(KEY_KP_PLUS); return; }
+  if (line3 == "kp-") { pressKeyTimed(KEY_KP_MINUS); return; }
+  if (line3 == "kp/") { pressKeyTimed(KEY_KP_SLASH); return; }
+  if (line3 == "kp*") { pressKeyTimed(KEY_KP_ASTERISK); return; }
+  if (line3 == "kpe") { pressKeyTimed(KEY_KP_ENTER); return; }
+
+  String smartKeycode = line;
+  smartKeycode.toUpperCase();
+
+  if (smartKeycode == ".RET")   { pressKeyTimed(KEY_RETURN);      return; }
+  if (smartKeycode == ".TAB")   { pressKeyTimed(KEY_TAB);         return; }
+  if (smartKeycode == ".BS")    { pressKeyTimed(KEY_BACKSPACE);   return; }
+  if (smartKeycode == ".ESC")   { pressKeyTimed(KEY_ESC);         return; }
+  if (smartKeycode == ".UP")    { pressKeyTimed(KEY_UP_ARROW);    return; }
+  if (smartKeycode == ".DOWN")  { pressKeyTimed(KEY_DOWN_ARROW);  return; }
+  if (smartKeycode == ".LEFT")  { pressKeyTimed(KEY_LEFT_ARROW);  return; }
+  if (smartKeycode == ".RIGHT") { pressKeyTimed(KEY_RIGHT_ARROW); return; }
+  if (smartKeycode == ".SP")    { pressKeyTimed(KEY_SPACE);       return; }
+
+  if (smartKeycode == ".CTA") { pressCtrlComboTimed('a'); return; }
+  if (smartKeycode == ".CTC") { pressCtrlComboTimed('c'); return; }
+  if (smartKeycode == ".CTV") { pressCtrlComboTimed('v'); return; }
+  if (smartKeycode == ".CTX") { pressCtrlComboTimed('x'); return; }
+
+  if (smartKeycode == ".MA") { pressCmdComboTimed('a'); return; }
+  if (smartKeycode == ".MC") { pressCmdComboTimed('c'); return; }
+  if (smartKeycode == ".MV") { pressCmdComboTimed('v'); return; }
+  if (smartKeycode == ".MX") { pressCmdComboTimed('x'); return; }
+
+  typeTextSlow(line);
+}
+
+// -----------------------------------------------------------------------------
+// BLE callbacks
+// -----------------------------------------------------------------------------
+class MyServerCallbacks : public BLEServerCallbacks {
+  void onConnect(BLEServer* pServer) override {
+    bleClientConnected = true;
+
+    advertisingWanted = false;
+    advertisingActive = false;
+
+    Serial.println("BLE callback: client connected");
+  }
+
+  void onDisconnect(BLEServer* pServer) override {
+    bleClientConnected = false;
+
+    advertisingWanted = false;
+    advertisingActive = false;
+
+    Serial.println("BLE callback: client disconnected");
+    startBleAdvertising("onDisconnect callback");
+  }
+};
+
+class MyRxCallbacks : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic* pCharacteristic) override {
+    String value = pCharacteristic->getValue();
+    if (value.length() == 0) return;
+
+
+    for (int i = 0; i < value.length(); i++) {
+      char c = value[i];
+
+      if (c == '\r') continue;
+
+      if (c == '\n') {
+        if (rxAccum.length() > 0) {
+          bool ok = enqueueLine(rxAccum);
+          if (ok) {
+            bleNotify("QUEUED: " + rxAccum);
+          } else {
+            bleNotify("ERROR: queue full");
+          }
+          rxAccum = "";
+        }
+      } else {
+        rxAccum += c;
+      }
+    }
+  }
+};
+
+// -----------------------------------------------------------------------------
+// BLE health check
+// -----------------------------------------------------------------------------
+void bleHealthCheck() {
+  unsigned long now = millis();
+
+  if (now - lastBleHealthCheckMs < BLE_HEALTH_CHECK_MS) return;
+  lastBleHealthCheckMs = now;
+
+  if (bleClientConnected) return;
+
+  if (!advertisingWanted || !advertisingActive) {
+    Serial.println("BLE health: advertising not active while disconnected, restarting advertising");
+    startBleAdvertising("health check");
+  }
+}
+// Hello World! ABC abc 123 456 aa BB 11 !! ?? -- ..
+// -----------------------------------------------------------------------------
+// BLE setup
+// -----------------------------------------------------------------------------
+void setupBLE() {
+  BLEDevice::init(BOARD_ID);
+
+  bleServer = BLEDevice::createServer();
+  bleServer->setCallbacks(new MyServerCallbacks());
+
+  BLEService* service = bleServer->createService(SERVICE_UUID);
+
+  txCharacteristic = service->createCharacteristic(
+    CHARACTERISTIC_UUID_TX,
+    BLECharacteristic::PROPERTY_NOTIFY
+  );
+  txCharacteristic->addDescriptor(new BLE2902());
+
+  rxCharacteristic = service->createCharacteristic(
+    CHARACTERISTIC_UUID_RX,
+    BLECharacteristic::PROPERTY_WRITE |
+    BLECharacteristic::PROPERTY_WRITE_NR
+  );
+  rxCharacteristic->setCallbacks(new MyRxCallbacks());
+
+  idCharacteristic = service->createCharacteristic(
+    DEVICE_ID_UUID,
+    BLECharacteristic::PROPERTY_READ
+  );
+  idCharacteristic->setValue(BOARD_ID);
+
+  service->start();
+
+  bleAdvertising = BLEDevice::getAdvertising();
+  bleAdvertising->addServiceUUID(SERVICE_UUID);
+  bleAdvertising->setScanResponse(true);
+
+  startBleAdvertising("setupBLE");
+}
+
+// -----------------------------------------------------------------------------
+// Stage 2A Wi-Fi diagnostics
+// -----------------------------------------------------------------------------
+static const char* WIFI_SSID = "aterm-809d61-g";
+static const char* WIFI_PASSWORD = "1a2de4c8550c5";
+
+WebServer diagnosticServer(80);
+bool diagnosticServerRunning = false;
+bool mdnsRunning = false;
+
+const char* outputModeName(OutputMode mode) {
+  switch (mode) {
+    case OutputMode::Off: return "OFF";
+    case OutputMode::On: return "ON";
+    case OutputMode::Pulse: return "PULSE";
+    case OutputMode::Flash: return "FLASH";
+    case OutputMode::Pwm: return "PWM";
+  }
+  return "UNKNOWN";
+}
+
+bool requirePost() {
+  if (diagnosticServer.method() == HTTP_POST) return true;
+  diagnosticServer.sendHeader("Allow", "POST");
+  diagnosticServer.send(405, "text/plain", "Use POST for this command");
+  return false;
+}
+
+String outputArg(const String& pathArgs, const char* name) {
+  if (!pathArgs.length()) return diagnosticServer.arg(name);
+  const String prefix = String("/") + name + "=";
+  const int start = pathArgs.indexOf(prefix);
+  if (start < 0) return "";
+  const int valueStart = start + prefix.length();
+  const int end = pathArgs.indexOf('/', valueStart);
+  return end < 0 ? pathArgs.substring(valueStart) : pathArgs.substring(valueStart, end);
+}
+
+void handleHttpOutput(ManagedPin& output, const String& command, const String& pathArgs) {
+  const bool requireDigitalOutput =
+      command != "pwm" && command != "off" && command != "stop";
+  if (const char* error = managedPinOutputError(output.pin, requireDigitalOutput)) {
+    diagnosticServer.send(409, "text/plain", error);
+    return;
+  }
+
+  if (command == "pwm") {
+    const String hzText = outputArg(pathArgs, "hz");
+    const String dutyText = outputArg(pathArgs, "duty");
+    uint32_t frequency = 0;
+    uint32_t percent = 0;
+    if (hzText.length() > 6 || !parsePositiveNumber(hzText, frequency) ||
+        frequency < PWM_MIN_HTTP_HZ || frequency > PWM_MAX_HTTP_HZ ||
+        dutyText.length() > 3 || !parsePositiveNumber(dutyText, percent) || percent > 100) {
+      diagnosticServer.send(400, "text/plain", "Use hz=100..100000 and duty=0..100");
+      return;
+    }
+
+    const uint32_t duty = (percent * PWM_MAX_DUTY + 50) / 100;
+    if (const char* error = writePinPwm(output.pin, frequency, duty)) {
+      diagnosticServer.send(409, "text/plain", error);
+      return;
+    }
+
+    String response = "GPIO ";
+    response += output.pin;
+    response += ": PWM ";
+    response += frequency;
+    response += " Hz requested, ";
+    response += percent;
+    response += "% duty\n";
+    diagnosticServer.send(200, "text/plain", response);
+    return;
+  }
+
+  if (command == "on") {
+    setPhysicalOutput(output, true);
+    output.mode = OutputMode::On;
+  } else if (command == "off" || command == "stop") {
+    setPhysicalOutput(output, false);
+    output.mode = OutputMode::Off;
+  } else if (command == "toggle") {
+    // PWM has no steady digital level. Treat it as active and toggle it off.
+    setPhysicalOutput(output, output.mode != OutputMode::Pwm && !output.high);
+    output.mode = output.high ? OutputMode::On : OutputMode::Off;
+  } else if (command == "pulse" || command == "flash") {
+    const bool pulse = command == "pulse";
+    const String duration = outputArg(pathArgs, "ms");
+    if (pathArgs.length()) {
+      uint32_t ms;
+      if (duration.length() > 5 || !parsePositiveNumber(duration, ms) || ms < 10 || ms > 60000) {
+        diagnosticServer.send(400, "text/plain", "Use ms=10..60000");
+        return;
+      }
+      output.interval = ms;
+    } else {
+      output.interval = diagnosticServer.hasArg("ms")
+          ? constrain(duration.toInt(), 10L, 60000L) : (pulse ? 500UL : 250UL);
+    }
+    setPhysicalOutput(output, true);
+    output.changedAt = millis();
+    output.mode = pulse ? OutputMode::Pulse : OutputMode::Flash;
+  } else {
+    diagnosticServer.send(400, "text/plain", "Invalid command");
+    return;
+  }
+
+  String response = "GPIO ";
+  response += output.pin;
+  response += ": ";
+  response += outputModeName(output.mode);
+  diagnosticServer.send(200, "text/plain", response);
+  Serial.println(response);
+}
+
+void handleLegacyHttpOutput(ManagedPin& output, const String& command) {
+  if (command == "pulse" || command == "flash") {
+    diagnosticServer.send(404, "text/plain", "Use /<pin>/pulse/gpio or /<pin>/flash/gpio");
+    return;
+  }
+  handleHttpOutput(output, command, "");
+}
+
+const char* pinRoleName(PinRole role) {
+  switch (role) {
+    case PinRole::Unassigned: return "unassigned";
+    case PinRole::Input: return "input";
+    case PinRole::Adc: return "adc";
+    case PinRole::Output: return "output";
+    case PinRole::Pwm: return "pwm";
+  }
+  return "unknown";
+}
+
+void handlePinConfig(ManagedPin& pin, const String& pathRole) {
+  if (!pathRole.length() && diagnosticServer.method() == HTTP_GET) {
+    diagnosticServer.send(200, "text/plain", String(pinRoleName(pin.role)) + "\n");
+    return;
+  }
+  if (diagnosticServer.method() != HTTP_POST) {
+    diagnosticServer.sendHeader("Allow", "GET, POST");
+    diagnosticServer.send(405, "text/plain", "Use GET to read the role or POST to change it");
+    return;
+  }
+
+  const String requested = pathRole.length() ? pathRole : diagnosticServer.arg("role");
+  PinRole role;
+  if (requested == "unassigned") {
+    role = PinRole::Unassigned;
+  } else if (requested == "input") {
+    role = PinRole::Input;
+  } else if (requested == "adc") {
+    if (!pin.adcCapable) {
+      diagnosticServer.send(400, "text/plain", "ADC is unavailable on this GPIO in the selected pin map");
+      return;
+    }
+    role = PinRole::Adc;
+  } else if (requested == "output") {
+    role = PinRole::Output;
+  } else if (requested == "pwm") {
+    role = PinRole::Pwm;
+  } else {
+    diagnosticServer.send(400, "text/plain", "Use role=unassigned, input, adc, output, or pwm");
+    return;
+  }
+
+  if (pin.role != role) applyPinRole(pin, role);
+  diagnosticServer.send(200, "text/plain", String(pinRoleName(pin.role)) + "\n");
+}
+
+void setRgbBrightness(const String& text);
+
+void handleHttpPinRoute() {
+  const String uri = diagnosticServer.uri();
+  if (uri.startsWith("/bright=") && uri.endsWith("/rgb")) {
+    if (requirePost()) setRgbBrightness(uri.substring(8, uri.length() - 4));
+    return;
+  }
+  if (uri.startsWith("/led/")) {
+    ManagedPin* pin = findManagedPin(4);
+    if (pin == nullptr) {
+      diagnosticServer.send(404, "text/plain", "GPIO 4 is unavailable in this pin map");
+    } else {
+      handleLegacyHttpOutput(*pin, uri.substring(5));
+    }
+    return;
+  }
+
+  for (ManagedPin& pin : managedPins) {
+    const String number(pin.pin);
+    const String outputPrefix = String("/gpio/") + number + "/";
+    if (uri.startsWith(outputPrefix)) {
+      handleLegacyHttpOutput(pin, uri.substring(outputPrefix.length()));
+      return;
+    }
+
+    const String configPath = String("/pin/") + number + "/config";
+    const bool config = uri == configPath;
+    const bool pathConfig = uri.startsWith("/role=") && uri.endsWith(configPath) &&
+                            uri.length() > 6 + configPath.length();
+    const String pinPrefix = String("/") + number;
+    if (uri.startsWith(pinPrefix + "/") && uri.endsWith("/gpio")) {
+      if (!requirePost()) return;
+      const String action = uri.substring(pinPrefix.length() + 1, uri.length() - 5);
+      const int slash = action.indexOf('/');
+      if (slash < 0) {
+        handleHttpOutput(pin, action, "");
+      } else {
+        handleHttpOutput(pin, action.substring(0, slash), action.substring(slash));
+      }
+      return;
+    }
+    const bool adcRead = uri == pinPrefix + "/adc" || uri == String("/adc/") + number;
+    const bool inputRead = uri == pinPrefix + "/input" || uri == String("/input/") + number;
+    if (!config && !pathConfig && !adcRead && !inputRead) continue;
+
+    if (pin.pin == RGB_LED_PIN) {
+      diagnosticServer.send(409, "text/plain", "GPIO is assigned to the status LED");
+    } else if (pathConfig) {
+      if (requirePost()) handlePinConfig(pin, uri.substring(6, uri.length() - configPath.length()));
+    } else if (config) {
+      handlePinConfig(pin, "");
+    } else if (diagnosticServer.method() != HTTP_GET) {
+      diagnosticServer.sendHeader("Allow", "GET");
+      diagnosticServer.send(405, "text/plain", "Use GET to read the input");
+    } else if (adcRead && pin.role == PinRole::Adc) {
+      diagnosticServer.send(200, "text/plain", String(analogRead(pin.pin)) + "\n");
+    } else if (inputRead && pin.role == PinRole::Input) {
+      diagnosticServer.send(200, "text/plain", digitalRead(pin.pin) == HIGH ? "1\n" : "0\n");
+    } else {
+      diagnosticServer.send(409, "text/plain", "GPIO is configured for a different role");
+    }
+    return;
+  }
+
+  diagnosticServer.send(404, "text/plain", "Unknown command or unavailable GPIO");
+}
+
+bool readRgbArg(const char* name, uint32_t minimum, uint32_t maximum, uint32_t& value) {
+  const String text = diagnosticServer.arg(name);
+  return text.length() <= 5 && parsePositiveNumber(text, value) &&
+         value >= minimum && value <= maximum;
+}
+
+bool readRgbColor(const char* name, uint32_t& color) {
+  String text = diagnosticServer.arg(name);
+  text.toLowerCase();
+  for (const auto& entry : RGB_PALETTE) {
+    if (text == entry.name) {
+      color = entry.value;
+      return true;
+    }
+  }
+
+  // Six-character inputs retain their existing hexadecimal interpretation.
+  if (text.length() < 6) {
+    uint32_t index;
+    if (!parsePositiveNumber(text, index) ||
+        index >= sizeof(RGB_PALETTE) / sizeof(RGB_PALETTE[0])) {
+      return false;
+    }
+    color = RGB_PALETTE[index].value;
+    return true;
+  }
+
+  if (text.length() != 6) return false;
+  color = 0;
+  for (size_t i = 0; i < text.length(); ++i) {
+    const char digit = text[i];
+    if (digit >= '0' && digit <= '9') {
+      color = (color << 4) | (digit - '0');
+    } else if (digit >= 'a' && digit <= 'f') {
+      color = (color << 4) | (digit - 'a' + 10);
+    } else {
+      return false;
+    }
+  }
+  return true;
+}
+
+void finishRgbCommand() {
+  updateRgbLed();
+  diagnosticServer.send(200, "text/plain", "OK\n");
+}
+
+bool requireRgbManualMode() {
+  if (!rgbLed.showBleStatus) return true;
+  diagnosticServer.send(409, "text/plain", "Set /rgb/mode to manual first");
+  return false;
+}
+
+void setRgbMode(const String& mode) {
+  if (mode != "status" && mode != "manual") {
+    diagnosticServer.send(400, "text/plain", "Use mode=status or mode=manual");
+    return;
+  }
+
+  const bool showBleStatus = mode == "status";
+  if (rgbLed.showBleStatus != showBleStatus) {
+    rgbLed.showBleStatus = showBleStatus;
+    rgbLed.statusActivity = false;
+    rgbLed.flashActive = false;
+    rgbLed.mode = RgbMode::Off;
+  }
+  updateRgbLed();
+  diagnosticServer.send(200, "text/plain", mode + "\n");
+}
+
+void handleRgbColor() {
+  if (!requireRgbManualMode()) return;
+  uint32_t color;
+  if (diagnosticServer.hasArg("color")) {
+    if (!readRgbColor("color", color)) {
+      diagnosticServer.send(400, "text/plain", "Use a color name, palette number, or six-digit hex color");
+      return;
+    }
+  } else {
+    uint32_t red, green, blue;
+    if (!readRgbArg("r", 0, 255, red) || !readRgbArg("g", 0, 255, green) ||
+        !readRgbArg("b", 0, 255, blue)) {
+      diagnosticServer.send(400, "text/plain", "Use color=name, color=index, color=rrggbb, or r, g and b in 0..255");
+      return;
+    }
+    color = (red << 16) | (green << 8) | blue;
+  }
+  rgbLed.red = color >> 16;
+  rgbLed.green = (color >> 8) & 0xff;
+  rgbLed.blue = color & 0xff;
+  if (rgbLed.mode == RgbMode::FadeColor) rgbLed.mode = RgbMode::On;
+  finishRgbCommand();
+}
+
+void setRgbBrightness(const String& text) {
+  if (!requireRgbManualMode()) return;
+  uint32_t level;
+  if (text.length() > 5 || !parsePositiveNumber(text, level) || level > 255) {
+    diagnosticServer.send(400, "text/plain", "Brightness must be in the range 0..255");
+    return;
+  }
+  rgbLed.brightness = level;
+  if (rgbLed.mode == RgbMode::FadeBrightness ||
+      (rgbLed.flashActive && (rgbLed.mode == RgbMode::Off || rgbLed.mode == RgbMode::FadeOut))) {
+    rgbLed.mode = RgbMode::On;
+  }
+  finishRgbCommand();
+}
+
+void handleRgbBrightness() {
+  setRgbBrightness(diagnosticServer.arg("level"));
+}
+
+void handleRgbOn() {
+  if (!requireRgbManualMode()) return;
+  rgbLed.flashActive = false;
+  rgbLed.mode = RgbMode::On;
+  finishRgbCommand();
+}
+
+void handleRgbOff() {
+  if (!requireRgbManualMode()) return;
+  rgbLed.flashActive = false;
+  rgbLed.mode = RgbMode::Off;
+  finishRgbCommand();
+}
+
+void handleRgbFlash() {
+  if (!requireRgbManualMode()) return;
+  uint32_t mark, space;
+  if (!readRgbArg("mark", 20, 60000, mark) || !readRgbArg("space", 20, 60000, space)) {
+    diagnosticServer.send(400, "text/plain", "Use mark and space in milliseconds, each 20..60000");
+    return;
+  }
+  rgbLed.mark = mark;
+  rgbLed.space = space;
+  rgbLed.flashStartedAt = millis();
+  rgbLed.flashActive = true;
+  if (rgbLed.mode == RgbMode::Off) rgbLed.mode = RgbMode::On;
+  finishRgbCommand();
+}
+
+void handleRgbFadeIn() {
+  if (!requireRgbManualMode()) return;
+  uint32_t duration;
+  if (!readRgbArg("ms", 20, 60000, duration)) {
+    diagnosticServer.send(400, "text/plain", "Use ms=20..60000");
+    return;
+  }
+  rgbLed.repeatFade = false;
+  rgbLed.fadeDuration = duration;
+  rgbLed.startedAt = millis();
+  rgbLed.fadeStartLevel = 0;
+  rgbLed.mode = RgbMode::FadeBrightness;
+  finishRgbCommand();
+}
+
+void handleRgbFadeOut() {
+  if (!requireRgbManualMode()) return;
+  uint32_t duration;
+  if (!readRgbArg("ms", 20, 60000, duration)) {
+    diagnosticServer.send(400, "text/plain", "Use ms=20..60000");
+    return;
+  }
+  updateRgbLed();
+  rgbLed.fadeStartLevel = rgbLed.displayedLevel;
+  rgbLed.repeatFade = false;
+  rgbLed.fadeDuration = duration;
+  rgbLed.startedAt = millis();
+  rgbLed.mode = RgbMode::FadeOut;
+  finishRgbCommand();
+}
+
+void startRgbColorFade(bool fromCurrent, bool repeat) {
+  if (!requireRgbManualMode()) return;
+  uint32_t from, to, duration;
+  if ((!fromCurrent && !readRgbColor("from", from)) || !readRgbColor("to", to) ||
+      !readRgbArg("ms", 20, 60000, duration)) {
+    diagnosticServer.send(400, "text/plain", "Use color names, palette numbers, or six-digit hex for from and to, and ms=20..60000");
+    return;
+  }
+  if (fromCurrent) {
+    updateRgbLed();
+    from = rgbLed.displayedUnscaledColor;
+  }
+  rgbLed.repeatFade = repeat;
+  rgbLed.fadeStartColor = from;
+  rgbLed.red = to >> 16;
+  rgbLed.green = (to >> 8) & 0xff;
+  rgbLed.blue = to & 0xff;
+  rgbLed.fadeDuration = duration;
+  rgbLed.startedAt = millis();
+  rgbLed.mode = RgbMode::FadeColor;
+  finishRgbCommand();
+}
+
+void startRgbBrightnessFade(bool fromCurrent, bool repeat) {
+  if (!requireRgbManualMode()) return;
+  uint32_t from, to, duration;
+  if ((!fromCurrent && !readRgbArg("from", 0, 255, from)) || !readRgbArg("to", 0, 255, to) ||
+      !readRgbArg("ms", 20, 60000, duration)) {
+    diagnosticServer.send(400, "text/plain", "Use from and to in the range 0..255, and ms=20..60000");
+    return;
+  }
+  if (fromCurrent) {
+    updateRgbLed();
+    from = rgbLed.displayedLevel;
+  }
+  rgbLed.repeatFade = repeat;
+  rgbLed.fadeStartLevel = from;
+  rgbLed.brightness = to;
+  rgbLed.fadeDuration = duration;
+  rgbLed.startedAt = millis();
+  rgbLed.mode = RgbMode::FadeBrightness;
+  finishRgbCommand();
+}
+
+void turnAllOutputsOff() {
+  for (ManagedPin& output : managedPins) {
+    if (output.pin == RGB_LED_PIN || !canDrivePin(output)) continue;
+    setPhysicalOutput(output, false);
+    output.mode = OutputMode::Off;
+  }
+  diagnosticServer.send(200, "text/plain", "ALL OUTPUTS OFF");
+}
+
+void setupWiFiDiagnostics() {
+  diagnosticServer.on("/mode=status/rgb", HTTP_POST, []() { setRgbMode("status"); });
+  diagnosticServer.on("/mode=manual/rgb", HTTP_POST, []() { setRgbMode("manual"); });
+  diagnosticServer.on("/color/rgb", HTTP_POST, []() {
+    if (diagnosticServer.hasArg("to") || diagnosticServer.hasArg("from") ||
+        diagnosticServer.hasArg("ms")) {
+      startRgbColorFade(false, false);
+    } else {
+      handleRgbColor();
+    }
+  });
+  diagnosticServer.on("/brightness/rgb", HTTP_POST, handleRgbBrightness);
+  diagnosticServer.on("/brightfade/rgb", HTTP_POST, []() { startRgbBrightnessFade(false, false); });
+  diagnosticServer.on("/chgcolor/rgb", HTTP_POST, []() { startRgbColorFade(true, false); });
+  diagnosticServer.on("/chgbright/rgb", HTTP_POST, []() { startRgbBrightnessFade(true, false); });
+  diagnosticServer.on("/oscbright/rgb", HTTP_POST, []() { startRgbBrightnessFade(false, true); });
+  diagnosticServer.on("/osccolor/rgb", HTTP_POST, []() { startRgbColorFade(false, true); });
+  diagnosticServer.on("/rgb/mode", HTTP_GET, []() {
+    diagnosticServer.send(200, "text/plain", rgbLed.showBleStatus ? "status\n" : "manual\n");
+  });
+  diagnosticServer.on("/rgb/mode", HTTP_POST, []() { setRgbMode(diagnosticServer.arg("mode")); });
+
+  diagnosticServer.on("/rgb/color", HTTP_POST, handleRgbColor);
+
+  diagnosticServer.on("/rgb/brightness", HTTP_POST, handleRgbBrightness);
+
+  diagnosticServer.on("/rgb/on", HTTP_POST, handleRgbOn);
+  diagnosticServer.on("/on/rgb", HTTP_POST, handleRgbOn);
+  diagnosticServer.on("/reset/rgb", HTTP_POST, []() {
+    if (!requireRgbManualMode()) return;
+    rgbLed.red = 0;
+    rgbLed.green = 0;
+    rgbLed.blue = 0;
+    rgbLed.brightness = 255;
+    handleRgbOn();
+  });
+  diagnosticServer.on("/rgb/off", HTTP_POST, handleRgbOff);
+  diagnosticServer.on("/off/rgb", HTTP_POST, handleRgbOff);
+
+  diagnosticServer.on("/rgb/flash", HTTP_POST, handleRgbFlash);
+  diagnosticServer.on("/flash/rgb", HTTP_POST, handleRgbFlash);
+
+  diagnosticServer.on("/rgb/fade/in", HTTP_POST, handleRgbFadeIn);
+  diagnosticServer.on("/fade/in/rgb", HTTP_POST, handleRgbFadeIn);
+
+  diagnosticServer.on("/rgb/fade/out", HTTP_POST, handleRgbFadeOut);
+  diagnosticServer.on("/fade/out/rgb", HTTP_POST, handleRgbFadeOut);
+
+  diagnosticServer.on("/rgb/fade/color", HTTP_POST, []() { startRgbColorFade(false, false); });
+
+  diagnosticServer.on("/pins", HTTP_GET, []() {
+    String report;
+    for (const ManagedPin& pin : managedPins) {
+      report += "GPIO ";
+      report += pin.pin;
+      report += ": ";
+      report += pin.pin == RGB_LED_PIN ? "reserved" : pinRoleName(pin.role);
+      report += '\n';
+    }
+    diagnosticServer.send(200, "text/plain", report);
+  });
+
+  diagnosticServer.on("/", HTTP_GET, []() {
+    diagnosticServer.send(200, "text/plain", "ESP32Universal Stage 2A ready\n");
+  });
+
+  diagnosticServer.on("/version", HTTP_GET, []() {
+    String reply = "\n";
+    reply += "\n     Version: ";
+    reply += version;
+    reply += "\n    Board ID: ";
+    reply += BOARD_ID;
+    reply += "\nCamera board: ";
+    reply += (FREENOVE_CAMERA_BOARD ? "yes\n" : "no\n");
+    reply += "\n";
+
+    diagnosticServer.send(200, "text/plain", reply);
+  });
+
+  diagnosticServer.on("/ping", HTTP_GET, []() {
+    diagnosticServer.send(200, "text/plain", "pong\n");
+  });
+
+  diagnosticServer.on("/memory", HTTP_GET, []() {
+    String report;
+    report.reserve(160);
+    report = "heap_total_bytes=";
+    report += ESP.getHeapSize();
+    report += "\nheap_free_bytes=";
+    report += ESP.getFreeHeap();
+    report += "\nheap_min_free_bytes=";
+    report += ESP.getMinFreeHeap();
+    report += "\nflash_chip_bytes=";
+    report += ESP.getFlashChipSize();
+    report += "\npsram_bytes=";
+    report += ESP.getPsramSize();
+    report += "\nuptime_ms=";
+    report += millis();
+    report += '\n';
+    diagnosticServer.send(200, "text/plain", report);
+  });
+
+  diagnosticServer.on("/all/off", turnAllOutputsOff);
+  diagnosticServer.on("/off/gpio", HTTP_POST, turnAllOutputsOff);
+
+  diagnosticServer.on("/status", []() {
+    String status = "Physical Output Controller\nIP: ";
+    status += WiFi.localIP().toString();
+    status += '\n';
+    for (const ManagedPin& output : managedPins) {
+      if (output.pin == RGB_LED_PIN || !canDrivePin(output)) continue;
+      status += "\nGPIO ";
+      status += output.pin;
+      status += ": ";
+      if (output.mode == OutputMode::Pwm) {
+        status += "PWM";
+      } else {
+        status += output.high ? "HIGH" : "LOW";
+      }
+      status += " | Mode: ";
+      status += outputModeName(output.mode);
+      status += '\n';
+    }
+    diagnosticServer.send(200, "text/plain", status);
+  });
+  diagnosticServer.onNotFound(handleHttpPinRoute);
+
+  WiFi.persistent(false);
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  Serial.println("Wi-Fi connection started");
+}
+
+void serviceWiFiDiagnostics() {
+  if (WiFi.status() != WL_CONNECTED) {
+    if (diagnosticServerRunning) {
+      if (mdnsRunning) {
+        MDNS.end();
+        mdnsRunning = false;
+      }
+      diagnosticServer.stop();
+      diagnosticServerRunning = false;
+      Serial.println("Wi-Fi disconnected");
+    }
+    return;
+  }
+
+  if (!diagnosticServerRunning) {
+    diagnosticServer.begin();
+    diagnosticServerRunning = true;
+    Serial.print("Stage 2A HTTP address: http://");
+    Serial.println(WiFi.localIP());
+
+    String hostname = String("esp") + BOARD_ID;
+    hostname.toLowerCase();
+    mdnsRunning = MDNS.begin(hostname);
+    if (mdnsRunning) {
+      MDNS.addService("http", "tcp", 80);
+      Serial.print("mDNS address: http://");
+      Serial.print(hostname);
+      Serial.println(".local");
+    } else {
+      Serial.println("mDNS startup failed. Use the IP address above.");
+    }
+  }
+
+  diagnosticServer.handleClient();
+}
+
+// -----------------------------------------------------------------------------
+// Setup
+// -----------------------------------------------------------------------------
+void setup() {
+  Serial.begin(115200);
+  delay(1000);
+
+Serial.println("=== BUILD CHECK ===");
+Serial.print("DEVICE_ID_VALUE = ");
+Serial.println(BOARD_ID);
+Serial.print("BLE_DEVICE_NAME = ");
+Serial.println(BOARD_ID);
+
+  rgbLedWrite(RGB_LED_PIN, 0, 0, 0);
+  Keyboard.begin(KeyboardLayout_en_US);
+  USB.begin();
+
+  lastBleHealthCheckMs = millis();
+
+  for (ManagedPin& pin : managedPins) {
+    if (pin.pin != RGB_LED_PIN) applyPinRole(pin, pin.role);
+  }
+  analogReadResolution(12);
+
+  setupBLE();
+  setupWiFiDiagnostics();
+
+  Serial.println("ESP32-S3 PS5 keyboard bridge started");
+#if FREENOVE_CAMERA_BOARD
+  Serial.println("Pin map: Freenove with camera attached");
+#else
+  Serial.println("Pin map: N8R2 development board");
+#endif
+  Serial.print("BLE name: ");
+  Serial.println(BOARD_ID);
+  Serial.print("BLE device ID: ");
+  Serial.println(BOARD_ID);
+
+  delay(500);
+}
+
+// -----------------------------------------------------------------------------
+// Main loop
+// -----------------------------------------------------------------------------
+void loop() {
+  updateRgbLed();
+
+  if (bleClientConnected && !oldBleClientConnected) {
+    oldBleClientConnected = bleClientConnected;
+    bleNotify("CONNECTED");
+    Serial.println("BLE client connected (loop)");
+  }
+
+  if (!bleClientConnected && oldBleClientConnected) {
+    oldBleClientConnected = bleClientConnected;
+
+    Serial.println("BLE client disconnected (loop)");
+    ensureBleAdvertising("loop disconnect edge");
+  }
+
+  if (!bleClientConnected) {
+    ensureBleAdvertising("loop disconnected keepalive");
+    bleHealthCheck();
+  }
+
+  String line;
+  if (dequeueLine(line)) {
+    Serial.print("sent:");
+    Serial.print(line);
+    Serial.println(":");
+
+    if (rgbLed.showBleStatus && bleClientConnected && !rgbLed.statusActivity) {
+      rgbLed.statusActivityStartedAt = millis();
+      rgbLed.statusActivity = true;
+      updateRgbLed();
+    }
+
+
+    sendCommandOrText(line);
+
+    bleNotify("sent:" + line + ":");
+    delayWithLed(40);
+  }
+
+  updatePhysicalOutputs();
+  serviceWiFiDiagnostics();
+}
