@@ -1089,5 +1089,9 @@ V66.63 - better brightness controls
 Stage 3.1 — Brightness control read-only probe
 261216 Wed 1949
 
+V66.64 - better brightness controls - implement
 Stage 3.2 — Persistent standard colour brightness control
+Stage 3.2A — iPad brightness control alignment
+261216 Wed 2007
+
 

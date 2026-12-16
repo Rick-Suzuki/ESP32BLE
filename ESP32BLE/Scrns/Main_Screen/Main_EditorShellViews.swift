@@ -167,6 +167,46 @@ struct IPadSmartCommandKeypad<
     }
 }
 
+struct SmartStandardColorBrightnessControl: View {
+    let brightness: Int
+    let onIncrease: () -> Void
+    let onReset: () -> Void
+    let onDecrease: () -> Void
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Button(action: onIncrease) {
+                Image(systemName: "arrowtriangle.up.fill")
+                    .font(.system(size: 28, weight: .semibold))
+                    .foregroundStyle(.yellow)
+                    .frame(width: 44, height: 36)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Increase standard colour brightness")
+
+            Button(action: onReset) {
+                Text("\(brightness)")
+                    .font(.system(size: 17, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 30)
+                    .lineLimit(1)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Reset standard colour brightness")
+
+            Button(action: onDecrease) {
+                Image(systemName: "arrowtriangle.down.fill")
+                    .font(.system(size: 28, weight: .semibold))
+                    .foregroundStyle(.yellow)
+                    .frame(width: 44, height: 36)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Decrease standard colour brightness")
+        }
+        .frame(width: 48, height: 110, alignment: .center)
+    }
+}
+
 struct IPadSmartButtonPanel<
     BrightnessSliderColumn: View,
     Preview: View,
@@ -198,7 +238,7 @@ struct IPadSmartButtonPanel<
 	
     var body: some View {
         VStack(spacing: 4) {
-            HStack(alignment: .bottom, spacing: 0) {
+            HStack(alignment: .center, spacing: 0) {
                 brightnessSliderColumn()
                     .frame(height: previewButtonHeight)
                     .padding(.top, 0)

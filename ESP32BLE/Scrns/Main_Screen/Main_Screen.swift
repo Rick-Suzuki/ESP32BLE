@@ -271,7 +271,6 @@ struct MainScreen: View {
     private let smartColorControlsWidthPhone: CGFloat = 322
     private let smartSFPanelWidthPhone: CGFloat = 0
     private let smartFunctionKeyColumnWidth: CGFloat = 58
-    private let smartColorSliderColumnWidth: CGFloat = 48
     private let smartTopPlaceholderSymbols = [
 		// row 0
         "delete.left.fill", "arrow.left", "arrow.right", "arrow.uturn.backward",
@@ -1133,14 +1132,12 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     @AppStorage("customButtonPaletteHexColorsData") private var smartCustomButtonSwatchHexColorsData = ""
     @State private var smartCustomColorPickerIndex: Int?
     @State private var smartCustomColorPickerHex = ""
-    @State private var smartButtonBrightness = 0.5
-    @State private var smartButtonBrightnessBaseHex: String?
+    @AppStorage("smartButtonPaletteBrightness") private var smartButtonPaletteBrightnessStorage = 100
     @State private var smartButtonPreviewFontSize = 34.0
     @State private var smartButtonPreviewSelectionRange = NSRange(location: 0, length: 0)
     @State private var isSmartPhoneSFSymbolMode = false
     @State private var keyboardMinY: CGFloat = .greatestFiniteMagnitude
     @State private var editorGeometryFrames: [EditorGeometryProbeTarget: CGRect] = [:]
-    @State private var iPhoneButtonBrightnessSliderGlobalFrame: CGRect?
     @State private var smartIPhoneRightTableVisibleCellHeight: CGFloat?
     @State private var popupDismissTask: Task<Void, Never>?
 
@@ -1268,8 +1265,6 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                 } else {
                     restorePendingMainGridActionMenuIfPossible()
                 }
-                smartButtonBrightness = 0.5
-                smartButtonBrightnessBaseHex = smartButtonColorHex
             }
             .onChange(of: isGridEditModeEnabled) {
                 handleSpeechRecognitionEditingStateChange()
@@ -1533,8 +1528,6 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                     gridHeight: iPhoneGridHeight
                 )
 
-                iPhoneButtonBrightnessTouchOverlay(containerFrame: containerFrame)
-
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .coordinateSpace(name: mainScreenPopupCoordinateSpaceName)
@@ -1579,11 +1572,6 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                 smartIPhoneRightTableVisibleCellHeight = height
             }
         }
-        .onPreferenceChange(IPhoneButtonBrightnessSliderFramePreferenceKey.self) { frame in
-            if iPhoneButtonBrightnessSliderGlobalFrame != frame {
-                iPhoneButtonBrightnessSliderGlobalFrame = frame
-            }
-        }
         .padding(.horizontal, ESP001DiagnosticDevice.isIPadMini5 && editingSlotIndex != nil ? 0 : (isPad || editingSlotIndex == nil ? 2 : 0))
         .ignoresSafeArea(.keyboard)
         .overlay(alignment: .topLeading) {
@@ -1605,45 +1593,6 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             )
             .ignoresSafeArea()
             .zIndex(1000)
-        }
-    }
-
-    @ViewBuilder
-    private func iPhoneButtonBrightnessTouchOverlay(containerFrame: CGRect) -> some View {
-        if !isPad,
-           editingSlotIndex != nil,
-           let sourceFrame = iPhoneButtonBrightnessSliderGlobalFrame {
-            let destinationFrame = CGRect(
-                x: sourceFrame.minX - containerFrame.minX,
-                y: sourceFrame.minY - containerFrame.minY,
-                width: sourceFrame.width,
-                height: sourceFrame.height
-            )
-
-            IPhoneButtonBrightnessTouchOverlay(
-                destinationFrame: destinationFrame,
-                onBrightnessGesture: { location, height in
-                    updateIPhoneButtonBrightnessFromOverlay(
-                        location: location,
-                        height: height
-                    )
-                }
-            )
-            .position(x: destinationFrame.midX, y: destinationFrame.midY)
-        }
-    }
-
-    private func updateIPhoneButtonBrightnessFromOverlay(
-        location: CGPoint,
-        height: CGFloat
-    ) {
-        guard height.isFinite, height > 0 else { return }
-
-        let rawBrightness = 1.0 - (location.y / height)
-        let brightness = min(1.0, max(0.0, Double(rawBrightness)))
-
-        if smartButtonBrightness != brightness {
-            smartButtonBrightness = brightness
         }
     }
 
@@ -4569,7 +4518,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                     IPadSmartButtonPanel(
                         debugEditorGeometry: debugEditorGeometry,
                         brightnessSliderColumn: {
-                            AnyView(smartButtonBrightnessSliderColumn)
+                            AnyView(smartButtonBrightnessControl)
                         },
                         preview: {
                             AnyView(smartButtonPreview())
@@ -4604,29 +4553,30 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         }
     }
 
-    private var smartButtonBrightnessSliderColumn: some View {
-        Slider(value: $smartButtonBrightness, in: 0...1)
-            .rotationEffect(.degrees(-90))
-            .frame(width: 116, height: 24)
-            .tint(.yellow)
-            .onChange(of: smartButtonBrightness) {
-                applySmartButtonBrightness()
-            }
-            .frame(width: smartColorSliderColumnWidth, height: 121, alignment: .center)
+    private var smartButtonPaletteBrightness: Int {
+        normalizedSmartButtonPaletteBrightness(smartButtonPaletteBrightnessStorage)
     }
 
-    @ViewBuilder
-    private func smartIPhoneButtonBrightnessSlider(height: CGFloat, width: CGFloat) -> some View {
-        Slider(value: $smartButtonBrightness, in: 0...1)
-            .frame(width: height, height: width * 0.55)
-            .rotationEffect(.degrees(-90))
-            .tint(.yellow)
-            .onChange(of: smartButtonBrightness) {
-                applySmartButtonBrightness()
-            }
-            .frame(width: width, height: height)
-            .contentShape(Rectangle())
-            .iPhoneButtonBrightnessSliderFrameReporter()
+    private var smartButtonBrightnessControl: some View {
+        SmartStandardColorBrightnessControl(
+            brightness: smartButtonPaletteBrightness,
+            onIncrease: { adjustSmartButtonPaletteBrightness(by: 10) },
+            onReset: { setSmartButtonPaletteBrightness(100) },
+            onDecrease: { adjustSmartButtonPaletteBrightness(by: -10) }
+        )
+    }
+
+    private func normalizedSmartButtonPaletteBrightness(_ value: Int) -> Int {
+        let clampedValue = min(max(value, 0), 200)
+        return (clampedValue / 10) * 10
+    }
+
+    private func setSmartButtonPaletteBrightness(_ value: Int) {
+        smartButtonPaletteBrightnessStorage = normalizedSmartButtonPaletteBrightness(value)
+    }
+
+    private func adjustSmartButtonPaletteBrightness(by delta: Int) {
+        setSmartButtonPaletteBrightness(smartButtonPaletteBrightness + delta)
     }
 
     private func smartIPhoneButtonPreviewRow(editorWidth: CGFloat) -> some View {
@@ -4643,7 +4593,6 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 		//
 		let previewLeadingMargin = editorWidth * 0.015
 
-		let sliderHeight = previewAreaHeight * (37.0 / 44.0)
 		let previewSliderSpacing = editorWidth * 0.0048
 		let sliderColumnWidth = editorWidth * 0.14
 		//
@@ -4658,7 +4607,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         let previewAspectRatio = max(0, (previewFootprintWidth - previewRightPaddingInsideFootprint) / previewHeight)
 
         return HStack(alignment: .top, spacing: previewSliderSpacing) {
-            smartIPhoneButtonBrightnessSlider(height: sliderHeight, width: sliderColumnWidth)
+            smartButtonBrightnessControl
                 .editorGeometryProbe(.slider, isEnabled: debugEditorGeometry)
                 .frame(width: sliderColumnWidth, height: previewAreaHeight, alignment: .center)
 
@@ -4730,7 +4679,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                 ) {
                     smartCustomButtonColorSwatches
                     ForEach(Array(isPad ? smartIPadButtonSwatchHexColors : smartIPhoneButtonSwatchHexColors), id: \.self) { hexColor in
-                        smartButtonColorSwatch(hexColor, usesBrightnessAdjustedFill: false)
+                        smartButtonColorSwatch(hexColor, usesBrightnessAdjustedFill: true)
                     }
                 }
             }
@@ -4774,11 +4723,11 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             smartClearColorButton
             smartRandomColorButton
             ForEach(Array(smartIPhoneButtonSwatchHexColors.prefix(2)), id: \.self) { hexColor in
-                smartButtonColorSwatch(hexColor, usesBrightnessAdjustedFill: false)
+                smartButtonColorSwatch(hexColor, usesBrightnessAdjustedFill: true)
             }
             smartCustomButtonColorSwatches
             ForEach(Array(smartIPhoneButtonSwatchHexColors.dropFirst(2)), id: \.self) { hexColor in
-                smartButtonColorSwatch(hexColor, usesBrightnessAdjustedFill: false)
+                smartButtonColorSwatch(hexColor, usesBrightnessAdjustedFill: true)
             }
         }
     }
@@ -5042,8 +4991,6 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         Button {
             ButtonClickFeedback.playIfEnabled()
             setSmartButtonHidden(false)
-            smartButtonBrightnessBaseHex = nil
-            smartButtonBrightness = 0.5
             smartRightTextBinding.wrappedValue = rightTextWithoutColorPrefix(smartRightTextBinding.wrappedValue)
             // Help text location: btn panel clr button.
             smartCommandDescription = smartHelpButtonClearColor
@@ -5132,7 +5079,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
         return Button {
             ButtonClickFeedback.playIfEnabled()
-            setSmartButtonColor(hexColor)
+            setSmartButtonColor(displayHexColor)
             // Help text location: btn panel color swatches.
             smartCommandDescription = smartHelpButtonColor
         } label: {
@@ -5371,26 +5318,14 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     private func setSmartButtonColor(_ hexColor: String) {
         setSmartButtonHidden(false)
         let normalizedHex = hexColor.uppercased()
-        smartButtonBrightnessBaseHex = normalizedHex
-        smartRightTextBinding.wrappedValue = rightTextReplacingColorPrefix(
-            with: adjustedSmartButtonColorHex(for: normalizedHex) ?? normalizedHex
-        )
-    }
-
-    private func applySmartButtonBrightness() {
-        guard let colorHex = smartButtonBrightnessBaseHex ?? smartButtonColorHex,
-              let adjustedHex = adjustedSmartButtonColorHex(for: colorHex) else {
-            return
-        }
-
-        if smartButtonBrightnessBaseHex == nil {
-            smartButtonBrightnessBaseHex = colorHex
-        }
-        smartRightTextBinding.wrappedValue = rightTextReplacingColorPrefix(with: adjustedHex)
+        smartRightTextBinding.wrappedValue = rightTextReplacingColorPrefix(with: normalizedHex)
     }
 
     private func adjustedSmartButtonColorHex(for hexColor: String) -> String? {
-        adjustedHexColor(hexColor, brightness: smartButtonBrightness)
+        adjustedHexColor(
+            hexColor,
+            brightness: Double(smartButtonPaletteBrightness) / 200.0
+        )
     }
 
     private func adjustedHexColor(_ hexColor: String, brightness: Double) -> String? {

@@ -101,37 +101,6 @@ private struct EditorGeometryProbeModifier: ViewModifier {
     }
 }
 
-struct IPhoneButtonBrightnessTouchOverlay: View {
-    let destinationFrame: CGRect
-    let onBrightnessGesture: (CGPoint, CGFloat) -> Void
-
-    var body: some View {
-        Rectangle()
-            .fill(Color.white.opacity(0.001))
-            .frame(width: destinationFrame.width, height: destinationFrame.height)
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0, coordinateSpace: .local)
-                    .onChanged { value in
-                        onBrightnessGesture(value.location, destinationFrame.height)
-                    }
-                    .onEnded { value in
-                        onBrightnessGesture(value.location, destinationFrame.height)
-                    }
-            )
-    }
-}
-
-struct IPhoneButtonBrightnessSliderFramePreferenceKey: PreferenceKey {
-    static var defaultValue: CGRect?
-
-    static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) {
-        if let nextValue = nextValue() {
-            value = nextValue
-        }
-    }
-}
-
 extension View {
     func smartIPhoneRightTableVisibleCellHeightReader(isEnabled: Bool) -> some View {
         modifier(SmartIPhoneRightTableVisibleCellHeightReader(isEnabled: isEnabled))
@@ -150,16 +119,6 @@ extension View {
         }
     }
 
-    func iPhoneButtonBrightnessSliderFrameReporter() -> some View {
-        background {
-            GeometryReader { geometry in
-                Color.clear.preference(
-                    key: IPhoneButtonBrightnessSliderFramePreferenceKey.self,
-                    value: geometry.frame(in: .global)
-                )
-            }
-        }
-    }
 }
 
 struct DebugEditorGeometryOverlay: View {
