@@ -1033,3 +1033,7 @@ Fixed Mac Smart Script special keys losing keyboard modifiers
 261216 Wed 1202
 
 
+V66.54
+sf symbol spacebar? changed to space
+261216 Wed 1235
+

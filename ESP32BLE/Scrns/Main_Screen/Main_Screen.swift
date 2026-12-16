@@ -300,7 +300,7 @@ struct MainScreen: View {
         "clock", "timer", "stopwatch", "alarm",
         "calendar.badge.clock", "textformat", "keyboard", "command",
         "option", "shift", "control", "escape",
-        "return", "delete.left", "spacebar", "arrow.right.to.line",
+        "return", "delete.left", "space", "arrow.right.to.line",
         "lock", "lock.open", "key", "power",
         "bolt", "bolt.fill", "flame", "drop",
         "thermometer", "humidity", "wind", "snowflake",
