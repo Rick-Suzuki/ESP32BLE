@@ -1,7 +1,4 @@
 
-V66.52
-Codex Prompt — ESP-CMD-DISPLAY-001C
-261213 Sun 1019
 
 V66.51
 zip/rename tested - OK
@@ -1020,3 +1017,19 @@ iPad btn complete
 261007 Wed 12100
 V62.07
 iPad preview btn nearly perfect
+
+//
+//----------------------------------------
+// versions order changed
+//
+V66.52
+Codex Prompt — ESP-CMD-DISPLAY-001C
+261213 Sun 1019
+
+V66.53
+ESP — BUG 001 — Stage 2: ESPMacHelper — Read-only protocol verification
+ESP — BUG 001 — Stage 3: Preserve modifiers for Mac Smart Script special keys
+Fixed Mac Smart Script special keys losing keyboard modifiers
+261216 Wed 1202
+
+

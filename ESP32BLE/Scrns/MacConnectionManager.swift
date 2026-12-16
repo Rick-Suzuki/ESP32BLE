@@ -841,7 +841,10 @@ final class MacConnectionManager: ObservableObject {
             }
 
             if interpretsSmartScriptKeycodes,
-               let smartKeycodeMessage = macSmartScriptKeycodeMessage(for: commandToken) {
+               let smartKeycodeMessage = macSmartScriptKeycodeMessage(
+                   for: commandToken,
+                   modifiers: modifiers
+               ) {
                 messages.append(smartKeycodeMessage)
                 modifiers.removeAll()
                 continue
@@ -868,26 +871,29 @@ final class MacConnectionManager: ObservableObject {
         return messages
     }
 
-    private func macSmartScriptKeycodeMessage(for token: String) -> String? {
+    private func macSmartScriptKeycodeMessage(
+        for token: String,
+        modifiers: [String]
+    ) -> String? {
         switch token {
         case ".ESC":
-            return "KEY:ESC"
+            return keyboardMessage(for: "ESC", modifiers: modifiers, unmodifiedMessage: "KEY:ESC")
         case ".RET":
-            return "KEY:RETURN"
+            return keyboardMessage(for: "RETURN", modifiers: modifiers, unmodifiedMessage: "KEY:RETURN")
         case ".BS":
-            return "KEY:BACKSPACE"
+            return keyboardMessage(for: "BACKSPACE", modifiers: modifiers, unmodifiedMessage: "KEY:BACKSPACE")
         case ".SP":
-            return "KEY:SPACE"
+            return keyboardMessage(for: "SPACE", modifiers: modifiers, unmodifiedMessage: "KEY:SPACE")
         case ".TAB":
-            return "KEY:TAB"
+            return keyboardMessage(for: "TAB", modifiers: modifiers, unmodifiedMessage: "KEY:TAB")
         case ".UP":
-            return "KEY:UP"
+            return keyboardMessage(for: "UP", modifiers: modifiers, unmodifiedMessage: "KEY:UP")
         case ".DOWN":
-            return "KEY:DOWN"
+            return keyboardMessage(for: "DOWN", modifiers: modifiers, unmodifiedMessage: "KEY:DOWN")
         case ".LEFT":
-            return "KEY:LEFT"
+            return keyboardMessage(for: "LEFT", modifiers: modifiers, unmodifiedMessage: "KEY:LEFT")
         case ".RIGHT":
-            return "KEY:RIGHT"
+            return keyboardMessage(for: "RIGHT", modifiers: modifiers, unmodifiedMessage: "KEY:RIGHT")
         case ".CTA":
             return "CTRL+A"
         case ".CTC":

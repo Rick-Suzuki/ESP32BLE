@@ -1,74 +1,536 @@
-ESP-CMD-DISPLAY-001D — IMPLEMENTATION REPORT
+ESP — BUG 001 — Stage 2 Protocol Verification
 
-1. Exact code change
+Result
 
-Updated mainGridButtonLabel(...) in:
+ESPMacHelper source is not present in the active Xcode project.
 
-ESP32BLE/Scrns/Main_Screen/Main_ButtonBehavior.swift
+The available project contains only the ESP sender implementation. Therefore, the complete ESPMacHelper receiving path, parser, modifier application, CGEvent generation, and modifier release behavior cannot be confirmed from this workspace.
 
-The leftTitle value now uses the existing formatter only when:
+The ESP source does establish the intended outgoing protocol syntax.
 
-displayMode == .left
+Confirmed sender-side protocol forms include:
 
-For all other display modes, it retains the original displayText(from:) behavior.
+KEY:LEFT
+CTRL+LEFT
+SHIFT+LEFT
+OPT+LEFT
+CMD+LEFT
+CTRL+SHIFT+LEFT
 
-2. Files modified
+However, the current main-screen Smart Script path does not currently generate the modified special-key forms because modifiers are discarded before transmission.
 
-ESP32BLE/Scrns/Main_Screen/Main_ButtonBehavior.swift
+ESPMacHelper source availability
 
-No other files were modified for this task.
+XcodeGlob found 117 files in the active project. No ESPMacHelper application, target, source directory, parser, event-generation implementation, or macOS keyboard-event code is present.
 
-3. Bypassed paths corrected
+The only Mac-related implementation available is:
 
-Special rendering paths now receive formatted leftTitle text in Command mode, including buttons with:
+ESP32BLE/ESP32BLE/Scrns/MacConnectionManager.swift
 
-• Symbols
-• Emojis
-• MIDI labels
-• Widget-related rendering
-• Other special button metadata
+This is the ESP client-side sender, not ESPMacHelper’s receiver.
 
-Main_ButtonLabelView.swift was not modified.
+No receiver-side files or functions can therefore be reported.
 
-4. Other display modes
+ESP sender execution path
 
-Button mode remains unchanged.
+Main-screen button activation:
 
-Btn Text mode remains unchanged.
+Main_GridSection.swift:470-487
 
-All mode remains unchanged.
+The button calls sendLine(entry).
 
-Button text, images, symbols, geometry, wrapping, and font behavior remain unchanged.
+Callback wiring:
 
-5. Execution and storage
+Main_Screen.swift:1806-1808
 
-The existing modifier formatter was not changed.
+This invokes:
 
-Stored commands were not changed.
+sendMainGridEntry(entry, defaultMIDIChannel: midiDefaultChannel)
 
-Command parsing, execution, keyboard transmission, screen loading, and screen saving were not changed.
+Keyboard token extraction:
 
-Soft Editor, Smart Editor, and Keyboard screen code were not changed.
+Main_ButtonBehavior.swift:823-824
 
-6. Verification
+The entry’s keyboard tokens are obtained through:
 
-The corrected path now applies the formatter to examples such as:
+bluetoothSendTexts(for: entry)
 
-ct:F16 -> ⌃F16
-cm:F17 -> ⌘F17
-sh:F20 -> ⇧F20
-ct:sh:F17 -> ⌃⇧F17
-ct:sh:cm:F15 -> ⌃⇧⌘F15
-ct:op:F20 -> ⌃⌥F20
+Token dispatch:
 
-Existing ordinary rendering continues to use the existing formatted title path.
+Main_ButtonBehavior.swift:858-860
 
-7. Build result
+The tokens are passed to:
 
-The existing Xcode project and scheme built successfully.
+sendKeyboardOutputTokens(...)
 
-Build errors: none.
+Destination selection:
 
-The app was not launched, deployed, or run in Simulator.
+Main_ButtonBehavior.swift:1308-1323
 
-No Git operations were performed.
+For Mac output, ESP calls:
+
+macConnection.sendSmartScriptKeyboardTokens(keyboardOutputTokens)
+
+Mac token conversion:
+
+MacConnectionManager.swift:538-546
+
+sendSmartScriptKeyboardTokens(_:) calls:
+
+macMessages(from: tokens, interpretsSmartScriptKeycodes: true)
+
+Network transmission:
+
+MacConnectionManager.swift:548-598
+
+Each generated message is framed with a newline and sent over the authenticated TCP connection.
+
+The payload format is:
+
+COMMAND\n
+
+MacConnectionManager.swift:581-588
+
+Supported sender-side modifier mappings
+
+MacConnectionManager.swift:1006-1018 maps:
+
+ct, ctl, ctrl, control -> CTRL
+op, opt, option -> OPT
+sh, shift -> SHIFT
+cm, cmd, command, win -> CMD
+
+Modifiers are accumulated in:
+
+MacConnectionManager.swift:834-865
+
+Multiple modifiers are deduplicated and joined using plus signs.
+
+For example, the sender-side intended result is:
+
+ct, sh, A -> CTRL+SHIFT+A
+
+Special-key mappings
+
+MacConnectionManager.swift:871-910 defines these Smart Script mappings:
+
+.ESC -> KEY:ESC
+.RET -> KEY:RETURN
+.BS -> KEY:BACKSPACE
+.SP -> KEY:SPACE
+.TAB -> KEY:TAB
+.UP -> KEY:UP
+.DOWN -> KEY:DOWN
+.LEFT -> KEY:LEFT
+.RIGHT -> KEY:RIGHT
+.CTA -> CTRL+A
+.CTC -> CTRL+C
+.CTV -> CTRL+V
+.CTX -> CTRL+X
+.MA -> CMD+A
+.MC -> CMD+C
+.MV -> CMD+V
+.MX -> CMD+X
+
+Modifier-aware direct conversion also exists at:
+
+MacConnectionManager.swift:954-983
+
+It can construct forms such as:
+
+CTRL+LEFT
+SHIFT+TAB
+CMD+F1
+
+But the current Smart Script path intercepts Smart Script special keys earlier at lines 843-847, before accumulated modifiers are applied.
+
+Protocol example assessment
+
+The following results distinguish between:
+
+1. Whether ESP’s sender code can construct the representation.
+2. Whether ESPMacHelper actually supports and executes it.
+
+Receiver-side support cannot be confirmed without ESPMacHelper source or protocol documentation.
+
+Arrow keys
+
+KEY:LEFT
+
+ESP sender representation: Confirmed.
+
+ESPMacHelper event behavior: Cannot establish.
+
+CTRL+LEFT
+
+ESP sender representation: Intended and supported by the modifier-aware conversion logic.
+
+Current main-screen Smart Script behavior: Not generated. Current output is KEY:LEFT.
+
+ESPMacHelper event behavior: Cannot establish.
+
+SHIFT+LEFT
+
+ESP sender representation: Intended representation is SHIFT+LEFT.
+
+Current main-screen Smart Script behavior: Modifier is lost; current output is KEY:LEFT.
+
+ESPMacHelper event behavior: Cannot establish.
+
+OPT+LEFT
+
+ESP sender representation: Intended representation is OPT+LEFT.
+
+Current main-screen Smart Script behavior: Modifier is lost; current output is KEY:LEFT.
+
+ESPMacHelper event behavior: Cannot establish.
+
+CMD+LEFT
+
+ESP sender representation: Intended representation is CMD+LEFT.
+
+Current main-screen Smart Script behavior: Modifier is lost; current output is KEY:LEFT.
+
+ESPMacHelper event behavior: Cannot establish.
+
+CTRL+SHIFT+LEFT
+
+ESP sender representation: Intended representation is CTRL+SHIFT+LEFT.
+
+Current main-screen Smart Script behavior: Modifiers are lost; current output is KEY:LEFT.
+
+ESPMacHelper event behavior: Cannot establish.
+
+CTRL+RIGHT
+
+ESP sender representation: Intended representation is CTRL+RIGHT.
+
+Current main-screen Smart Script behavior: Modifiers are lost; current output is KEY:RIGHT.
+
+ESPMacHelper event behavior: Cannot establish.
+
+OPT+UP
+
+ESP sender representation: Intended representation is OPT+UP.
+
+Current main-screen Smart Script behavior: Modifier is lost; current output is KEY:UP.
+
+ESPMacHelper event behavior: Cannot establish.
+
+CMD+DOWN
+
+ESP sender representation: Intended representation is CMD+DOWN.
+
+Current main-screen Smart Script behavior: Modifier is lost; current output is KEY:DOWN.
+
+ESPMacHelper event behavior: Cannot establish.
+
+Other special keys
+
+CTRL+ESC
+
+ESP sender representation: Intended representation is CTRL+ESC.
+
+Current main-screen Smart Script behavior: The .ESC Smart Script branch discards the accumulated modifier and produces KEY:ESC.
+
+ESPMacHelper event behavior: Cannot establish.
+
+SHIFT+TAB
+
+ESP sender representation: Intended representation is SHIFT+TAB.
+
+Current main-screen Smart Script behavior: The .TAB Smart Script branch discards the accumulated modifier and produces KEY:TAB.
+
+ESPMacHelper event behavior: Cannot establish.
+
+CMD+TAB
+
+ESP sender representation: Intended representation is CMD+TAB.
+
+Current main-screen Smart Script behavior: The modifier is discarded and the output becomes KEY:TAB.
+
+ESPMacHelper event behavior: Cannot establish.
+
+SHIFT+RET
+
+ESP sender representation: Intended representation is SHIFT+RET.
+
+Current main-screen Smart Script behavior: The modifier is discarded and the output becomes KEY:RETURN.
+
+ESPMacHelper event behavior: Cannot establish.
+
+OPT+BS
+
+ESP sender representation: Intended representation is OPT+BS.
+
+Current main-screen Smart Script behavior: The modifier is discarded and the output becomes KEY:BACKSPACE.
+
+ESPMacHelper event behavior: Cannot establish.
+
+CTRL+SP
+
+ESP sender representation: Intended representation is CTRL+SP.
+
+Current main-screen Smart Script behavior: The modifier is discarded and the output becomes KEY:SPACE.
+
+ESPMacHelper event behavior: Cannot establish.
+
+Function keys
+
+KEY:F1
+
+ESP sender representation: Confirmed as KEY:F1.
+
+MacConnectionManager.swift:943-945 generates KEY:F-number for unmodified function keys.
+
+Receiver-side event behavior: Cannot establish.
+
+CTRL+F1
+
+ESP sender representation: Confirmed by the modifier-aware path as CTRL+F1.
+
+The current console log provides direct sender-side evidence for this format with combined modifiers:
+
+consoles/console mini.txt:503-510
+
+The logged command ⌃⌥F14 produced:
+
+CTRL+OPT+F14\n
+
+Receiver-side event behavior: Cannot establish.
+
+SHIFT+F12
+
+ESP sender representation: Confirmed by the modifier-aware path as SHIFT+F12.
+
+Receiver-side event behavior: Cannot establish.
+
+CMD+F20
+
+ESP sender representation: Confirmed by the modifier-aware path as CMD+F20.
+
+Receiver-side event behavior: Cannot establish.
+
+Ordinary character keys
+
+CTRL+A
+
+ESP sender representation: Confirmed as CTRL+A for ordinary token A.
+
+MacConnectionManager.swift:924-933 applies accumulated modifiers before creating the message.
+
+Receiver-side event behavior: Cannot establish.
+
+CMD+C
+
+ESP sender representation: Confirmed as CMD+C.
+
+Receiver-side event behavior: Cannot establish.
+
+CTRL+SHIFT+A
+
+ESP sender representation: Confirmed as CTRL+SHIFT+A.
+
+Receiver-side event behavior: Cannot establish.
+
+Multiple simultaneous modifiers
+
+ESP’s sender accumulates modifiers in an array and removes duplicates:
+
+MacConnectionManager.swift:834-860
+
+It then joins them with the key using plus signs:
+
+MacConnectionManager.swift:924-933
+
+The sender-side format is therefore:
+
+CTRL+SHIFT+A
+CTRL+OPT+F14
+CMD+SHIFT+LEFT
+
+The existing console evidence confirms that combined modifier strings are already transmitted for function keys:
+
+consoles/console mini.txt:503-510
+
+What cannot be confirmed is whether ESPMacHelper:
+
+1. Splits the plus-delimited command correctly.
+2. Maps CTRL, SHIFT, OPT and CMD correctly.
+3. Applies all modifiers to one CGEvent.
+4. Posts the correct key-down and key-up events.
+5. Releases modifiers after the key event.
+6. Clears modifier state after malformed or unsupported input.
+
+Special keys and ordinary keys
+
+ESP’s sender has two relevant conversion paths.
+
+Ordinary and function-key conversion:
+
+MacConnectionManager.swift:924-952
+
+This path applies accumulated modifiers before generating the outgoing message.
+
+Smart Script special-key conversion:
+
+MacConnectionManager.swift:843-847 and 871-910
+
+This path converts the special key immediately and clears accumulated modifiers.
+
+Therefore, special keys and ordinary keys do not currently share the same effective modifier-handling path.
+
+This is a confirmed ESP-side inconsistency.
+
+Predefined Smart Script shortcuts
+
+The predefined mappings are:
+
+.CTA -> CTRL+A
+.CTC -> CTRL+C
+.CTV -> CTRL+V
+.CTX -> CTRL+X
+.MA -> CMD+A
+.MC -> CMD+C
+.MV -> CMD+V
+.MX -> CMD+X
+
+These mappings are explicitly generated in:
+
+MacConnectionManager.swift:891-906
+
+and again in:
+
+MacConnectionManager.swift:965-972
+
+The corresponding incoming ESPMacHelper command representations are not confirmed because the receiver source is unavailable.
+
+The outgoing representations that ESP currently intends to send are confirmed:
+
+CTRL+A
+CTRL+C
+CTRL+V
+CTRL+X
+CMD+A
+CMD+C
+CMD+V
+CMD+X
+
+Additional modifier behavior
+
+Additional modifiers are not merged into these predefined shortcuts by the current code.
+
+For example, if the token sequence is conceptually:
+
+ct, .CTA
+
+the Smart Script conversion recognizes .CTA as an atomic predefined shortcut and returns:
+
+CTRL+A
+
+It does not produce:
+
+CTRL+CTRL+A
+
+Likewise, an additional Shift or Option modifier is not merged by these predefined mappings.
+
+This is visible in:
+
+MacConnectionManager.swift:871-910
+MacConnectionManager.swift:954-975
+
+This behavior should be treated as an existing implementation rule, not proof of the receiver protocol.
+
+Compatibility assessment
+
+The confirmed ESP bug can be corrected entirely within ESP if ESPMacHelper already accepts the sender’s modifier format.
+
+The intended outgoing representation for modified special keys is:
+
+CTRL+LEFT
+SHIFT+LEFT
+OPT+LEFT
+CMD+LEFT
+CTRL+SHIFT+LEFT
+
+and similarly:
+
+CTRL+ESC
+SHIFT+TAB
+CMD+TAB
+SHIFT+RETURN
+OPT+BACKSPACE
+CTRL+SPACE
+
+The current source strongly suggests that this is the intended protocol because:
+
+1. macMessage(_:modifiers:) constructs modifier-plus-key strings.
+2. keyboardMessage(for:modifiers:unmodifiedMessage:) constructs the same format for special keys.
+3. Existing console output confirms combined modifier strings such as CTRL+OPT+F14 are transmitted.
+
+However, actual ESPMacHelper support remains unconfirmed because the receiver implementation is absent.
+
+Confirmed protocol facts
+
+ESP sends newline-delimited TCP command strings.
+
+ESP maps modifiers to:
+
+CTRL
+SHIFT
+OPT
+CMD
+
+ESP constructs combined modifier commands using plus signs.
+
+ESP constructs unmodified special keys using KEY: prefixes.
+
+ESP constructs unmodified function keys using KEY:F-number.
+
+ESP constructs ordinary and modified commands using the forms described above.
+
+ESPMacHelper receiver support for these strings is not confirmable from the current project.
+
+Potential problems
+
+1. Modified Smart Script special keys currently lose modifiers in ESP.
+
+2. The Smart Script special-key path and ordinary-key path use inconsistent modifier handling.
+
+3. Predefined shortcuts are atomic mappings and do not merge additional modifiers.
+
+4. The receiver’s handling of OPT versus OPTION is unknown.
+
+5. The receiver’s handling of RETURN versus RET, BACKSPACE versus BS, and SPACE versus SP is unknown.
+
+6. The receiver’s key-down/key-up and modifier-release behavior is unknown.
+
+7. Receiver behavior for malformed, unsupported, or combined commands is unknown.
+
+Recommended Stage 3 scope
+
+Stage 3 should remain limited to ESP unless ESPMacHelper evidence shows that the receiver rejects the intended format.
+
+Recommended ESP-side work:
+
+1. Preserve accumulated modifiers when converting Smart Script special keys.
+
+2. Make modified special keys use the same outgoing representation as the existing modifier-aware path.
+
+3. Preserve the existing atomic behavior of predefined shortcuts unless a separate requirement explicitly changes it.
+
+4. Verify the resulting outgoing payloads for arrows, special keys, function keys, ordinary keys, and combined modifiers.
+
+Required external verification
+
+To complete protocol verification, the ESPMacHelper source or equivalent documentation is required, specifically the code that:
+
+1. Receives TCP frames.
+2. Splits command strings.
+3. Parses KEY: commands.
+4. Parses plus-delimited modifier commands.
+5. Maps command names to macOS virtual key codes.
+6. Creates and posts keyboard events.
+7. Releases modifier state.
+
+No files were modified. No diagnostics were added. No refactoring, backups, or Git operations were performed.
