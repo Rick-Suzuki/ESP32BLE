@@ -1,368 +1,362 @@
-ESP Stage 2.8B.1 read-only investigation report
+Stage 3.1 read-only investigation report
 
 No files were modified.
 
-1. Current picker architecture
+1. Current brightness control
 
-File:
+The existing vertical slider is implemented in:
 
 ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
 
-Presentation state:
+Relevant locations:
 
-Lines 1127–1128
+• iPad slider column: lines 4607–4616.
+• iPhone vertical slider: lines 4619–4630.
+• iPhone preview row containing the slider and button preview: lines 4632–4683.
+• iPad panel integration: lines 4564–4605.
+• iPhone brightness touch overlay: lines 1612–1648.
+• Supporting overlay types and geometry preferences:
+ESP32BLE/Scrns/Main_Screen/Main_EditorGeometrySupport.swift, lines 104–162.
 
-• smartCustomColorPickerIndex: Int?
-• smartCustomColorPickerHex: String
+The iPad panel receives the slider through the generic IPadSmartButtonPanel at Main_EditorShellViews.swift, lines 170–232.
 
-The presentation host is attached to the main screen at lines 1591–1600.
+The iPhone slider is additionally tracked with geometry and receives a transparent drag overlay so the user can drag across the slider area.
 
-SmartCustomColorPickerPresentationHost is defined at lines 9035–9063. It uses the optional index to select either EmptyView or SmartCustomColorPickerOverlay.
+2. Current brightness state
 
-The current picker overlay is defined at lines 9073 onward.
+MainScreen currently declares:
 
-2. Current single-colour lifecycle
+@State private var smartButtonBrightness = 0.5
 
-Double-tap handling:
+@State private var smartButtonBrightnessBaseHex: String?
 
-Lines 5143–5170
+Main_Screen.swift, lines 1136–1137.
 
-• The custom cell retains its stable index.
-• Double-tap calls presentSmartCustomColorPicker(index:hexColor:).
-• Single-tap continues to apply the selected custom colour through setSmartButtonColor.
+Confirmed behavior:
 
-Presentation:
+• The state is session-local to the current MainScreen instance.
+• It is not stored in AppStorage.
+• It does not survive MainScreen reconstruction, application termination or relaunch.
+• When editingSlotIndex changes, brightness resets to 0.5 and the base colour is reset to the current button colour.
+• This reset occurs at lines 1258–1272.
+• Clearing the button colour also resets brightness to 0.5 at lines 5041–5047.
 
-Lines 5195–5206
+The current 0.5 value represents the original colour, not 100 directly.
 
-• Validates the selected index.
-• Stores the index in smartCustomColorPickerIndex.
-• Stores the selected colour in smartCustomColorPickerHex.
-• The presentation host constructs the picker using that one index and colour.
+3. Existing brightness calculation
 
-Picker state:
+The calculation is implemented by:
 
-Lines 9079–9106
+• adjustedSmartButtonColorHex: lines 5392–5394.
+• adjustedHexColor: lines 5396–5419.
+• rgbComponents: lines 5421–5434.
 
-The picker currently owns:
+Current normalized behavior:
 
-• hue
-• saturation
-• brightness
-• selectedHex
-• selectedTab
+• 0.0 produces black.
+• 0.5 produces the original RGB values.
+• 1.0 produces white.
+• Values below 0.5 blend toward black.
+• Values above 0.5 blend toward white.
+• Calculation always starts from the supplied original RGB value.
+• Components are rounded and clamped to 0–255.
 
-The picker is initialized from one originalHex value. Its initializer converts the initial RGB value to HSV and initializes selectedHex to the normalized original value.
+This formula already supports the requested 0–200 range if the future brightness value is mapped as:
 
-The last-used tab is stored in the static sessionTab property at lines 9083–9085.
+brightness / 200
 
-3. Current colour synchronization
+Therefore:
 
-Spectrum:
+• 0 maps to 0.0.
+• 100 maps to 0.5.
+• 200 maps to 1.0.
 
-Lines 9161–9170 and 9241 onward.
+The existing calculation can likely be reused without cumulative degradation.
 
-Hue, saturation and brightness are bindings. Changes call updateSelectedHex.
+4. Current coupling to the edited button
 
-Palette:
+The current slider does not adjust the palette swatches. It adjusts the current ESP button directly.
 
-Lines 9171–9175 and 9270 onward.
+Both slider implementations call:
 
-The palette receives selectedHex and calls setDraftHex when a swatch is selected.
+applySmartButtonBrightness()
 
-RGB:
+The function is at lines 5380–5390. It:
 
-Lines 9176–9181 and 9296 onward.
+• Reads smartButtonBrightnessBaseHex or the current button colour.
+• Calculates an adjusted colour.
+• Writes the adjusted colour back into the button’s right-side text binding.
 
-The sliders bind directly to RGB components derived from selectedHex. Slider changes update selectedHex through setDraftRGB.
+The button preview reads the colour prefix from the edited button text, so the preview changes because the button’s stored text is modified.
 
-Shared colour state:
+This conflicts with the new requirement that brightness changes affect only standard swatch appearance.
 
-• selectedHex is the current authoritative draft colour.
-• HSV values are derived or updated alongside it.
-• The palette tab compares swatches directly with selectedHex.
-• The hexadecimal preview receives selectedHex.
-• Clipboard copying is therefore already tied to the active draft colour.
+5. Standard swatch rendering
 
-4. Current Done and Cancel behaviour
+Standard palette construction is in Main_Screen.swift:
 
-Bottom controls are at lines 9126–9138.
+• Base standard colours: lines 411–438.
+• White insertion after black: lines 333–341.
+• Combined iPhone palette: lines 309–332.
+• iPad palette extension: lines 4740–4742.
+• iPad colour grid: lines 4712–4738.
+• iPhone colour grid: lines 4771–4784.
 
-Current layout:
+Standard swatches are rendered through:
 
-• Cancel
-• Done
+smartButtonColorSwatch(_:usesBrightnessAdjustedFill:marker:)
 
-Done prints its diagnostic and returns one selectedHex value to MainScreen.
+Lines 5126–5147.
 
-MainScreen handles Done at lines 5208–5225:
+The display calculation is present at line 5131:
 
-• Validates one picker index.
-• Copies the current persistent five-colour palette.
-• Replaces one index.
-• Encodes and writes the complete palette.
-• Dismisses the picker.
+adjustedSmartButtonColorHex(for: hexColor) ?? hexColor
 
-Cancel calls dismissSmartCustomColorPicker at lines 5227–5231. It clears presentation state without writing storage.
+However, all current standard swatch call sites explicitly pass:
 
-Editing-context changes also dismiss the picker at lines 1251–1265.
+usesBrightnessAdjustedFill: false
 
-5. Recommended temporary five-colour draft state
+Examples:
 
-The safest design is for SmartCustomColorPickerOverlay to own a temporary five-element draft palette.
+• iPad grid: line 4733.
+• iPhone first palette section: line 4777.
+• iPhone remaining palette section: line 4781.
 
-Recommended state:
+Therefore, standard swatches currently display their original colours and do not visually respond to the existing slider.
 
-• draftPalette: five normalized hexadecimal strings.
-• activeIndex: current palette index from 0 through 4.
-• Existing hue, saturation, brightness and selectedHex state for the active colour.
-• Existing selectedTab state.
+6. Current custom swatch behavior
 
-When opening:
+Custom swatches are constructed at lines 4765–4769 and use:
 
-• Pass the current validated five-colour palette into the picker.
-• Copy it into draftPalette.
-• Initialize activeIndex from the double-tapped cell.
-• Initialize selectedHex and HSV state from draftPalette[activeIndex].
+smartCustomButtonColorSwatch(index:hexColor:)
 
-The persistent AppStorage value must not be copied back or modified during navigation or colour editing.
+The custom swatch displays the stored hexadecimal value directly at lines 5149–5176.
 
-This keeps the temporary editing session inside the independent picker boundary and avoids adding another persistent or session-level palette source to MainScreen.
+This preserves the exact custom colour appearance.
 
-6. Recommended active-index ownership
+However, the single-tap path currently calls:
 
-The picker should own the active palette index after presentation.
+setSmartButtonColor(hexColor)
 
-MainScreen should retain only the optional presentation state required to show or dismiss the picker.
+at line 5168.
 
-This avoids using the presentation index as both:
+setSmartButtonColor is implemented at lines 5371–5378 and applies the current brightness adjustment before writing the colour to the edited button.
 
-• The identity of the displayed overlay.
-• The currently navigated palette item.
+Therefore, although custom swatches display their exact stored values, their single-tap application currently passes through the old brightness adjustment. This is an existing inconsistency and must be separated during implementation.
 
-Changing the internal activeIndex would then not recreate the presentation host or interfere with the existing AnyView boundary.
+The recommended behavior is:
 
-The picker would receive:
+• Standard swatch display: adjusted using persistent palette brightness.
+• Standard swatch selection: apply the adjusted displayed colour.
+• Custom swatch display: exact stored RGB.
+• Custom swatch selection: exact stored RGB, bypassing palette brightness.
 
-• Initial palette.
-• Initial active index.
-• Done callback returning all five draft values.
-• Cancel callback.
+The custom picker itself remains independent and does not need modification.
 
-7. Navigation approach
+7. Current button colour lifecycle
 
-Add left and right arrow actions inside the existing bottom HStack.
+The current button colour is extracted from the right-side text prefix by smartButtonColorHex, lines 5313–5323.
 
-Recommended wraparound logic:
+The preview uses that stored prefix through smartButtonPreview and related preview properties, beginning around line 4802.
 
-• Left: (activeIndex + 4) modulo 5.
-• Right: (activeIndex + 1) modulo 5.
+Currently:
 
-Navigation should:
+• Selecting a colour changes the button’s stored text.
+• Moving the brightness slider changes the button’s stored text.
+• The preview reflects the stored text.
+• Brightness is therefore coupled to the edited button rather than being only a palette display preference.
 
-• Update activeIndex.
-• Load the corresponding draft hexadecimal value.
-• Recalculate HSV controls from that value.
-• Leave selectedTab unchanged.
-• Keep the picker presented.
-• Avoid calling Done or Cancel.
+The new implementation should prevent the brightness control from calling applySmartButtonBrightness or modifying the current button text.
 
-A separate helper such as loadDraftColour(at:) should update the active colour state in one place.
+8. Other colour controls
 
-8. Exact RGB preservation
+Random colour:
 
-Navigation must load selectedHex directly from the draft palette value before deriving HSV state.
+• Implemented at lines 5064–5086.
+• Generates a random RGB value.
+• Calls setSmartButtonColor.
+• Therefore the current brightness value affects the random colour applied to the button.
 
-It should not reconstruct the hexadecimal colour through HSV when merely navigating.
+Clear colour:
 
-Recommended sequence:
+• Implemented at lines 5041–5062.
+• Removes the colour prefix.
+• Resets the brightness state and base colour.
+• This reset behavior is tied to the existing button-coupled brightness model.
 
-• Read draftPalette[index].
-• Assign that exact six-digit value to selectedHex.
-• Derive hue, saturation and brightness only for control display.
-• Do not write the derived HSV result back to draftPalette.
+Image-based colour selection:
 
-This preserves exact values for:
+• applySmartColorSelection is around lines 5259–5266.
+• It calls setSmartButtonColor.
+• Therefore it also currently applies the old brightness adjustment.
 
-• Black.
-• White.
-• Neutral greys.
-• Fully saturated colours.
-• Colours with leading zeroes.
+Visibility control:
 
-The existing active-colour logic already preserves hue when saturation becomes zero during editing. That behaviour should be retained.
+• Implemented around lines 5010–5038.
+• Does not use brightness.
 
-For achromatic colours loaded during navigation, the existing predictable hue fallback of zero is acceptable unless a future requirement needs per-colour hue memory. Navigation itself must not alter the RGB value.
+Background images and background opacity:
 
-9. Draft updates during editing
+• Are separate from the button palette brightness.
+• Existing backgroundImageOpacity should remain unrelated.
 
-When the active colour changes through Spectrum, Palette or RGB:
+Recommended future behavior:
 
-• Update selectedHex.
-• Update the corresponding draftPalette[activeIndex].
-• Keep the other four draft values unchanged.
+• Random and image-selected colours should retain their existing behavior unless explicitly changed.
+• The new palette brightness control should not automatically affect those controls.
+• The standard/custom palette selection paths should be separated from the general setSmartButtonColor path.
 
-When returning to a previously edited colour:
+9. Standard black and white behavior
 
-• Load its latest draft value.
-• Restore its current HSV controls.
-• Keep the selected tab unchanged.
+The standard black colour is defined at line 412.
 
-Switching tabs should continue to use the same active selectedHex and draft palette without conversion when no colour change occurs.
+White is inserted immediately after black at lines 333–339.
 
-10. Clipboard feedback
+There is no remaining BLACK text-label special case in the current swatch renderer. Marker rendering is generic and uses contrast calculation.
 
-SmartCustomColorSelectedPreview currently owns local Copied feedback state at approximately lines 9339 onward.
+The existing brightness formula itself would produce the requested behavior:
 
-Its feedback is already cleared when the supplied hex value changes.
+• Black remains black from 0 through 100, then blends toward white above 100.
+• White blends from black toward white below 100, then remains white from 100 through 200.
 
-That existing behaviour should handle navigation:
+At present, the standard swatches pass usesBrightnessAdjustedFill: false, so this calculation is not currently applied to their display.
 
-• Navigating to another colour changes selectedHex.
-• The preview receives a new hex value.
-• Copied feedback is cleared.
-• The new colour’s hexadecimal value is shown immediately.
+10. Persistent brightness recommendation
 
-No global timer or new persistent state is required.
+ESP already uses AppStorage extensively for application-wide settings.
 
-11. Proposed bottom-row layout
+Examples include:
 
-The existing picker card has:
+• ContentView.swift, lines 188–195.
+• Main_Screen.swift, lines 1159–1165.
+• Set_Screen.swift, lines 485–592.
+• KB_Screen.swift, lines 22–26.
 
-• Maximum width of 420 points.
-• Horizontal padding of 12 points.
-• Existing bottom HStack spacing of 12.
-• Existing picker dimensions unchanged.
+Recommended storage:
 
-Current picker frame is defined around lines 9140–9147.
+@AppStorage("smartButtonPaletteBrightness") private var smartButtonPaletteBrightnessStorage = 100
 
-Recommended structure:
+The value should be:
 
-• Left control group containing left arrow, right arrow and a fixed-width number.
-• Spacer.
-• Right control group containing Cancel and Done.
+• Shared across MainScreen instances.
+• Independent of the current edited button.
+• Restored after application restart.
+• Defaulted to 100.
+• Clamped to 0–200.
+• Normalized to a multiple of 10.
 
-Conceptually:
+A small validation helper should sanitize values before display or adjustment. Increment and decrement actions should write only values in the valid sequence:
 
-Left Arrow, Right Arrow, Number, Spacer, Cancel, Done
+0, 10, 20, ..., 200.
 
-The proposed controls should fit within the current 420-point maximum width, especially in landscape.
+The reset action should write 100.
 
-Recommended details:
+No new settings architecture appears necessary.
 
-• Fixed minimum widths for both arrows.
-• Fixed width for the number, such as enough space for “5”.
-• Preserve existing Cancel and Done button styles.
-• Use a stable number width so the row does not shift between 1 and 5.
-• Avoid adding a second row or changing the picker frame.
+11. Recommended replacement control
 
-Small-screen considerations:
+A small independent concrete SwiftUI view would be preferable to adding another complex inline control hierarchy to MainScreen.
 
-• iPhone landscape is the most constrained supported layout.
-• The arrow controls should use compact labels or system symbols.
-• The number should not use a large font.
-• The right-side buttons may require reduced HStack spacing.
-• Runtime testing is needed to confirm that the combined row does not clip on the smallest supported device.
+The control should receive:
 
-12. Revised Done path
+• Current brightness value.
+• Up callback.
+• Reset callback.
+• Down callback.
 
-Done should change from returning one selectedHex value to returning the complete draftPalette.
+Recommended layout:
 
-Recommended sequence:
+• arrowtriangle.up.fill
+• fixed-width numeric Text
+• arrowtriangle.down.fill
 
-• Validate that draftPalette contains exactly five entries.
-• Validate every entry as six hexadecimal RGB digits.
-• Preserve the existing order.
-• Encode the complete palette using ESPCustomPaletteStorage.encodedPalette.
-• Perform one write to customButtonPaletteHexColorsData.
-• Dismiss the picker.
+The numeric area should have a fixed width sufficient for “200” and a monospaced font to prevent horizontal movement.
 
-The existing storage key, JSON format and shared encoding utility remain unchanged.
+The new control can use:
 
-Done must not call setSmartButtonColor and must not recolour the current ESP button.
+• 30–40 point button hit areas.
+• Compact vertical spacing.
+• Existing blue or yellow editor styling, subject to manual design confirmation.
 
-13. Revised Cancel and dismissal behaviour
+The control should not contain any current-button colour state.
 
-Cancel should discard the entire picker-owned draftPalette and call the existing dismissal callback.
+12. Layout considerations
 
-No persistent write should occur.
+Current layout constants include:
 
-Editing-context changes should continue to dismiss the picker. Since draftPalette belongs to the picker view, it will be discarded when the overlay disappears.
+• iPad slider column width: 48 points, line 274.
+• iPhone preview content width: 322 points, line 295.
+• iPhone preview enclosure height: derived at lines 298–300.
+• iPhone preview slider column width: calculated at line 4648 as 14% of editor width.
+• Overall Soft Editor height: 338 points, lines 255 and 268.
 
-Reopening the picker creates a new draft from the current validated persistent palette and the newly selected cell index.
+The iPhone preview row currently calculates preview width by subtracting the slider column width from the available editor width, lines 4652–4658.
 
-This prevents unfinished changes from leaking into later sessions.
+Replacing the slider with a compact fixed-width control can reuse the same column allocation. The button preview may become slightly wider if the control is narrower, without changing the overall editor dimensions.
 
-14. Persistence and backup compatibility
+The iPad panel already reserves a dedicated left-side brightness column through IPadSmartButtonPanel.
 
-No changes are required to:
+No additional scroll container or presentation layer is required.
 
-• customButtonPaletteHexColorsData.
-• The JSON storage representation.
-• Archive.json.
-• Full backup creation.
-• Full backup restoration.
-• Default values.
+13. Redundant or obsolete components after implementation
 
-Done would still write one complete five-element array, so existing backup and restore code remains compatible.
+The following components may become redundant after the new control is implemented:
 
-15. Structural complexity risks
+• smartButtonBrightnessSliderColumn, lines 4607–4616.
+• smartIPhoneButtonBrightnessSlider, lines 4619–4630.
+• iPhoneButtonBrightnessTouchOverlay, lines 1612–1634.
+• updateIPhoneButtonBrightnessFromOverlay, lines 1636–1648.
+• iPhoneButtonBrightnessSliderGlobalFrame state, line 1143.
+• IPhoneButtonBrightnessSliderFramePreferenceKey handling, lines 1582–1586.
+• IPhoneButtonBrightnessTouchOverlay and related geometry helpers in Main_EditorGeometrySupport.swift, lines 104–162.
+• smartButtonBrightnessBaseHex, line 1137.
+• applySmartButtonBrightness, lines 5380–5390.
 
-The existing architecture should be preserved:
+These should only be removed after confirming no other code uses them.
 
-• SmartCustomColorPickerPresentationHost remains unchanged as the presentation boundary.
-• SmartCustomColorPickerOverlay remains an independent concrete view.
-• Spectrum, Palette and RGB remain separate concrete views.
-• MainScreen should receive only the initial palette and callbacks.
-• The full draft palette should not be embedded in the large Soft Editor hierarchy.
-• No new presentation layer is needed.
+14. Recommended implementation sequence
 
-The main risk is state identity. If the picker is reconstructed when activeIndex changes, HSV and selectedHex state could reset. Keeping activeIndex and draftPalette inside the existing picker overlay avoids changing the presentation identity.
+Stage 3.2 should:
 
-16. Files and functions likely to change
+1. Add validated persistent brightness storage with default 100.
+2. Add a compact independent vertical brightness control.
+3. Replace the iPad and iPhone slider views.
+4. Preserve overall panel dimensions.
+5. Convert the stored brightness to normalized calculation input.
+6. Apply adjusted brightness only when rendering standard palette swatches.
+7. Add a standard-swatch selection path that applies the adjusted displayed colour.
+8. Add a custom-swatch selection path that applies exact stored RGB.
+9. Stop slider/button coupling and remove current-button brightness writes.
+10. Preserve clear, random and image-based behavior unless explicitly required otherwise.
+11. Remove obsolete slider geometry code only after reference checks.
+12. Test iPhone, iPad and Mac layouts.
 
-Primary file:
+15. Regression risks and manual testing
 
-ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
+Important risks:
 
-Likely changes:
+• Existing custom swatch taps currently pass through brightness adjustment.
+• Existing standard swatch appearance is not currently brightness-adjusted despite the helper supporting it.
+• Random and image-based colour selection also use the brightness-adjusting setSmartButtonColor path.
+• The current editingSlotIndex change handler resets brightness to 100-equivalent.
+• Removing the iPhone transparent drag overlay could affect interaction layering if not done carefully.
+• The generic IPadSmartButtonPanel currently expects a brightness view and may require only a type-preserving replacement.
 
-• smartCustomColorPickerIndex and picker presentation arguments around lines 1127–1128.
-• smartCustomButtonColorSwatch around lines 5143–5170.
-• presentSmartCustomColorPicker around lines 5195–5206.
-• finishSmartCustomColorPicker around lines 5208–5225.
-• SmartCustomColorPickerPresentationHost around lines 9035–9063.
-• SmartCustomColorPickerOverlay around lines 9073 onward.
-• Bottom control HStack around lines 9126–9138.
-• setDraftHex, updateSelectedHex and related active-colour synchronization functions.
+Recommended manual tests:
 
-No changes should be needed in the storage utility, backup code, ScreenConfig, picker tab views or palette gesture logic except for the callbacks and state supplied to the picker.
+• Brightness values 0, 10, 100, 190 and 200.
+• Reset by tapping the numeric value.
+• Closing and reopening the Soft Editor.
+• Switching between buttons and screens.
+• Relaunching ESP.
+• Standard black, white, grey, saturated and pastel swatches.
+• Custom swatches at every brightness value.
+• Custom palette picker behavior after brightness changes.
+• Random colour behavior.
+• Image-based colour selection.
+• Clear-colour behavior.
+• iPhone landscape, smaller iPhone landscape, iPad and Mac.
 
-17. Recommended implementation sequence
+Confirmed conclusion:
 
-1. Change the picker callback to return a complete draft palette.
-2. Add picker-owned draftPalette and activeIndex state.
-3. Initialize the draft from the validated persistent palette and opening index.
-4. Add a single active-colour loading helper.
-5. Update Spectrum, Palette and RGB changes to write only the active draft index.
-6. Add wrapped left and right navigation.
-7. Preserve selectedTab during navigation.
-8. Update the shared preview and clipboard feedback through selectedHex.
-9. Change Done to encode and save all five colours once.
-10. Verify Cancel and editing-context dismissal discard the entire draft.
-11. Build and perform manual regression testing.
-
-Recommended regression tests:
-
-• Open each custom cell and verify the initial number.
-• Navigate left and right from every index.
-• Verify wraparound in both directions.
-• Edit multiple colours before pressing Done.
-• Return to previously edited colours.
-• Switch tabs while navigating.
-• Press Done without changes and verify exact RGB preservation.
-• Press Cancel after editing several colours.
-• Close the Soft Editor while the picker is active.
-• Verify clipboard contents after navigation.
-• Verify single-tap application after saving.
-• Verify persistent storage and backup/restore remain unchanged.
+The existing brightness formula is reusable, but the current state and application path are coupled to the edited button. The key implementation change will be separating standard palette display/application from custom palette application and moving brightness state from @State to validated @AppStorage.

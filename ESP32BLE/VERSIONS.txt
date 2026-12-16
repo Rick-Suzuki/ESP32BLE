@@ -1077,11 +1077,17 @@ Proceed with Stage 2.7B — Backup and restore implementation
 Stage 2.8A — Custom palette numbering and text contrast
 261216 Wed 1812
 
-V66.62
+V66.62 custom palettes
 Stage 2.8B.1 — Multiple custom colour editing probe
 Stage 2.8B.2 — Multiple custom colour editing
 Stage 2.8B.3 — Navigation control refinement
 Stage 2.8B.4 — Final navigation refinement
 Stage 2.8B.5 — Navigation spacing and background removal.
 261216 Wed 1847
+
+V66.63 - better brightness controls
+Stage 3.1 — Brightness control read-only probe
+261216 Wed 1949
+
+Stage 3.2 — Persistent standard colour brightness control
 
