@@ -1,179 +1,136 @@
-ESP — BUG 002 — Stage 1A Investigation
+ESP — Soft Editor Colour Improvements
+Stage 2.2A — Native colour picker presentation and dismissal
 
-Exact grid
+Read-only investigation completed. No files were modified.
+
+Current presentation architecture
 
 File:
+
 ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
 
-Grid definition:
-Lines 6149–6164, smartSFSymbolGrid
+Pick button:
 
-The grid uses four columns:
+• smartPickColorButton: lines 4950–4979
+• Button action captures smartColorPickerTargetSlotIndex and sets isSmartColorPickerPresented.
+• A SwiftUI .sheet presents SmartColorPickerView.
 
-Line 6152:
-LazyVGrid(... count: 4)
+Picker wrapper:
 
-The keyboard-symbol subsection is defined at lines 301–303:
+• SmartColorPickerView: lines 6822–6857
+• makeUIViewController creates UIColorPickerViewController.
+• supportsAlpha is set to false.
+• selectedColor is initialized from the current button colour.
+• UIColorPickerViewControllerDelegate reports continuous colour changes.
 
-Row 1:
-calendar.badge.clock
-textformat
-keyboard
-command
+Colour callbacks still call:
 
-Row 2:
-option
-shift
-control
-escape
+setSmartButtonCustomColor: lines 5198–5208
 
-Row 3:
-return
-delete.left
-spacebar
-arrow.right.to.line
+The existing editing-slot guard remains active.
 
-Affected entry:
+Confirmed cause of the iPhone problem
 
-Row 3, column 3:
-spacebar
+The current presentation uses:
 
-It is array index 78 in smartSFPanelSymbols.
+.sheet(isPresented: ...)
 
-Rendering path
+The project supports landscape orientations only, as configured in project.pbxproj. In iPhone landscape, the vertical size class is compact.
 
-Line 6155 enumerates smartSFPanelSymbols.
+SwiftUI automatically adapts sheet presentations to full-screen presentation in vertically compact environments. The picker therefore fills the iPhone screen.
 
-Line 6159 creates a smartSFSymbolCell for each normal symbol.
+UIColorPickerViewController does not automatically provide an application-level Done or Close button in this presentation arrangement. The current wrapper also does not embed the picker in a navigation controller or add a dismissal control.
 
-Lines 6239–6257 define smartSFSymbolCell.
+This explains why the eyedropper can provide an indirect escape route while no obvious normal dismissal control is visible.
 
-Line 6244 renders:
+Existing presentation architecture
 
-Image(systemName: symbolName)
+Main_Screen.swift contains no existing colour-picker navigation controller or anchored popover implementation.
 
-For the affected cell, this becomes:
+The project does contain an unrelated UIKit form-sheet presentation in Set_Screen/Set_Screen.swift around line 10473, but it is not reusable for this picker without expanding scope.
 
-Image(systemName: "spacebar")
+Recommended native presentation solution
 
-The symbol is colored yellow at line 6246 and placed on the black grid cell at lines 6247–6253.
+Use UIColorPickerViewController directly as the content, but embed it in a UINavigationController.
 
-Insertion path
+Recommended structure:
 
-When pressed, line 6242 calls:
+• UIColorPickerViewController remains the actual native picker.
+• A UINavigationController becomes its container.
+• Add a visible Done UIBarButtonItem to the navigation bar.
+• Done dismisses the presented controller.
+• Keep supportsAlpha = false.
+• Keep the existing selectedColor initialization.
+• Keep the existing UIColorPickerViewControllerDelegate callback.
 
-setSmartButtonSFSymbol(symbolName)
+The Done action should dismiss the picker presentation only. It should not commit or cancel the button edit.
 
-Lines 4889–4900 write the selected symbol name into the button text.
+The existing SwiftUI .sheet onDismiss closure can continue clearing smartColorPickerTargetSlotIndex.
 
-For the affected cell, the stored button representation becomes:
+This is the smallest reliable correction for iPhone because the navigation bar remains visible even when the presentation expands to full screen in landscape.
 
-spacebar:
+Recommended iPad positioning solution
 
-Therefore the blank appearance is independent of the button-selection action. The action still executes normally.
+Replace the current .sheet presentation with an anchored SwiftUI .popover attached to the Pick button.
 
-Comparison with adjacent symbols
+On iPad:
 
-Backspace:
+• The picker will be positioned relative to the Pick button.
+• Tapping outside will continue to dismiss it.
+• The preview should remain visible more often than with a centered sheet.
+• The picker can retain the visible Done button for consistent dismissal.
 
-Array entry:
-delete.left
+On iPhone:
 
-Rendered as:
-Image(systemName: "delete.left")
+• The popover will adapt to the available compact presentation style.
+• Because the picker is embedded in a navigation controller, the Done button remains available even if the adapted presentation becomes full screen.
 
-Tab:
+The UIKit documentation also recommends popover presentation for UIColorPickerViewController where appropriate. SwiftUI’s popover attachment provides the required button anchor without manually locating a UIKit source view.
 
-Array entry:
-arrow.right.to.line
+Orientation considerations
 
-Rendered through the same smartSFSymbolCell function.
+The project currently declares landscape-left and landscape-right orientations only.
 
-Space:
+Therefore:
 
-Array entry:
-spacebar
+• iPhone landscape is the primary compact-height case.
+• iPhone picker presentation must be designed for vertically compact full-screen adaptation.
+• iPad landscape should use an anchored popover where possible.
+• The implementation should not rely on portrait-only layout assumptions.
+• The navigation bar and Done control must remain visible in both iPhone landscape orientations.
 
-Rendered through the same smartSFSymbolCell function.
+Dismissal and lifecycle
 
-The rendering mechanism is consistent. The inconsistency is the configured SF Symbol name.
+Current colour selection is continuous through UIColorPickerViewControllerDelegate.
 
-Cause
+The proposed change preserves that behaviour:
 
-Confirmed:
+• Colour changes continue updating the current button immediately.
+• Dismissing the picker retains the selected colour in the current editing session.
+• The SwiftUI sheet/popover onDismiss callback clears the captured target slot.
+• The existing editing-slot guard prevents later callbacks from applying to a different button.
+• Save, Cancel and previous/next navigation remain unchanged.
+• No colour is applied merely by opening the picker.
 
-The affected grid entry is configured as "spacebar".
+Potential risks
 
-The blank glyph is therefore caused by the system image lookup for that name failing or not resolving on the supported runtime.
+The exact popover size and arrow placement should be checked manually on iPad Mini and larger iPad layouts.
 
-The entry is not empty, and the grid layout is not responsible.
+UIKit may adjust the picker’s preferred size according to the device and system version.
 
-The project contains a valid-looking adjacent keyboard-symbol sequence, but the Space entry uses "spacebar" while the canonical SF Symbol catalog name is "space".
+A Done button inside a navigation controller should be tested to ensure it dismisses the SwiftUI presentation cleanly rather than only dismissing an internal controller.
 
-Recommended correction
+The project’s landscape-only configuration means portrait behaviour cannot be validated unless orientation support is changed, which is outside this stage.
 
-Change only the presentation symbol name in the smartSFPanelSymbols array:
+Recommended Stage 2.2A implementation scope
 
-spacebar
+Modify only Main_Screen.swift:
 
-to:
+1. Keep SmartColorPickerView and its existing colour callback.
+2. Wrap UIColorPickerViewController in UINavigationController.
+3. Add a visible Done navigation-bar button.
+4. Replace the current sheet presentation with an anchored popover.
+5. Preserve the existing target-slot guard, RGB conversion, alpha-disabled setting, preview updates and editor lifecycle.
+6. Do not change palette colours, slider behaviour, brightness calculations or button layout.
 
-space
-
-This preserves:
-
-• The four-column grid.
-• The row and column positions.
-• The selection action.
-• The stored button command mechanism.
-• All other symbols.
-• All insertion behavior.
-
-After the correction, selecting the button would store:
-
-space:
-
-instead of:
-
-spacebar:
-
-This is a presentation-related symbol-name correction only. If the stored command representation must remain spacebar:, that would require separate handling and is outside this read-only investigation.
-
-Operating-system compatibility
-
-The project contains deployment settings of iOS 17.6 and iOS 26.2 in the project file.
-
-Apple documents that individual SF Symbols and their availability vary by operating-system version. The exact symbol name and availability should be checked in the SF Symbols application for the oldest supported OS.
-
-Apple documentation:
-https://developer.apple.com/design/human-interface-guidelines/sf-symbols/
-https://developer.apple.com/documentation/UIKit/configuring-and-displaying-symbol-images-in-your-ui
-
-The temporary Xcode runtime probe for UIImage(systemName:) did not complete within the allowed time, so I am not claiming direct runtime confirmation from that probe.
-
-Git history
-
-Git blame attributes the affected line to commit:
-
-432a7bdc — width, height of smart panel adjusted
-
-The history does not show an intentional layout or insertion change for this entry. The current defect is localized to the configured symbol name.
-
-Final assessment
-
-Exact affected entry:
-smartSFPanelSymbols index 78
-
-Current name:
-spacebar
-
-Likely unsupported or unresolved name:
-spacebar
-
-Recommended name:
-space
-
-Recommended scope:
-One string replacement in Main_Screen.swift at line 303.
-
-No files were modified. No diagnostics, layout changes, refactoring, backups, or commits were performed.
+No brightness-controller work is required for this correction.

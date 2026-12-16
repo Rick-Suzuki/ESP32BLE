@@ -1037,3 +1037,15 @@ V66.54
 sf symbol spacebar? changed to space
 261216 Wed 1235
 
+V66.55
+Soft Editor Colour Improvements: Stage 2 — Replace Random with Pick
+Stage 2.2A — Native colour picker presentation and dismissal
+Stage 2.2B — Native picker positioning and dismissal
+ESP — Soft Editor Colour Improvements
+Stage 2.3 — Restore Random and remove experimental picker
+261216 Wed 1420
+
+
+
+
+
