@@ -138,6 +138,74 @@ private struct IPhoneBottomToolbarFrameReporter: View {
     }
 }
 
+enum ESPCustomPaletteStorage {
+    static let key = "customButtonPaletteHexColorsData"
+    static let defaultColors = [
+        "385D8A",
+        "A63838",
+        "36824A",
+        "7851A9",
+        "B57832"
+    ]
+
+    static func validatedLocalPalette(from storedValue: String) -> [String] {
+        guard let data = storedValue.data(using: .utf8),
+              let storedColors = try? JSONDecoder().decode([String].self, from: data) else {
+            return defaultColors
+        }
+
+        return defaultColors.indices.map { index in
+            guard storedColors.indices.contains(index),
+                  let normalizedHex = ESPColorConversion.normalizedHex(storedColors[index]) else {
+                return defaultColors[index]
+            }
+
+            return normalizedHex
+        }
+    }
+
+    static func validatedArchivePalette(from manifestData: Data) -> [String]? {
+        guard let storedColors = try? JSONDecoder().decode([String].self, from: manifestData),
+              storedColors.count == defaultColors.count else {
+            return nil
+        }
+
+        let normalizedColors = storedColors.compactMap { color -> String? in
+            let trimmedColor = color.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard trimmedColor.count == 6 else {
+                return nil
+            }
+            return ESPColorConversion.normalizedHex(trimmedColor)
+        }
+
+        return normalizedColors.count == defaultColors.count ? normalizedColors : nil
+    }
+
+    static func encodedPalette(_ colors: [String]) -> String? {
+        guard colors.count == defaultColors.count,
+              colors.allSatisfy({ ESPColorConversion.normalizedHex($0) != nil }),
+              let data = try? JSONEncoder().encode(colors) else {
+            return nil
+        }
+
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func currentPalette() -> [String] {
+        validatedLocalPalette(from: UserDefaults.standard.string(forKey: key) ?? "")
+    }
+
+    @discardableResult
+    static func writePalette(_ colors: [String]) -> Bool {
+        guard let encoded = encodedPalette(colors) else {
+            return false
+        }
+
+        UserDefaults.standard.set(encoded, forKey: key)
+        return true
+    }
+}
+
 struct MainScreen: View {
     enum PreviewedFile: Equatable, Identifiable {
         case text(filename: String, contents: String)
@@ -362,13 +430,8 @@ private let smartButtonSwatchHexColors = [
 	"007FFF"
 ]
 
-private static let smartDefaultCustomButtonSwatchHexColors = [
-    "385D8A",
-    "A63838",
-    "36824A",
-    "7851A9",
-    "B57832"
-]
+private static let smartDefaultCustomButtonSwatchHexColors = ESPCustomPaletteStorage.defaultColors
+
 	// MARK: - BM:🟥 smart keycodes
     private let smartEscapeCodeRows: [(english: String, command: String, description: String)] = [
 		("escape key", 			".ESC", 		"sends the escape key"),
@@ -1060,7 +1123,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     // filename insertion. Editor focus, color/keypad/table actions and session invalidation
     // must not dismiss the Tools panel.
     @State private var isSoftEditorAccessoryPaletteVisible = false
-    @State private var smartCustomButtonSwatchHexColors = MainScreen.smartDefaultCustomButtonSwatchHexColors
+    @AppStorage("customButtonPaletteHexColorsData") private var smartCustomButtonSwatchHexColorsData = ""
     @State private var smartCustomColorPickerIndex: Int?
     @State private var smartCustomColorPickerHex = ""
     @State private var smartButtonBrightness = 0.5
@@ -1073,6 +1136,10 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     @State private var iPhoneButtonBrightnessSliderGlobalFrame: CGRect?
     @State private var smartIPhoneRightTableVisibleCellHeight: CGFloat?
     @State private var popupDismissTask: Task<Void, Never>?
+
+    private var smartCustomButtonSwatchHexColors: [String] {
+        ESPCustomPaletteStorage.validatedLocalPalette(from: smartCustomButtonSwatchHexColorsData)
+    }
     @State private var mainGridOperationMessageText: String?
     @State private var mainGridOperationMessageDismissTask: Task<Void, Never>?
     @State private var isDeleteAllButtonsConfirmationPresented = false
@@ -5053,7 +5120,6 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         usesBrightnessAdjustedFill: Bool = true,
         marker: String? = nil
     ) -> some View {
-        let normalizedHexColor = hexColor.uppercased()
         let displayHexColor = usesBrightnessAdjustedFill ? (adjustedSmartButtonColorHex(for: hexColor) ?? hexColor) : hexColor
 
         return Button {
@@ -5063,7 +5129,6 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             smartCommandDescription = smartHelpButtonColor
         } label: {
             smartButtonColorSwatchLabel(
-                normalizedHexColor: normalizedHexColor,
                 displayHexColor: displayHexColor,
                 marker: marker
             )
@@ -5077,9 +5142,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         let normalizedHexColor = hexColor.uppercased()
 
         return smartButtonColorSwatchLabel(
-            normalizedHexColor: normalizedHexColor,
             displayHexColor: hexColor,
-            marker: "p"
+            marker: "\(index + 1)"
         )
         .contentShape(Rectangle())
         .gesture(
@@ -5104,7 +5168,6 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     }
 
     private func smartButtonColorSwatchLabel(
-        normalizedHexColor: String,
         displayHexColor: String,
         marker: String?
     ) -> some View {
@@ -5114,16 +5177,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             if let marker {
                 Text(marker)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(ESPColorConversion.contrastingTextColor(for: displayHexColor))
                     .shadow(color: .black.opacity(0.5), radius: 1)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-            }
-
-            if normalizedHexColor == "000000" {
-                Text("black")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             }
@@ -5158,7 +5213,14 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             return
         }
 
-        smartCustomButtonSwatchHexColors[pickerIndex] = normalizedHex
+        var updatedPalette = smartCustomButtonSwatchHexColors
+        updatedPalette[pickerIndex] = normalizedHex
+        guard let encodedPalette = ESPCustomPaletteStorage.encodedPalette(updatedPalette) else {
+            dismissSmartCustomColorPicker()
+            return
+        }
+
+        smartCustomButtonSwatchHexColorsData = encodedPalette
         dismissSmartCustomColorPicker()
     }
 
@@ -9425,8 +9487,22 @@ private enum ESPColorConversion {
 
     static func contrastingTextColor(for hex: String) -> Color {
         let components = rgbComponents(from: hex)
-        let luminance = (0.299 * components[0]) + (0.587 * components[1]) + (0.114 * components[2])
-        return luminance > 160 ? .black : .white
+        let luminance =
+            0.2126 * relativeLuminanceComponent(components[0]) +
+            0.7152 * relativeLuminanceComponent(components[1]) +
+            0.0722 * relativeLuminanceComponent(components[2])
+        let blackContrast = (luminance + 0.05) / 0.05
+        let whiteContrast = 1.05 / (luminance + 0.05)
+        return blackContrast >= whiteContrast ? .black : .white
+    }
+
+    private static func relativeLuminanceComponent(_ component: Double) -> Double {
+        let normalizedComponent = min(max(component / 255, 0), 1)
+        if normalizedComponent <= 0.04045 {
+            return normalizedComponent / 12.92
+        }
+
+        return pow((normalizedComponent + 0.055) / 1.055, 2.4)
     }
 
     private static func clamp(_ value: Double) -> Double {

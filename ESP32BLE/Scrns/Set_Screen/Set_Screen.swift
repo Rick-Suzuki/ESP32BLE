@@ -256,6 +256,7 @@ struct SettingsScreen: View {
         var failedFileCount = 0
         var skippedFileCount = 0
         var wasCancelled = false
+        var stagedCustomPalette: [String]?
     }
 
     private struct ScreenPackageImport {
@@ -268,6 +269,7 @@ struct SettingsScreen: View {
         let fileURLs: [URL]
         let configURLsByName: [String: URL]
         let templatePairs: [TemplateArchiveRestorePair]
+        let customPalette: [String]?
         let temporaryDirectoryURL: URL
     }
 
@@ -312,6 +314,7 @@ struct SettingsScreen: View {
         let fileURLs: [URL]
         let configURLsByName: [String: URL]
         let templatePairs: [TemplateArchiveRestorePair]
+        let customPalette: [String]?
     }
 
     private struct SettingsStoredGridDimensions: Codable {
@@ -7406,6 +7409,7 @@ struct SettingsScreen: View {
             remainingURLs: archiveImport.fileURLs,
             selectedConfigURLsByName: archiveImport.configURLsByName
         )
+        session.stagedCustomPalette = archiveImport.customPalette
         session.temporaryImportDirectoryURLs.append(archiveImport.temporaryDirectoryURL)
         session.templateRestorePairs = archiveImport.templatePairs
 
@@ -8142,6 +8146,19 @@ struct SettingsScreen: View {
 
         guard session.importedAnything else { return }
 
+        let didCompleteFullRestoreSuccessfully = session.importMode == .allFiles &&
+            session.failedFileCount == 0 &&
+            session.skipFileNameKeys.isEmpty &&
+            session.skipTemplatePairKeys.isEmpty &&
+            !session.wasCancelled &&
+            renameAlertMessage == nil
+
+        if didCompleteFullRestoreSuccessfully,
+           let stagedCustomPalette = session.stagedCustomPalette,
+           ESPCustomPaletteStorage.writePalette(stagedCustomPalette) {
+            print("🐞 [CUSTOM-COLOR-PROBE] ARCHIVE PALETTE RESTORED count=\(stagedCustomPalette.count)")
+        }
+
         markImportedContentChanged()
 
         if session.importMode != .files,
@@ -8323,6 +8340,7 @@ struct SettingsScreen: View {
                 fileURLs: classification.fileURLs,
                 configURLsByName: classification.configURLsByName,
                 templatePairs: classification.templatePairs,
+                customPalette: classification.customPalette,
                 temporaryDirectoryURL: temporaryDirectoryURL
             )
         } catch {
@@ -8347,6 +8365,7 @@ struct SettingsScreen: View {
         var pdfURLs: [URL] = []
         var templateDocumentsByKey: [String: (fileName: String, data: Data)] = [:]
         var templateConfigurationsByTemplateKey: [String: Data] = [:]
+        let customPalette = customPaletteFromArchiveManifest(in: entries)
 
         for entry in entries {
             guard entry.fileName != "Archive.json" else {
@@ -8426,8 +8445,28 @@ struct SettingsScreen: View {
         return FullArchiveEntryClassification(
             fileURLs: configURLs + screenURLs + textURLs + markdownURLs + imageURLs + soundURLs + pdfURLs,
             configURLsByName: configURLsByName,
-            templatePairs: templatePairs
+            templatePairs: templatePairs,
+            customPalette: customPalette
         )
+    }
+
+    private func customPaletteFromArchiveManifest(
+        in entries: [SettingsArchiveFileDocument.ArchiveEntry]
+    ) -> [String]? {
+        guard let manifestEntry = entries.first(where: { $0.fileName == "Archive.json" }),
+              let manifestObject = try? JSONSerialization.jsonObject(with: manifestEntry.data) as? [String: Any],
+              let storedPalette = manifestObject["customPalette"] as? [String] else {
+            return nil
+        }
+
+        guard let paletteData = try? JSONEncoder().encode(storedPalette),
+              let palette = ESPCustomPaletteStorage.validatedArchivePalette(from: paletteData) else {
+            print("🐞 [CUSTOM-COLOR-PROBE] INVALID ARCHIVE PALETTE IGNORED")
+            return nil
+        }
+
+        print("🐞 [CUSTOM-COLOR-PROBE] ARCHIVE PALETTE STAGED count=\(palette.count)")
+        return palette
     }
 
     private func fullArchiveEntryPlan(for entry: SettingsArchiveFileDocument.ArchiveEntry) throws -> FullArchiveEntryPlan {
@@ -9258,9 +9297,12 @@ struct SettingsScreen: View {
     }
 
     private func archiveManifestData() throws -> Data {
+        let customPalette = ESPCustomPaletteStorage.currentPalette()
+        print("🐞 [CUSTOM-COLOR-PROBE] ARCHIVE PALETTE INCLUDED count=\(customPalette.count)")
         let manifest: [String: Any] = [
             "archiveFormatVersion": 1,
-            "app": "ESP32BLE"
+            "app": "ESP32BLE",
+            "customPalette": customPalette
         ]
         return try JSONSerialization.data(
             withJSONObject: manifest,

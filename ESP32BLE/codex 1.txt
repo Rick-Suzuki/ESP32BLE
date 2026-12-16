@@ -1,242 +1,44 @@
-ESP — Stage 2.5C.1 read-only investigation report
-
-Investigation status
-
-No files were modified. No diagnostics or debug prints were added.
-
-Current source was inspected and compared against the last committed Stage 2.5B.2 implementation.
-
-Relevant files
-
-• ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
-• ESP32BLE/Scrns/Main_Screen/Main_GridSection.swift
-• ESP32BLE/Scrns/Main_Screen/Main_DocumentActions.swift
-
-Double-tap path
-
-The custom-cell gesture remains present at Main_Screen.swift lines 5077–5103.
-
-It still uses:
-
-TapGesture(count: 2).exclusively(before: TapGesture(count: 1))
-
-The double-tap branch remains:
-
-presentSmartCustomColorPicker(index: index, hexColor: normalizedHexColor)
-
-The single-tap branch still calls:
-
-• ButtonClickFeedback.playIfEnabled()
-• setSmartButtonColor(hexColor)
-• Existing help-text update.
-
-The gesture is still attached only through smartCustomButtonColorSwatches at lines 4694–4697.
-
-Standard palette cells continue using smartButtonColorSwatch and do not use this gesture.
-
-The custom palette index is generated from the enumerated five-element array:
-
-• Index 0 through 4.
-• ID is based on offset.
-• The mutable array still contains the five default colours.
-
-No Stage 2.5C change removed or replaced the gesture.
-
-Presentation path
-
-The path remains:
-
-1. Custom cell double tap.
-2. presentSmartCustomColorPicker.
-3. Validate the selected index.
-4. Set smartCustomColorPickerIndex.
-5. Set smartCustomColorPickerHex.
-6. SwiftUI recomputes smartView.
-7. smartCustomColorPickerPresentation returns the picker.
-8. SmartCustomColorPickerOverlay is created through AnyView.
-
-Relevant locations:
-
-• presentSmartCustomColorPicker: lines 5139–5146.
-• smartCustomColorPickerIndex state: line 1063.
-• smartCustomColorPickerHex state: line 1064.
-• smartView overlay: lines 3700–3702.
-• smartCustomColorPickerPresentation: lines 3705–3718.
-• SmartCustomColorPickerOverlay: line 8967 onward.
-
-Confirmed findings
-
-1. The double-tap callback remains connected.
-
-2. The selected index is passed correctly from the custom-cell ForEach to the gesture handler.
-
-3. The mutable palette array contains five values and should accept indices 0 through 4.
-
-4. The index guard in presentSmartCustomColorPicker should not reject a normal custom-cell index.
-
-5. The picker overlay remains at the same smartView presentation boundary used by Stage 2.5B.2.
-
-6. The picker is not dismissed by the editingSlotIndex change handler during a normal double tap because editingSlotIndex does not change when a palette cell is double-tapped.
-
-7. The picker’s Cancel callback still clears the presentation state.
-
-8. The new Done callback does not execute during picker presentation. It only executes after pressing Done.
-
-9. No new modifier was added to the custom cells that would intentionally suppress the gesture.
-
-10. The previous Group-based smartButtonPanel architecture remains intact.
-
-11. No inline picker ZStack was reintroduced.
-
-Stage 2.5C changes compared with Stage 2.5B.2
-
-The relevant changes are:
-
-• Immutable custom palette constant changed to MainScreen.smartDefaultCustomButtonSwatchHexColors.
-• Added @State mutable palette storage.
-• Changed the picker Done callback from:
-dismissSmartCustomColorPicker
-to:
-finishSmartCustomColorPicker.
-• Changed the picker Done callback type from () -> Void to (String) -> Void.
-• Added HSV state to SmartCustomColorPickerOverlay.
-• Added picker initialization from RGB.
-• Added hue and saturation/brightness selector views.
-• Added RGB/HSV conversion logic.
-• Added finishSmartCustomColorPicker.
-
-The custom-cell gesture and the overlay location were not changed by Stage 2.5C.
-
-Most likely causes
-
-1. Runtime state propagation or view-update issue involving the new @State palette array
-
-This is the most plausible Stage 2.5C-specific area, although no source-level error is confirmed.
-
-The array is now:
-
-@State private var smartCustomButtonSwatchHexColors = MainScreen.smartDefaultCustomButtonSwatchHexColors
-
-The gesture depends on this state array for index validation.
-
-Under normal initialization it contains five entries, so the guard should pass. However, if the state is being recreated or is unexpectedly empty at runtime, presentSmartCustomColorPicker exits immediately at lines 5140–5142.
-
-This would produce exactly the observed symptom: double tap appears to do nothing.
-
-2. Picker initializer or state construction
-
-SmartCustomColorPickerOverlay now has a custom initializer that initializes:
-
-• hue
-• saturation
-• brightness
-• selectedHex
-• hasChanged
-
-Relevant location: approximately lines 8967–9000.
-
-This initializer does not contain an explicit dismissal or early return. It should not prevent presentation based on static inspection.
-
-However, it is the main new operation performed after smartCustomColorPickerIndex changes, so it remains a possible runtime issue requiring a trace or temporary diagnostic confirmation.
-
-3. AnyView presentation refresh
-
-The existing presentation boundary remains:
-
-smartCustomColorPickerPresentation -> AnyView(...)
-
-This worked in Stage 2.5B.2.
-
-Stage 2.5C changed the concrete picker’s initializer and callback type, but did not change the AnyView boundary itself.
-
-This is possible but less likely than the palette-state guard because SwiftUI should recompute the computed property when the parent @State changes.
-
-4. Callback type change
-
-The Done callback changed from no arguments to a String argument.
-
-This affects only Done handling. It cannot explain why the picker fails to appear unless the picker initializer itself is failing to construct, because the callback is not invoked during presentation.
-
-5. Editing-context dismissal
-
-The existing handler at lines 1184–1195 calls dismissSmartCustomColorPicker whenever editingSlotIndex changes.
-
-This is not expected to run during a custom-cell double tap. It would become relevant only if another action changes editingSlotIndex at the same time as the double tap.
-
-This is considered low probability.
-
-Gesture identity and mutable storage
-
-Changing the palette from an immutable array to @State does not inherently change the gesture identity.
-
-The ForEach now uses:
-
-Array(smartCustomButtonSwatchHexColors.enumerated())
-
-with:
-
-id: .offset
-
-The five indices remain stable from 0 through 4.
-
-No source-level indexing defect was found.
-
-One concern is that offset-based identity is positional. It is acceptable here because the collection always contains exactly five cells and cells are never reordered or inserted. It is not the likely cause of the presentation failure.
-
-Structural complexity
-
-The Stage 2.5B.2 protections remain intact:
-
-• Group-based smartButtonPanel.
-• Picker attached at smartView.
-• AnyView boundary around the optional picker.
-• Concrete SmartCustomColorPickerOverlay.
-• Separate concrete hue selector.
-• Separate concrete saturation/brightness selector.
-• Conversion logic outside MainScreen’s view hierarchy.
-
-Stage 2.5C did increase the internal size of SmartCustomColorPickerOverlay, but it did not propagate that hierarchy through smartButtonPanel.
-
-No evidence indicates that the previous generic metadata crash structure has been reintroduced.
-
-Recommended narrowly scoped correction
-
-Before changing architecture, verify which of these events occurs:
-
-1. The custom-cell double-tap gesture fires.
-2. presentSmartCustomColorPicker is entered.
-3. The index guard passes.
-4. smartCustomColorPickerIndex changes from nil to an index.
-5. smartCustomColorPickerPresentation returns the functional picker.
-
-The narrowest diagnostic focus should be the guard and state transition in presentSmartCustomColorPicker.
-
-If the guard is rejecting the index, the correction should be limited to the mutable palette state/validation path.
-
-If the state changes but the overlay does not appear, the correction should be limited to the smartView overlay refresh or AnyView boundary.
-
-If the overlay construction crashes or fails during SmartCustomColorPickerOverlay initialization, the correction should be limited to picker state initialization.
-
-No restoration of the old inline ZStack architecture is recommended.
-
-Temporary diagnostics
-
-Temporary diagnostics would be useful if the user approves them, specifically around:
-
-• Entry into the double-tap branch.
-• Entry into presentSmartCustomColorPicker.
-• Index and palette count.
-• smartCustomColorPickerIndex transition.
-• Picker overlay construction.
-
-No diagnostics were added because this investigation was explicitly read-only.
-
-Conclusion
-
-The Stage 2.5C source still contains a complete double-tap-to-picker path. No definite disconnected callback or invalid index was found through static inspection.
-
-The most likely issue is the new mutable palette state or its index guard, followed by a possible picker initialization or AnyView refresh issue.
-
-The Done callback change cannot by itself prevent the picker from appearing.
-
-An approved temporary diagnostic pass, or an Xcode runtime breakpoint on presentSmartCustomColorPicker and SmartCustomColorPickerOverlay initialization, is required to distinguish these possibilities safely.
+ESP Stage 2.8A completed.
+
+Modified file:
+ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
+
+Custom markers:
+• Updated smartCustomButtonColorSwatch at lines 5141–5170.
+• Markers now use index + 1.
+• Custom cells display 1, 2, 3, 4 and 5.
+• Stable indices, storage, ordering, dimensions and gestures remain unchanged.
+
+Automatic contrast:
+• Updated smartButtonColorSwatchLabel at lines 5170–5194.
+• Foreground colour is calculated from the actual displayed swatch colour.
+• Brightness-adjusted display colours are therefore handled correctly.
+• Existing ESPColorConversion.contrastingTextColor was reused and upgraded.
+
+Contrast calculation:
+• Uses standard sRGB linearization.
+• Uses relative luminance coefficients 0.2126, 0.7152 and 0.0722.
+• Compares black and white contrast ratios.
+• Selects the higher-contrast colour.
+
+BLACK label:
+• Removed the special-case Text("black") presentation.
+• The standard black swatch is now plain black.
+• A custom black swatch displays its numeric marker in white.
+• Underlying black colour handling remains unchanged.
+
+Preserved:
+• Permanent AppStorage palette storage.
+• Backup and restore integration.
+• Picker interface and tabs.
+• Clipboard copying.
+• Done and Cancel behaviour.
+• Palette ordering and gestures.
+• Brightness behaviour.
+• Existing CUSTOM-COLOR-PROBE diagnostics.
+
+Verification:
+• Xcode source diagnostics: no issues.
+• Full project build: succeeded.
+• No Main_Screen.swift warnings reported.
+• Physical-device visual testing was not performed.

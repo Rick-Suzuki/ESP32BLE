@@ -1070,3 +1070,11 @@ Stage 2.5D.2 — Three-tab colour picker
 Stage 2.5D.2A — RGB simplification and hexadecimal copying
 261216 Wed 1735
 
+V66.61
+Stage 2.6B — Permanent custom colour storage
+Stage 2.7A — Custom colour backup and restore probe
+Proceed with Stage 2.7B — Backup and restore implementation
+Stage 2.8A — Custom palette numbering and text contrast
+261216 Wed 1812
+
+V66.62
