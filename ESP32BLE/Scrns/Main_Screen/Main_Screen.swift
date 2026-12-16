@@ -361,6 +361,14 @@ private let smartButtonSwatchHexColors = [
 	"D42AD4",
 	"007FFF"
 ]
+
+private let smartCustomButtonSwatchHexColors = [
+    "385D8A",
+    "A63838",
+    "36824A",
+    "7851A9",
+    "B57832"
+]
 	// MARK: - BM:🟥 smart keycodes
     private let smartEscapeCodeRows: [(english: String, command: String, description: String)] = [
 		("escape key", 			".ESC", 		"sends the escape key"),
@@ -4627,6 +4635,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                     columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 5),
                     spacing: 0
                 ) {
+                    smartCustomButtonColorSwatches
                     ForEach(Array(isPad ? smartIPadButtonSwatchHexColors : smartIPhoneButtonSwatchHexColors), id: \.self) { hexColor in
                         smartButtonColorSwatch(hexColor, usesBrightnessAdjustedFill: false)
                     }
@@ -4660,11 +4669,18 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         return Array(repeating: GridItem(.flexible(), spacing: 0), count: columnCount)
     }
 
+    private var smartCustomButtonColorSwatches: some View {
+        ForEach(smartCustomButtonSwatchHexColors, id: \.self) { hexColor in
+            smartButtonColorSwatch(hexColor, usesBrightnessAdjustedFill: false, marker: "p")
+        }
+    }
+
     private func smartIPhoneButtonColorGrid(editorWidth: CGFloat) -> some View {
         smartIPhoneButtonSelectionGrid(editorWidth: editorWidth) {
             smartVisibilityButton
             smartClearColorButton
             smartRandomColorButton
+            smartCustomButtonColorSwatches
             ForEach(Array(smartIPhoneButtonSwatchHexColors), id: \.self) { hexColor in
                 smartButtonColorSwatch(hexColor, usesBrightnessAdjustedFill: false)
             }
@@ -5011,7 +5027,11 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         smartButtonPreviewSelectionRange = NSRange(location: location + insertedText.utf16.count, length: 0)
     }
 
-    private func smartButtonColorSwatch(_ hexColor: String, usesBrightnessAdjustedFill: Bool = true) -> some View {
+    private func smartButtonColorSwatch(
+        _ hexColor: String,
+        usesBrightnessAdjustedFill: Bool = true,
+        marker: String? = nil
+    ) -> some View {
         let normalizedHexColor = hexColor.uppercased()
         let displayHexColor = usesBrightnessAdjustedFill ? (adjustedSmartButtonColorHex(for: hexColor) ?? hexColor) : hexColor
 
@@ -5023,6 +5043,15 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         } label: {
             ZStack {
                 Color(hex: displayHexColor)
+
+                if let marker {
+                    Text(marker)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.5), radius: 1)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
 
                 if normalizedHexColor == "000000" {
                     Text("black")

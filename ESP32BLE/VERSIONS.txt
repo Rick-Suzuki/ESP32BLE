@@ -1045,7 +1045,9 @@ ESP — Soft Editor Colour Improvements
 Stage 2.3 — Restore Random and remove experimental picker
 261216 Wed 1420
 
-
+V66.56
+Stage 2.4 — Add five custom colour cells
+261216 Wed 1426
 
 
 
