@@ -39,7 +39,7 @@ struct MainGridEditActionMenu: View {
     var body: some View {
         VStack(spacing: Metrics.spacing) {
             HStack(spacing: Metrics.spacing) {
-                menuButton(systemName: "pencil", accessibilityLabel: "Edit button", foregroundColor: SymbolColor.edit, action: onEdit)
+                menuButton(systemName: "square.grid.3x3", accessibilityLabel: "Grid editor", foregroundColor: SymbolColor.edit, action: onEdit)
                 menuButton(systemName: "arrow.uturn.backward", accessibilityLabel: "Undo", foregroundColor: SymbolColor.undo, isEnabled: isUndoAvailable, action: onUndo)
                 menuButton(systemName: "arrow.uturn.forward", accessibilityLabel: "Redo", foregroundColor: SymbolColor.undo, isEnabled: isRedoAvailable, action: onRedo)
             }
@@ -191,5 +191,137 @@ struct MainGridResizeActionMenu: View {
             }
         }
         .frame(width: maxWidth, height: maxHeight)
+    }
+}
+
+struct MainGridLayoutActionMenu: View {
+    private enum LayoutColor {
+        static let operation = MainGridEditActionMenu.SymbolColor.edit
+        static let duplicate = MainGridEditActionMenu.SymbolColor.duplicate
+        static let delete = MainGridEditActionMenu.SymbolColor.delete
+    }
+
+    let cornerRadius: CGFloat
+    let onClose: () -> Void
+
+    var body: some View {
+        VStack(spacing: MainGridEditActionMenu.Metrics.spacing) {
+            HStack(spacing: MainGridEditActionMenu.Metrics.spacing) {
+                layoutButton(
+                    systemName: "xmark",
+                    accessibilityLabel: "Back to Quick Editor",
+                    foregroundColor: .white,
+                    action: onClose
+                )
+                layoutButton(
+                    systemName: "arrow.up",
+                    accessibilityLabel: "Move row up",
+                    foregroundColor: LayoutColor.operation
+                )
+                layoutButton(
+                    systemName: "arrow.down",
+                    accessibilityLabel: "Move row down",
+                    foregroundColor: LayoutColor.operation
+                )
+            }
+
+            HStack(spacing: MainGridEditActionMenu.Metrics.spacing) {
+                labeledLayoutButton(
+                    label: "Dup",
+                    rotation: 0,
+                    accessibilityLabel: "Duplicate row",
+                    foregroundColor: LayoutColor.duplicate
+                )
+                layoutButton(
+                    systemName: "arrow.left",
+                    accessibilityLabel: "Move column left",
+                    foregroundColor: LayoutColor.operation
+                )
+                layoutButton(
+                    systemName: "arrow.right",
+                    accessibilityLabel: "Move column right",
+                    foregroundColor: LayoutColor.operation
+                )
+            }
+
+            HStack(spacing: MainGridEditActionMenu.Metrics.spacing) {
+                labeledLayoutButton(
+                    label: "Dup",
+                    rotation: 90,
+                    accessibilityLabel: "Duplicate column",
+                    foregroundColor: LayoutColor.duplicate
+                )
+                labeledLayoutButton(
+                    label: "Delete",
+                    rotation: 0,
+                    accessibilityLabel: "Delete row",
+                    foregroundColor: LayoutColor.delete
+                )
+                labeledLayoutButton(
+                    label: "Delete",
+                    rotation: 90,
+                    accessibilityLabel: "Delete column",
+                    foregroundColor: LayoutColor.delete
+                )
+            }
+        }
+        .padding(5)
+        .background(Color.black)
+        .overlay {
+            RoundedRectangle(cornerRadius: cornerRadius)
+                .strokeBorder(Color.white, lineWidth: MainGridEditActionMenu.Metrics.borderWidth)
+        }
+        .clipShape(.rect(cornerRadius: cornerRadius))
+        .shadow(color: .black.opacity(0.35), radius: 8, x: 0, y: 3)
+    }
+
+    private func layoutButton(
+        systemName: String,
+        accessibilityLabel: String,
+        foregroundColor: Color,
+        action: @escaping () -> Void = {}
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 21, weight: .semibold))
+                .foregroundStyle(foregroundColor)
+                .frame(
+                    width: MainGridEditActionMenu.Metrics.buttonSize,
+                    height: MainGridEditActionMenu.Metrics.buttonSize
+                )
+                .background(Color.white.opacity(0.13))
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(accessibilityLabel)
+    }
+
+    private func labeledLayoutButton(
+        label: String,
+        rotation: Double,
+        accessibilityLabel: String,
+        foregroundColor: Color,
+        action: @escaping () -> Void = {}
+    ) -> some View {
+        Button(action: action) {
+            VStack(spacing: 0) {
+                Image(systemName: "rectangle.split.2x1")
+                    .font(.system(size: 14, weight: .semibold))
+                    .rotationEffect(.degrees(rotation))
+                Text(label)
+                    .font(.system(size: 8, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .foregroundStyle(foregroundColor)
+            .frame(
+                width: MainGridEditActionMenu.Metrics.buttonSize,
+                height: MainGridEditActionMenu.Metrics.buttonSize
+            )
+            .background(Color.white.opacity(0.13))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(accessibilityLabel)
     }
 }

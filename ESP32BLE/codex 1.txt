@@ -1,374 +1,416 @@
-ESP Stage 5.4A — Read-only investigation report
+GE 1.1 read-only investigation complete.
 
-No files were modified.
+No source files were modified.
 
-1. Current Soft Editor preview architecture
+1. Existing Quick Editor architecture
 
-Primary file:
+The existing nine-button Quick Editor is MainGridEditActionMenu.
+
+Source:
+ESP32BLE/Scrns/Main_Screen/Main_GridActionMenuViews.swift:3-87
+
+Confirmed structure:
+
+• 3 rows by 3 columns.
+• Panel size: 146 x 146 points.
+• Button size: 44 x 44 points.
+• Spacing: 2 points.
+• Black background, white border and shadow.
+• Existing icons use SF Symbols with 21-point semibold fonts.
+
+The current buttons are:
+
+• Pencil: Edit button.
+• Undo.
+• Redo.
+• Copy.
+• Cut.
+• Paste.
+• Duplicate.
+• Resize.
+• Delete.
+
+The proposed Grid Editor would replace only the pencil action.
+
+2. Pencil and long-press access
+
+The pencil action is connected in Main_Screen.swift:1931-1941.
+
+Its path is:
+
+• openMainGridActionMenuEditor()
+• Preserve selected index and document name.
+• Dismiss the Quick Editor.
+• Call beginSlotEditing(at:).
+
+Source:
+ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:2039-2052
+
+The selected Quick Editor context is MainGridActionMenuTarget:
+
+Source:
+ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:73-77
+
+It contains:
+
+• Grid index.
+• Rendered button frame.
+• Grid dimensions.
+
+The long-press gesture is attached in Main_GridSection.swift:539-561.
+
+It calls the same beginSlotEditing(at:) function used by the pencil action.
+
+Source:
+ESP32BLE/Scrns/Main_Screen/Main_GridSection.swift:553-562
+ESP32BLE/Scrns/Main_Screen/Main_DocumentActions.swift:261-273
+
+Therefore, the pencil and long-press provide equivalent access to the Soft Editor. The long-press path must remain unchanged.
+
+The Soft Editor is presented whenever editingSlotIndex is non-nil.
+
+Source:
+ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:1496-1508
+
+3. Existing size editor
+
+The size editor is MainGridResizeActionMenu.
+
+Source:
+ESP32BLE/Scrns/Main_Screen/Main_GridActionMenuViews.swift:90-189
+
+It is presented by changing mainGridActionMenuMode from .actions to .resize.
+
+Source:
+ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:1959-1978
+ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:2054-2061
+
+The size editor contains:
+
+• Close/back button.
+• Eight supported size choices.
+• Visual shape diagrams.
+• Current selection highlighting.
+• Availability validation.
+
+The Close button returns to the action menu rather than dismissing the complete editing context.
+
+The selected button context remains in mainGridActionMenuTarget.
+
+The size editor uses the same 146 x 146 panel boundary, positioning logic and zIndex 50 overlay as the Quick Editor.
+
+Source:
+ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:1903-1982
+ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:3137 onward
+
+This presentation architecture is suitable for a future Grid Editor panel.
+
+4. Underlying grid representation
+
+FunctionKeyEntry represents one stored button or grid position.
+
+Source:
+ESP32BLE/Scrns/ContentView.swift:74-88
+
+It contains:
+
+• rawLine: complete stored line.
+• sendTexts: executable command content.
+• alternateDisplayText.
+• buttonColorCode.
+• Blank-placeholder state.
+• Hidden-in-normal-mode state.
+
+The screen file is represented as an ordered array of lines. Each grid position corresponds to an array index.
+
+Grid dimensions are represented as:
+
+• columns
+• rows
+
+using GridDimensions and ScreenConfig.Grid.
+
+Sources:
+ESP32BLE/Scrns/Main_GridSection.swift:15
+ESP32BLE/Scrns/ScreenConfig.swift:3-11
+
+Empty positions are represented by "_" or an empty stored line.
+
+Source:
+ESP32BLE/Scrns/ContentView.swift:2691-2702
+
+5. Variable-sized buttons
+
+Large buttons are represented by:
+
+• One anchor entry containing the actual raw line.
+• Continuation markers in the remaining occupied cells.
+
+Markers:
+
+• @@wide for horizontal continuation cells.
+• @@block for vertical continuation cells.
+
+Sources:
+ESP32BLE/Scrns/ContentView.swift:16-17
+ESP32BLE/Scrns/ContentView.swift:2691-2698
+
+Supported shapes include:
+
+• 1 x 1
+• 2 x 1
+• 3 x 1
+• 1 x 2
+• 2 x 2
+• 3 x 2
+• 1 x 3
+• 3 x 3
+
+Shape recognition is inferred from matching continuation markers rather than stored as a separate button-size property.
+
+Sources:
+ESP32BLE/Scrns/Main_Screen/Main_GridSection.swift:277-335
+ESP32BLE/Scrns/Main_Screen/Main_DocumentActions.swift:1354-1455
+
+The main grid renders only anchor entries and skips continuation entries.
+
+Source:
+ESP32BLE/Scrns/Main_Screen/Main_GridSection.swift:282-363
+
+The logical grid remains rectangular. Buttons of different widths do not create separate row or column definitions; they occupy rectangular subsets of the same fixed grid.
+
+6. Existing individual button movement
+
+Drag handling is active in Grid Edit Mode.
+
+Sources:
+ESP32BLE/Scrns/Main_Screen/Main_GridSection.swift:538-546
+ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:6960-6998
+
+Movement flow:
+
+• Drag direction and distance are converted to a candidate target index.
+• Horizontal movement stays within the same row.
+• Vertical movement advances by the column count.
+• Button shape and grid boundaries are checked.
+• The move is delegated to ContentView.
+• A tile-aware movement planner calculates the result.
+• Raw button lines and continuation markers are rewritten.
+• The updated screen file is persisted.
+
+The target calculation is in:
+
+ESP32BLE/Scrns/Main_Screen/Main_DocumentActions.swift:1747-1792
+
+The persistence and movement planner are in:
+
+ESP32BLE/Scrns/ContentView.swift:1481-1557
+ESP32BLE/Scrns/ContentView.swift:1559 onward
+
+The planner supports several cases, including:
+
+• Empty-space moves.
+• Same-size exchanges.
+• Pushes involving larger tiles.
+• Rectangular group exchanges.
+• Compatible horizontal and vertical swaps.
+
+Relevant functions include:
+
+• resolvedTileMovePlan
+• directionalGroupSwapMoves
+• directionalFootprintGroupSwapMoves
+• horizontalCompatibleSwapMoves
+• verticalCompatibleSwapMoves
+• movePlanFits
+
+Sources:
+ESP32BLE/Scrns/ContentView.swift:1866-2449
+
+Button metadata is preserved because the anchor’s original rawLine moves as a unit. Continuation markers are regenerated from the resulting shape.
+
+7. Movement Undo and Redo
+
+Quick Editor operations use popupUndoHistory and popupRedoHistory.
+
+Source:
+ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:1049-1056
+
+Undo entries contain:
+
+• Document name.
+• Complete slot-line snapshot.
+• Duplicate metadata.
+• Resize metadata.
+
+Source:
+ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:85-95
+
+Undo and redo restore complete slot-line arrays through restoreFunctionKeySlotLines.
+
+Sources:
+ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:2642-2701
+ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:2735-2781
+
+Copy, cut, paste, duplicate, delete and resize operations explicitly record undo snapshots.
+
+Current drag movement does not directly record a popup undo snapshot in handleEditDragEnded. It persists through moveSelectedDocumentSlot but does not append to popupUndoHistory.
+
+This is an important consideration for future Grid Editor operations.
+
+8. Grid dimension changes
+
+Existing row and column controls are exposed through the bottom bar and external keyboard arrows.
+
+Sources:
+ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:3362-3388
+ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:3513-3538
+
+The public operations are:
+
+• decreaseGridRows()
+• increaseGridRows()
+• decreaseGridColumns()
+• increaseGridColumns()
+
+Source:
+ESP32BLE/Scrns/Main_Screen/Main_DocumentActions.swift:150-187
+
+They call applyGridDimensions.
+
+Source:
+ESP32BLE/Scrns/Main_Screen/Main_DocumentActions.swift:215-234
+
+Dimension changes:
+
+• Sanitize dimensions to at least 1.
+• Enforce maxFunctionKeyCount.
+• Recalculate the required slot count.
+• Remap existing non-empty lines.
+• Shift content upward or leftward if necessary.
+• Reject the change if occupied content cannot fit.
+• Persist the updated screen lines.
+• Save dimensions in AppStorage and ScreenConfig.
+
+The remapping logic is:
+
+ESP32BLE/Scrns/ContentView.swift:1385-1477
+
+Grid dimensions are saved both in document-specific AppStorage mappings and the screen configuration file.
+
+Sources:
+ESP32BLE/Scrns/ContentView.swift:1165-1233
+ESP32BLE/Scrns/ScreenConfig.swift:101-129
+
+Dimension changes do not currently appear to register popup undo snapshots.
+
+9. Row and column operation limitations
+
+Complete row movement is theoretically possible, but there is no explicit row object or row-specific metadata.
+
+A row operation would need to operate on the slot-line array while understanding:
+
+• Anchor cells.
+• Continuation markers.
+• Buttons spanning multiple rows.
+• Buttons whose width differs from neighboring buttons.
+• Buttons crossing the row boundary.
+
+A row cannot safely be exchanged independently when a multi-row button crosses that boundary unless the entire button footprint moves with it or the operation is rejected.
+
+Column movement has the same issue. The grid has a fixed column count, but there are no explicit semantic column groups. Apparent column boundaries are created by button footprints and empty cells.
+
+The existing tile planner provides useful occupancy and compatibility logic, but it is designed for local movement, not complete row or column permutations.
+
+Duplication and deletion would require:
+
+• Rewriting the complete slot-line array.
+• Recalculating anchors.
+• Rebuilding continuation markers.
+• Checking all affected button footprints.
+• Updating grid dimensions where appropriate.
+• Persisting the result atomically.
+• Adding explicit undo snapshots.
+
+The user’s restriction against inserting blank rows or columns simplifies the eventual command set, but deletion still needs a policy for content that crosses the deleted boundary.
+
+10. Recommended non-functional prototype
+
+The safest prototype would:
+
+• Replace only the pencil action.
+• Preserve the long-press path unchanged.
+• Preserve MainGridActionMenuTarget as the selected-button context.
+• Open a separate concrete Grid Editor view using the same panel dimensions and positioning style as MainGridResizeActionMenu.
+• Provide a functional Close button.
+• Provide eight visible but non-functional command buttons.
+• Leave all FunctionKeyEntry data and grid dimensions unchanged.
+
+The prototype should not call movement, resize, duplication or deletion functions yet.
+
+11. Likely prototype integration points
+
+Minimal future changes would likely involve:
+
+ESP32BLE/Scrns/Main_Screen/Main_GridActionMenuViews.swift
+
+• Replace the pencil button action or expose a Grid Editor transition callback.
+• Add a separate concrete nine-button Grid Editor view, preferably independently structured.
 
 ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
 
-The preview is built by:
+• Add a Grid Editor presentation mode.
+• Preserve the selected MainGridActionMenuTarget.
+• Present the Grid Editor from mainGridActionMenuOverlay.
+• Route Close back to the existing Quick Editor or dismiss the action menu.
+• Keep the existing long-press path untouched.
+• Keep the existing resize mode unchanged.
 
-smartButtonPreview, lines 4751–4870.
+A separate Swift file would be architecturally clean, but it would require normal Xcode project-file membership management. The existing Main_GridActionMenuViews.swift is already a suitable concrete-view boundary if avoiding project-structure changes is preferred.
 
-Current layout:
+12. Architectural isolation recommendation
 
-• Hidden buttons produce a clear preview.
-• SF Symbol configurations use a VStack containing:
-   • One SF Symbol.
-   • One editable SmartPreviewTextView.
-• Ordinary configurations use one editable SmartPreviewTextView.
-• The preview dimensions are calculated from:
-   • smartButtonPreview
-   • previewFootprintHeight
-   • previewHeight
-   • previewWidth
-   • aspectRatio
-• The existing rounded clipping and border are applied after the preview content.
-• The preview background is supplied by smartButtonPreviewBackground.
+Future implementation should isolate:
 
-The current preview background is not the button’s display-field image. It is the selected main-screen background image:
+• Grid Editor presentation state from grid mutation state.
+• Row and column validation from UI actions.
+• Grid transformation logic from SwiftUI views.
+• Undo snapshot creation from individual command buttons.
 
-• smartButtonPreviewBackground: lines 5316–5326.
-• smartButtonClearPreviewImageBackground: lines 5328–5339.
-• smartButtonClearPreviewImage: lines 5345–5351.
+A future operation layer should accept:
 
-Therefore, the Soft Editor currently previews the application background image, not photo.png from the button display field.
+• Current slot lines.
+• Grid dimensions.
+• Requested row or column operation.
 
-2. Existing combined display parser
+It should return either:
 
-Main-screen parser:
+• A validated transformed slot-line array and new dimensions.
+• A specific rejection reason.
 
-ESP32BLE/Scrns/Main_Screen/Main_ButtonBehavior.swift
+This would allow the Grid Editor UI to remain small and avoid increasing MainScreen’s generic complexity.
 
-parsedPlainImageDisplay(for:), approximately lines 2850–2874.
+13. Risks and unresolved questions
 
-It currently extracts:
+Main risks:
 
-• Image filename.
-• Optional foreground SF Symbol.
-• Remaining foreground text.
+• Multi-row buttons crossing row boundaries.
+• Multi-column buttons crossing column boundaries.
+• Different button widths within a row.
+• Continuation-marker corruption during array transformations.
+• Whether row or column deletion should reject, resize, or relocate crossing buttons.
+• Whether operations should preserve visual positions or preserve anchor ordering.
+• Whether drag operations should be added to the existing popup undo history.
+• How the current directional delete behavior should interact with future row or column deletion.
+• Whether the selected button should remain selected if its row or column is moved.
+• Whether the Grid Editor should return to the Quick Editor or close completely.
 
-The main-screen parser already supports:
+Confirmed source finding:
 
-photo.png:star:Hello
+• The current architecture has enough tile and occupancy information to support carefully validated future operations.
+• It does not currently contain a generic row/column transformation layer.
+• Complete row and column manipulation cannot safely be implemented by simple array slicing alone.
 
-and preserves remaining colon-separated text.
+Recommended next stage:
 
-The current parser is private to the MainScreen extension in Main_ButtonBehavior.swift. It cannot be directly reused from Main_Screen.swift without changing its visibility or extracting it into a shared utility.
-
-There is also a separate Soft Editor helper:
-
-ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
-
-smartButtonImageDisplayComponents(from:), lines 4976–5000.
-
-This duplicates the image/SF Symbol parsing logic for editor symbol insertion and removal.
-
-Confirmed finding:
-
-• The same parsing rules currently exist in two places.
-• Direct reuse is not currently possible.
-• A small shared parser/model would avoid further duplication.
-
-3. Current editable text binding
-
-smartButtonTextBinding, Main_Screen.swift lines 4141–4154:
-
-• Removes the existing colour prefix when reading.
-• Restores the colour prefix when writing.
-• Otherwise exposes the complete right-side display field.
-
-smartButtonEditablePreviewTextBinding, lines 4918–4936:
-
-• If the content begins with a valid SF Symbol, it exposes only the symbol subtitle.
-• Its setter rebuilds symbol:text.
-• For image-first content, it currently exposes the entire raw string.
-
-For example:
-
-photo.png:star:Hello
-
-currently appears to the editor as the complete raw text rather than only Hello.
-
-Editing it through the current binding can overwrite the combined field because the setter only has special reconstruction logic for symbol-first syntax.
-
-This is the main binding limitation that Stage 5.4B must address.
-
-4. Current SF Symbol insertion and removal
-
-SF Symbol insertion:
-
-• smartSFSymbolCell, lines 6396–6414.
-• setSmartButtonSFSymbol, lines 4950–4970.
-
-Stage 5.3 already updates image-first content safely.
-
-For example:
-
-photo.png:Hello
-
-becomes:
-
-photo.png:star:Hello
-
-The image filename and existing text are preserved.
-
-SF Symbol removal:
-
-• smartSFSymbolDeleteCell, lines 6417–6436.
-• clearSmartButtonSFSymbol, lines 6438–6460.
-
-Stage 5.3 also preserves image-first content during removal.
-
-For example:
-
-photo.png:star:Hello
-
-becomes:
-
-photo.png:Hello
-
-These controls do not currently require correction for the combined syntax.
-
-5. Image selection and insertion
-
-The Files accessory documentation is at Main_Screen.swift lines 7010–7017.
-
-The existing behavior inserts the selected filename into the active editor:
-
-• beginSoftEditorFilesMenu, lines 5968–5985.
-• insertSoftEditorFileName, lines 5987–6030.
-• insertSoftEditorAccessoryText is used for the final insertion.
-
-The insertion is cursor-based and operates on the current SmartPreviewTextView text.
-
-This is important because changing the editor binding to expose only foreground text would cause a selected filename to be inserted into the foreground text unless the file insertion path is updated to replace or preserve the image component.
-
-6. Recommended image preview rendering
-
-The smallest safe implementation is a separate concrete view dedicated to the Soft Editor image preview.
-
-Recommended structure:
-
-• SmartEditorButtonImagePreview
-• Receives the parsed image filename.
-• Receives the preview dimensions and display scale.
-• Receives the resolved image URL.
-• Owns only local asynchronous image-loading state.
-• Uses a request identity based on filename, dimensions and display scale.
-• Renders the image with the same scaled-to-fill and clipping behavior as the main button.
-
-The view should be placed behind the existing foreground editor content using a small local ZStack inside smartButtonPreview.
-
-The existing outer preview frame, clipping, border and controls can remain unchanged.
-
-Do not reuse MainScreenButtonLabelView directly. It requires substantial main-screen state and behavior and would increase coupling and SwiftUI type complexity.
-
-7. Image-loading helpers
-
-Suitable existing helpers:
-
-ESP32BLE/Scrns/ContentView.swift
-
-downsampledUIImage(at:maxPixelDimension:), lines 151–176.
-
-This already provides:
-
-• ImageIO downsampling.
-• EXIF transform handling.
-• Reduced-resolution UIImage creation.
-
-Main-screen-specific helper:
-
-ESP32BLE/Scrns/Main_Screen/Main_ButtonLabelView.swift
-
-mainButtonImage(at:pixelSize:), lines 11–23.
-
-This additionally accounts for source orientation when calculating the scaled-to-fill target resolution, but it is private to Main_ButtonLabelView.swift.
-
-Recommended approach:
-
-• Extract only the small target-size/orientation helper into a shared internal utility, or expose a narrowly scoped reusable helper.
-• Keep the existing main-screen image-loading behavior unchanged.
-• Use the same downsampling utility for the Soft Editor preview.
-• Do not add a shared image cache.
-
-8. Avoiding unnecessary reloads
-
-The Soft Editor image request should depend on:
-
-• Resolved image filename.
-• Preview dimensions.
-• Display scale.
-• Image refresh revision or file refresh identity.
-
-It should not depend on:
-
-• Foreground text.
-• Foreground SF Symbol.
-• Button colour.
-• Cursor position.
-• Unrelated Soft Editor state.
-
-Changing only the foreground text or symbol should therefore leave the loaded background image in place.
-
-The task should:
-
-• Clear or invalidate the prior image when the filename changes.
-• Reject stale asynchronous results.
-• Confirm the filename and request identity before assigning the decoded image.
-
-This should mirror the existing Main_ButtonLabelView task pattern at lines 147–166.
-
-9. Recommended editable foreground binding
-
-The parser should return a small display model containing:
-
-• Optional colour prefix.
-• Optional image filename.
-• Optional SF Symbol.
-• Foreground text.
-
-The editable binding should expose only the foreground text when an image is present.
-
-Examples:
-
-Stored value:
-photo.png:star:Hello
-
-Editable value:
-Hello
-
-After editing:
-photo.png:star:Goodbye
-
-For image-only content:
-
-Stored value:
-photo.png
-
-Editable value:
-empty string
-
-After entering text:
-photo.png:New text
-
-For image plus text without a symbol:
-
-Stored value:
-photo.png:Hello
-
-Editable value:
-Hello
-
-The setter must reconstruct the stored display content in the original order and continue using smartButtonTextBinding so colour metadata is preserved.
-
-10. Filename editing design issue
-
-Hiding the image filename from SmartPreviewTextView creates an editing limitation.
-
-The current preview is also the primary editable display field. If only foreground text is shown:
-
-• The filename is no longer directly editable.
-• The user cannot place the cursor inside the filename.
-• Existing Files insertion would need to replace the current image component instead of inserting at the visible text cursor.
-• Removing an image while retaining the foreground content requires an explicit editing path.
-
-The existing Files picker can reasonably become the replacement mechanism:
-
-• Selecting a new image replaces the existing image filename.
-• The foreground symbol and text remain unchanged.
-
-However, removing the image while retaining the foreground content requires a design decision.
-
-Possible options:
-
-• Keep a raw combined-text editing mode.
-• Add a dedicated image-removal action, which conflicts with the no-new-controls restriction.
-• Treat the Files picker as replacement-only and allow full clearing through the existing clear control.
-• Preserve the current raw text binding until a later editor UX stage.
-
-This decision should be approved before implementation.
-
-11. Missing-image behavior
-
-When the image filename is syntactically valid but the file cannot be resolved:
-
-• The preview should use the existing normal button background colour.
-• The foreground SF Symbol and text should remain visible.
-• The filename should remain available through the editor’s underlying stored content or an error indication.
-
-The current main-screen implementation already retains foreground content when the image fails to load.
-
-For the Soft Editor, silently hiding the missing filename could make correction difficult. The recommended behavior is to preserve the filename through the existing Files replacement flow, while considering a subtle noninteractive missing-image indicator only if the user approves one.
-
-No new diagnostic or alert is necessary for the initial implementation.
-
-12. Colour and visibility behavior
-
-The current Soft Editor colour handling remains independent:
-
-• smartButtonPreviewColor uses the stored colour prefix.
-• smartButtonPreviewBackground combines the selected main background image with the button colour.
-• setSmartButtonColor and related colour controls preserve the right-side display text through the existing bindings.
-
-The future image-preview layer should be placed above the normal button background but below the foreground content. It must not replace the existing colour metadata or opacity behavior.
-
-Hidden buttons should continue using the existing clear preview path.
-
-13. Navigation and editor lifecycle
-
-Previous/next button navigation reconstructs the editing context and therefore must reload:
-
-• The combined display parser result.
-• The optional image preview.
-• The editable foreground binding.
-
-The image-loading task must reject results from the previous editing slot if navigation occurs during decoding.
-
-The current Stage 5.3 symbol insertion and removal helpers already preserve image-first content during normal editing.
-
-14. SwiftUI structural considerations
-
-The safest architecture is:
-
-• One shared small display parser/model.
-• One independent concrete Soft Editor image-preview view.
-• Existing SmartPreviewTextView retained for editing.
-• Existing smartButtonPreview outer layout retained.
-• No changes to MainScreenButtonLabelView.
-• No new presentation layers.
-• No universal renderer consolidation.
-
-This keeps the additional generic complexity outside the existing large Main_Screen view body.
-
-15. Minimum recommended Stage 5.4B scope
-
-Recommended implementation:
-
-1. Extract or expose a shared image/SF Symbol/foreground parser.
-2. Add an independent Soft Editor image-preview view.
-3. Reuse ImageIO downsampling and existing file resolution.
-4. Add request identity and stale-task protection.
-5. Place the image behind existing foreground preview content.
-6. Update the editable binding to reconstruct image-first content safely.
-7. Update Files insertion so selecting an image replaces the image component when one already exists.
-8. Preserve existing SF Symbol insertion/removal behavior.
-9. Keep normal text and symbol-first behavior unchanged.
-10. Preserve all existing editor dimensions and controls.
-
-16. Unresolved design decisions
-
-Approval is needed for:
-
-• Whether the image filename should be hidden from the main editable preview field.
-• How the user removes an image while retaining foreground text.
-• Whether a missing image should show an indicator in the Soft Editor.
-• Whether the Files picker should replace an existing image automatically or insert a second filename into the foreground text.
-• Whether full visual preview parity is required immediately or can be staged separately.
-
-Conclusion:
-
-The main-screen renderer already has the necessary combined-content model and image-loading behavior. The Soft Editor lacks only an image-aware preview layer and an image-aware editable binding. The safest implementation is a small independent image-preview view plus shared parsing and carefully preserved metadata reconstruction.
+Implement GE 1.2 as a non-functional presentation prototype only. Keep all eight operation buttons inert, make Close functional, replace only the Quick Editor pencil action, and leave the long-press and size-editor paths unchanged.

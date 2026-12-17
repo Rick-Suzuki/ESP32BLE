@@ -97,6 +97,7 @@ private struct PopupResizeUndoTarget {
 private enum MainGridActionMenuMode {
     case actions
     case resize
+    case layout
 }
 
 private enum MainGridDirectionalDeleteDirection {
@@ -1938,7 +1939,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                             isPasteAvailable: isPasteAvailable
                         ) {
                             ButtonClickFeedback.playIfEnabled()
-                            openMainGridActionMenuEditor()
+                            openMainGridLayoutActionMenu()
                         } onUndo: {
                             ButtonClickFeedback.playIfEnabled()
                             undoMainGridActionMenuOperation()
@@ -1978,6 +1979,14 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                             ButtonClickFeedback.playIfEnabled()
                             resizeMainGridActionMenuSelection(to: shape)
                         }
+                    case .layout:
+                        MainGridLayoutActionMenu(
+                            cornerRadius: menuCornerRadius,
+                            onClose: {
+                                ButtonClickFeedback.playIfEnabled()
+                                mainGridActionMenuMode = .actions
+                            }
+                        )
                     }
                 }
                 .frame(width: menuSize.width, height: menuSize.height)
@@ -2049,6 +2058,17 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         pendingPopupRestoreDocumentName = selectedDocumentName
         dismissMainGridActionMenu()
         beginSlotEditing(at: selectedIndex)
+    }
+
+    private func openMainGridLayoutActionMenu() {
+        guard isGridEditModeEnabled,
+              let target = mainGridActionMenuTarget,
+              target.index >= 0,
+              target.index < visibleBoxCount else {
+            return
+        }
+
+        mainGridActionMenuMode = .layout
     }
 
     private func openMainGridResizeActionMenu() {
