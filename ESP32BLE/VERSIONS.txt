@@ -1104,3 +1104,6 @@ V66.66
 Stage 5.3 — Image background + SF Symbol + text
 261216 Wed 2109
 
+V66.67
+Stage 5.4B — Soft Editor background image preview
+261217 Thu 1021

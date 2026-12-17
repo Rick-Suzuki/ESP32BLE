@@ -5,6 +5,7 @@ import UIKit
 import AVFoundation
 import PDFKit
 import Darwin
+import ImageIO
 
 private enum ESP001MiniEditorTest: String {
     case empty
@@ -4908,6 +4909,11 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     }
 
     private var smartButtonSFSymbolDisplay: (name: String, subtitle: String?)? {
+        if let imageDisplay = smartButtonImageDisplayComponents(from: smartButtonTextBinding.wrappedValue),
+           let symbolName = imageDisplay.symbolName {
+            return (symbolName, imageDisplay.foregroundText.isEmpty ? nil : imageDisplay.foregroundText)
+        }
+
         guard let symbolText = smartButtonEditorSFSymbolComponents(from: smartButtonTextBinding.wrappedValue) else {
             return nil
         }
@@ -4918,6 +4924,10 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     private var smartButtonEditablePreviewTextBinding: Binding<String> {
         Binding(
             get: {
+                if let imageDisplay = smartButtonImageDisplayComponents(from: smartButtonTextBinding.wrappedValue) {
+                    return displayText(from: imageDisplay.foregroundText)
+                }
+
                 if let symbolDisplay = smartButtonSFSymbolDisplay {
                     return displayText(from: symbolDisplay.subtitle ?? "")
                 }
@@ -4926,7 +4936,16 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             },
             set: { newText in
                 let storedText = escapedPreviewTextForStorage(newText)
-                if let symbolDisplay = smartButtonSFSymbolDisplay {
+                if let imageDisplay = smartButtonImageDisplayComponents(from: smartButtonTextBinding.wrappedValue) {
+                    var components = [imageDisplay.filename]
+                    if let symbolName = imageDisplay.symbolName {
+                        components.append(symbolName)
+                    }
+                    if !storedText.isEmpty {
+                        components.append(storedText)
+                    }
+                    smartButtonTextBinding.wrappedValue = components.joined(separator: ":")
+                } else if let symbolDisplay = smartButtonSFSymbolDisplay {
                     smartButtonTextBinding.wrappedValue = "\(symbolDisplay.name):\(storedText)"
                 } else {
                     smartButtonTextBinding.wrappedValue = storedText
@@ -4975,10 +4994,9 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
     private func smartButtonImageDisplayComponents(from text: String) -> (filename: String, symbolName: String?, foregroundText: String)? {
         let components = text.components(separatedBy: ":")
-        let supportedExtensions = Set(["png", "jpg", "jpeg", "heic", "heif", "gif", "bmp", "tif", "tiff", "webp"])
         guard let imageComponentIndex = components.firstIndex(where: { component in
             let filename = component.trimmingCharacters(in: .whitespacesAndNewlines)
-            return !filename.isEmpty && supportedExtensions.contains((filename as NSString).pathExtension.lowercased())
+            return isSupportedSmartButtonImageFilename(filename)
         }) else {
             return nil
         }
@@ -4997,6 +5015,42 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             symbolName,
             textComponents.joined(separator: ":").trimmingCharacters(in: .whitespacesAndNewlines)
         )
+    }
+
+    private func isSupportedSmartButtonImageFilename(_ filename: String) -> Bool {
+        let supportedExtensions = Set(["png", "jpg", "jpeg", "heic", "heif", "gif", "bmp", "tif", "tiff", "webp"])
+        let trimmedFilename = filename.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmedFilename.isEmpty && supportedExtensions.contains((trimmedFilename as NSString).pathExtension.lowercased())
+    }
+
+    private func setSmartButtonImageFilenameForPreview(_ filename: String) -> Bool {
+        let currentText = smartButtonTextBinding.wrappedValue
+        if let imageDisplay = smartButtonImageDisplayComponents(from: currentText) {
+            var components = [filename]
+            if let symbolName = imageDisplay.symbolName {
+                components.append(symbolName)
+            }
+            if !imageDisplay.foregroundText.isEmpty {
+                components.append(imageDisplay.foregroundText)
+            }
+            smartButtonTextBinding.wrappedValue = components.joined(separator: ":")
+            return true
+        }
+
+        if let symbolDisplay = smartButtonSFSymbolDisplay {
+            var components = [filename, symbolDisplay.name]
+            if let subtitle = symbolDisplay.subtitle, !subtitle.isEmpty {
+                components.append(subtitle)
+            }
+            smartButtonTextBinding.wrappedValue = components.joined(separator: ":")
+            return true
+        }
+
+        let foregroundText = currentText.trimmingCharacters(in: .whitespacesAndNewlines)
+        smartButtonTextBinding.wrappedValue = foregroundText.isEmpty
+            ? filename
+            : "\(filename):\(foregroundText)"
+        return true
     }
 
     private var smartVisibilityButton: some View {
@@ -5321,6 +5375,15 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                 Color.clear
             } else {
                 smartButtonPreviewColor
+            }
+
+            if let imageDisplay = smartButtonImageDisplayComponents(from: smartButtonTextBinding.wrappedValue) {
+                SmartEditorButtonImagePreview(
+                    filename: imageDisplay.filename,
+                    imageURL: resolvedPreviewFileURL(named: imageDisplay.filename),
+                    opacity: backgroundImageOpacity
+                )
+                .allowsHitTesting(false)
             }
         }
     }
@@ -6020,6 +6083,10 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         }
         let currentEditor = smartPasteTarget.editor
         smartPasteTarget.activate(currentEditor, textView: textView)
+        if currentEditor == .button,
+           isSupportedSmartButtonImageFilename(filename) {
+            return setSmartButtonImageFilenameForPreview(filename)
+        }
         switch currentEditor {
         case .command:
             smartScriptEditingModel.setSelectionRange(liveSelection)
@@ -9545,6 +9612,94 @@ private extension Array {
     subscript(safe index: Index) -> Element? {
         indices.contains(index) ? self[index] : nil
     }
+}
+
+private struct SmartEditorButtonImagePreview: View {
+    let filename: String
+    let imageURL: URL?
+    let opacity: Double
+
+    @Environment(\.displayScale) private var displayScale
+    @State private var image: UIImage?
+    @State private var imageRefreshRevision = 0
+
+    var body: some View {
+        GeometryReader { geometry in
+            Group {
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .opacity(opacity)
+                } else {
+                    Color.clear
+                }
+            }
+            .clipped()
+            .task(id: imageRequestID(for: geometry.size)) {
+                let requestID = imageRequestID(for: geometry.size)
+                image = nil
+                guard let url = imageURL else {
+                    return
+                }
+
+                let targetSize = geometry.size
+                let scale = displayScale
+                let loadedImage = await Task.detached(priority: .utility) {
+                    smartEditorButtonImage(at: url, targetSize: targetSize, displayScale: scale)
+                }.value
+
+                guard !Task.isCancelled,
+                      requestID == imageRequestID(for: geometry.size) else {
+                    return
+                }
+                image = loadedImage
+            }
+        }
+        .task {
+            for await _ in NotificationCenter.default.notifications(
+                named: .mainButtonImageFilesDidRefresh
+            ) {
+                imageRefreshRevision += 1
+            }
+        }
+    }
+
+    private func imageRequestID(for size: CGSize) -> String {
+        let resolvedURL = imageURL?.absoluteString ?? ""
+        return "\(filename)|\(resolvedURL)|\(size.width)|\(size.height)|\(displayScale)|\(imageRefreshRevision)"
+    }
+}
+
+private nonisolated func smartEditorButtonImage(
+    at url: URL,
+    targetSize: CGSize,
+    displayScale: CGFloat
+) -> UIImage? {
+    guard targetSize.width > 0,
+          targetSize.height > 0,
+          let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+          let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+          let width = properties[kCGImagePropertyPixelWidth] as? NSNumber,
+          let height = properties[kCGImagePropertyPixelHeight] as? NSNumber else {
+        return nil
+    }
+
+    let orientation = (properties[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1
+    let swapsAxes = (5...8).contains(orientation)
+    let sourceWidth = CGFloat(swapsAxes ? height.doubleValue : width.doubleValue)
+    let sourceHeight = CGFloat(swapsAxes ? width.doubleValue : height.doubleValue)
+    guard sourceWidth > 0, sourceHeight > 0 else {
+        return nil
+    }
+
+    let targetPixelWidth = targetSize.width * max(displayScale, 1)
+    let targetPixelHeight = targetSize.height * max(displayScale, 1)
+    let scale = min(1, max(targetPixelWidth / sourceWidth, targetPixelHeight / sourceHeight))
+    return downsampledUIImage(
+        at: url,
+        maxPixelDimension: max(sourceWidth, sourceHeight) * scale
+    )
 }
 
 private struct SmartHueSelector: View {

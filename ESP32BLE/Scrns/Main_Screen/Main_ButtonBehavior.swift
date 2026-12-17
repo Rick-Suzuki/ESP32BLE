@@ -1982,7 +1982,7 @@ extension MainScreen {
         presentedPreviewFile = .image(filename: fileURL.lastPathComponent, url: fileURL)
     }
 
-    private func resolvedPreviewFileURL(named filename: String) -> URL? {
+    func resolvedPreviewFileURL(named filename: String) -> URL? {
         let trimmedFilename = filename.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedFilename.isEmpty else {
             return nil

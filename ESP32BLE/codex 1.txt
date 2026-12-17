@@ -1,734 +1,374 @@
-ESP Stage 5.1A — Read-only investigation report
+ESP Stage 5.4A — Read-only investigation report
 
-No files were modified. No caches or image files were created. No build or performance measurement was performed.
+No files were modified.
 
-1. Current button image-loading path
+1. Current Soft Editor preview architecture
 
-The main button rendering path is:
+Primary file:
 
-1. Button display text is parsed in Main_ButtonBehavior.swift.
-2. An image filename is passed into MainScreenButtonLabelView.
-3. Main_ButtonLabelView resolves the file URL through a closure.
-4. The image dimensions are read with ImageIO.
-5. A downsampled UIImage is decoded on a detached background task.
-6. The resulting UIImage is stored in view-local state.
-7. SwiftUI renders it as the button background using scaledToFill.
+ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
 
-Relevant files:
+The preview is built by:
+
+smartButtonPreview, lines 4751–4870.
+
+Current layout:
+
+• Hidden buttons produce a clear preview.
+• SF Symbol configurations use a VStack containing:
+   • One SF Symbol.
+   • One editable SmartPreviewTextView.
+• Ordinary configurations use one editable SmartPreviewTextView.
+• The preview dimensions are calculated from:
+   • smartButtonPreview
+   • previewFootprintHeight
+   • previewHeight
+   • previewWidth
+   • aspectRatio
+• The existing rounded clipping and border are applied after the preview content.
+• The preview background is supplied by smartButtonPreviewBackground.
+
+The current preview background is not the button’s display-field image. It is the selected main-screen background image:
+
+• smartButtonPreviewBackground: lines 5316–5326.
+• smartButtonClearPreviewImageBackground: lines 5328–5339.
+• smartButtonClearPreviewImage: lines 5345–5351.
+
+Therefore, the Soft Editor currently previews the application background image, not photo.png from the button display field.
+
+2. Existing combined display parser
+
+Main-screen parser:
 
 ESP32BLE/Scrns/Main_Screen/Main_ButtonBehavior.swift
 
-• mainGridButtonLabel, approximately lines 2610–2675.
-• resolvedPreviewFileURL(named:), approximately lines 1985–2025.
-• parsedSFSymbolDisplay(for:), approximately lines 2821–2843.
+parsedPlainImageDisplay(for:), approximately lines 2850–2874.
 
-ESP32BLE/Scrns/Main_Screen/Main_ButtonLabelView.swift
-
-• mainButtonImage(at:pixelSize:), lines 11–23.
-• MainScreenButtonLabelView, beginning at line 36.
-• Image-loading state and request identity, approximately lines 47–62.
-• Image-loading task, approximately lines 140–169.
-• Background image rendering, approximately lines 184–205.
-
-2. File resolution
-
-resolvedPreviewFileURL(named:) is in Main_ButtonBehavior.swift, approximately lines 1985–2025.
-
-It searches:
-
-1. The application Documents directory.
-2. The application bundle resources.
-
-It requires a matching regular file and supports the existing filename behavior.
-
-The main button image loader additionally requires:
-
-• A supported image extension.
-• No slash or backslash.
-• No newline.
-• A valid regular file URL.
-
-Supported extensions include:
-
-png, jpg, jpeg, heic, heif, gif, bmp, tif, tiff and webp.
-
-3. Genuine downsampling
-
-ESP already performs genuine ImageIO downsampling for main button images.
-
-The shared utility is:
-
-downsampledUIImage(at:maxPixelDimension:)
-
-File:
-ESP32BLE/Scrns/ContentView.swift
-
-Lines 151–176.
-
-It uses:
-
-• CGImageSourceCreateWithURL
-• kCGImageSourceShouldCache: false
-• CGImageSourceCreateThumbnailAtIndex
-• kCGImageSourceCreateThumbnailFromImageAlways
-• kCGImageSourceCreateThumbnailWithTransform
-• kCGImageSourceShouldCacheImmediately: false
-• kCGImageSourceThumbnailMaxPixelSize
-
-This means the normal button-image path does not decode the full-resolution photograph and then resize it with SwiftUI.
-
-The returned UIImage is already reduced to an appropriate pixel size before SwiftUI renders it.
-
-The only fallback to UIImage(contentsOfFile:) occurs when the requested maximum pixel dimension is not positive. The main button path supplies a positive target dimension, so that fallback is not normally used there.
-
-4. Orientation handling
-
-mainButtonImage(at:pixelSize:) reads the source image properties using ImageIO.
-
-Lines 11–23 of Main_ButtonLabelView.swift:
-
-• It reads pixel width and height.
-• It reads the EXIF orientation.
-• It swaps width and height for orientations 5 through 8.
-• It calculates the target dimension using the oriented dimensions.
-• It passes the image to downsampledUIImage.
-
-The thumbnail creation uses kCGImageSourceCreateThumbnailWithTransform: true, so the decoded thumbnail is orientation-corrected.
-
-The original image file is not modified.
-
-5. Target resolution calculation
-
-The target pixel size is calculated in Main_ButtonLabelView.swift, approximately lines 154–156:
-
-buttonSize.width * displayScale
-and
-buttonSize.height * displayScale
-
-The button’s actual SwiftUI size is therefore available when loading begins.
-
-The main image helper calculates a maximum pixel dimension suitable for the existing scaled-to-fill behavior:
-
-• It requests enough pixels to cover the larger target axis.
-• It avoids upscaling smaller source images.
-• It preserves the aspect ratio.
-• SwiftUI later performs visual scaled-to-fill rendering and cropping.
-
-This is appropriate for different grid sizes, iPhone/iPad layouts and Retina display scales.
-
-6. Image lifetime and ownership
-
-MainScreenButtonLabelView owns:
-
-• @State private var buttonImage: UIImage?
-• @State private var loadedImageRequest
-
-The state retains the downsampled UIImage while that button view remains active.
-
-The original full-resolution UIImage is not retained by this path.
-
-The ImageIO source and intermediate CGImage are local to the background decoding operation and are released after the operation completes, subject to normal framework lifetime behavior.
-
-The decoded downsampled UIImage remains in the individual button view’s state.
-
-7. SwiftUI rendering and loading frequency
-
-Image decoding is not performed directly in the view body.
-
-It is performed in:
-
-.task(id: imageRequest)
-
-The task begins around line 140 of Main_ButtonLabelView.swift.
-
-The request identity includes:
+It currently extracts:
 
 • Image filename.
-• Button width and height.
-• Display scale.
-• Image refresh revision.
-• Main-screen visibility.
-• Scene phase.
-• Display mode.
-• Widget presence.
+• Optional foreground SF Symbol.
+• Remaining foreground text.
 
-Ordinary body reevaluation alone does not necessarily restart image decoding. The task restarts when the request ID changes or when the view is recreated.
+The main-screen parser already supports:
 
-Confirmed reload triggers include:
+photo.png:star:Hello
 
-• Different image filename.
-• Button size changes.
-• Display scale changes.
-• Main screen visibility changes.
-• Scene phase changes.
-• Display mode changes.
-• Widget state changes.
-• Image refresh notification.
+and preserves remaining colon-separated text.
 
-Button colour changes do not appear in the image request identity, so changing only a button’s colour should not cause image decoding to repeat.
+The current parser is private to the MainScreen extension in Main_ButtonBehavior.swift. It cannot be directly reused from Main_Screen.swift without changing its visibility or extracting it into a shared utility.
 
-The image decoding is performed using:
+There is also a separate Soft Editor helper:
 
-Task.detached(priority: .utility)
+ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
 
-This keeps the ImageIO work off the main actor.
+smartButtonImageDisplayComponents(from:), lines 4976–5000.
 
-8. Image refresh behavior
+This duplicates the image/SF Symbol parsing logic for editor symbol insertion and removal.
 
-Main_ButtonLabelView listens for:
+Confirmed finding:
 
-.mainButtonImageFilesDidRefresh
+• The same parsing rules currently exist in two places.
+• Direct reuse is not currently possible.
+• A small shared parser/model would avoid further duplication.
 
-The notification is declared in Main_ButtonLabelView.swift and posted from ContentView.swift when document image files are refreshed.
+3. Current editable text binding
 
-Each button increments its local imageRefreshRevision, causing its image task to restart.
+smartButtonTextBinding, Main_Screen.swift lines 4141–4154:
 
-This is useful after image import, replacement or deletion, but it can cause every visible image button to reload even if only one unrelated image changed.
+• Removes the existing colour prefix when reading.
+• Restores the colour prefix when writing.
+• Otherwise exposes the complete right-side display field.
 
-That is a confirmed potential source of unnecessary repeated decoding during global image-file refreshes.
+smartButtonEditablePreviewTextBinding, lines 4918–4936:
 
-9. Existing caching
+• If the content begins with a valid SF Symbol, it exposes only the symbol subtitle.
+• Its setter rebuilds symbol:text.
+• For image-first content, it currently exposes the entire raw string.
 
-No project-wide NSCache, UIImage cache, decoded-image dictionary or persistent thumbnail cache was found for main button images.
+For example:
 
-The current caching is view-local only:
+photo.png:star:Hello
 
-• Each button keeps its own downsampled UIImage in @State.
-• Multiple buttons referencing the same image do not share decoded image data.
-• Recreated button views decode independently.
-• Switching screens or recreating the main grid can reload images.
-• Opening and closing the Soft Editor does not directly use the main button image loader, but reconstructing the main grid afterward can reload images.
+currently appears to the editor as the complete raw text rather than only Hello.
 
-Other image-loading paths also use downsampling:
+Editing it through the current binding can overwrite the combined field because the setter only has special reconstruction logic for symbol-first syntax.
 
-• ContentView background image loading.
-• Main_FilePreviewOverlay.
-• Settings image panels.
+This is the main binding limitation that Stage 5.4B must address.
 
-There is a duplicate settings-specific downsampling helper in:
+4. Current SF Symbol insertion and removal
 
-ESP32BLE/Scrns/Set_Screen/Table_Img/Set_ImgPanel.swift, approximately lines 214–238.
+SF Symbol insertion:
 
-No shared decoded-image cache was found.
+• smartSFSymbolCell, lines 6396–6414.
+• setSmartButtonSFSymbol, lines 4950–4970.
 
-10. Main-thread behavior
+Stage 5.3 already updates image-first content safely.
 
-The main button image decoding path is background-based:
+For example:
 
-• Image metadata and downsampling are performed inside a detached utility-priority task.
-• The resulting UIImage is assigned on the main actor after cancellation and request checks.
+photo.png:Hello
 
-The SwiftUI rendering of the resulting UIImage occurs normally on the main UI path, but the expensive ImageIO decode is not intentionally performed there.
+becomes:
 
-The image-loading task also guards against stale results by checking:
+photo.png:star:Hello
 
-• Task cancellation.
-• Matching request identity.
-• Current visibility and scene state.
-• Current image path and filename.
+The image filename and existing text are preserved.
 
-11. Scaling and clipping
+SF Symbol removal:
 
-The decoded image is rendered in buttonVisualShell, approximately lines 184–205:
+• smartSFSymbolDeleteCell, lines 6417–6436.
+• clearSmartButtonSFSymbol, lines 6438–6460.
 
-• Image(uiImage:)
-• .resizable()
-• .scaledToFill()
-• A frame equal to the button size.
-• Rounded-rectangle clipping.
+Stage 5.3 also preserves image-first content during removal.
 
-This preserves the existing visual behavior:
+For example:
 
-• Aspect ratio is maintained.
-• The image fills the button.
-• Excess image area is cropped.
-• Button dimensions remain unchanged.
+photo.png:star:Hello
 
-The ImageIO downsampling target is calculated to support this fill-and-crop behavior.
+becomes:
 
-12. Potential memory and performance implications
+photo.png:Hello
 
-Confirmed:
+These controls do not currently require correction for the combined syntax.
 
-• Main button images are downsampled before the returned UIImage is stored.
-• Decoded images are not shared between buttons.
-• The view-local image state retains one reduced image per active button.
-• A global image refresh can restart multiple image tasks.
+5. Image selection and insertion
 
-Theoretical implications:
+The Files accessory documentation is at Main_Screen.swift lines 7010–7017.
 
-• One large photograph should be substantially cheaper than retaining a full-resolution UIImage because the button path requests a reduced thumbnail.
-• Twenty to fifty buttons referencing different large images can still consume meaningful memory because each button may retain its own decoded thumbnail.
-• Multiple buttons referencing the same image may duplicate decoded memory because there is no shared cache.
-• Repeated screen reconstruction or global refresh notifications can cause repeated background decoding and temporary allocation.
-• Older devices may be more sensitive to a screen containing many distinct images, despite the existing downsampling.
+The existing behavior inserts the selected filename into the active editor:
 
-No source evidence demonstrates a current user-visible performance problem.
+• beginSoftEditorFilesMenu, lines 5968–5985.
+• insertSoftEditorFileName, lines 5987–6030.
+• insertSoftEditorAccessoryText is used for the final insertion.
 
-No measured memory, CPU or frame-rate data is available.
+The insertion is cursor-based and operates on the current SmartPreviewTextView text.
 
-13. GIF and transparency considerations
+This is important because changing the editor binding to expose only foreground text would cause a selected filename to be inserted into the foreground text unless the file insertion path is updated to replace or preserve the image component.
 
-GIF files are accepted by the existing extension filter.
+6. Recommended image preview rendering
 
-The current ImageIO thumbnail call requests index 0, so animated GIF behavior is not represented by this button image path. It will generally use the first frame or a static thumbnail.
+The smallest safe implementation is a separate concrete view dedicated to the Soft Editor image preview.
 
-Transparency is preserved by the ImageIO/CGImage path where supported by the source format, although the final visual result is composited into the button background shell.
+Recommended structure:
 
-14. Existing background image paths
+• SmartEditorButtonImagePreview
+• Receives the parsed image filename.
+• Receives the preview dimensions and display scale.
+• Receives the resolved image URL.
+• Owns only local asynchronous image-loading state.
+• Uses a request identity based on filename, dimensions and display scale.
+• Renders the image with the same scaled-to-fill and clipping behavior as the main button.
 
-The main application background uses a related but separate path in ContentView.swift.
+The view should be placed behind the existing foreground editor content using a small local ZStack inside smartButtonPreview.
 
-Relevant functions include:
+The existing outer preview frame, clipping, border and controls can remain unchanged.
 
-• startBackgroundImageDecode, approximately lines 650–680.
-• downsampledUIImage, lines 151–176.
+Do not reuse MainScreenButtonLabelView directly. It requires substantial main-screen state and behavior and would increase coupling and SwiftUI type complexity.
 
-Background images are also downsampled on a detached task using a geometry-derived target dimension.
+7. Image-loading helpers
 
-This path does not provide a shared cache either.
-
-Settings image panels use their own duplicate downsampling helper in Set_ImgPanel.swift.
-
-15. Recommended improvements
-
-The existing implementation already performs the most important optimization: genuine target-sized ImageIO downsampling on a background task.
-
-Immediate recommendation:
-
-• Leave the current main button downsampling architecture unchanged for Stage 5.2.
-• Do not add a cache unless profiling shows repeated image decoding is a practical problem.
-
-If optimization is later justified, the smallest useful improvement would be a shared in-memory NSCache containing downsampled UIImages.
-
-A cache key should include at least:
-
-• Resolved file URL or stable file identity.
-• Target pixel width and height, or equivalent maximum pixel dimension.
-• Display scale.
-• File modification metadata or another invalidation token.
-
-The cache would need invalidation for:
-
-• Image replacement.
-• Image deletion.
-• Image import.
-• Full archive restoration.
-• Global image refresh notifications.
-• Changed button dimensions or display scale.
-
-A cache should not be persistent and should not affect archive formats.
-
-16. Risks of adding a cache
-
-A cache would improve sharing when many buttons use the same image, but it would also introduce:
-
-• Invalidation complexity.
-• Potential stale-image behavior after replacement.
-• Additional global memory retention.
-• More interaction with document/image refresh notifications.
-• Larger architectural scope before the mixed-content feature.
-
-Because the existing implementation already downsamples efficiently and decodes off the main thread, adding a cache without measurements could create more lifecycle risk than benefit.
-
-17. Relationship to Stage 5.2
-
-Image optimization is largely independent of the upcoming combined image/SF Symbol/text display work.
-
-The current loader can continue to provide an optional downsampled background image while a separate foreground renderer is added.
-
-Recommendation:
-
-• Proceed with Stage 5.2 without changing image loading.
-• Keep image loading and foreground mixed-content rendering as separate responsibilities.
-• Revisit caching only if manual testing or Instruments demonstrates repeated decoding or excessive memory use.
-
-18. Overall conclusion
-
-ESP’s current button-image implementation is already reasonably efficient:
-
-• It resolves files without modifying them.
-• It calculates target dimensions from actual button size and display scale.
-• It handles EXIF orientation.
-• It performs genuine ImageIO downsampling before creating the UIImage.
-• It decodes off the main thread.
-• It avoids decoding directly in the SwiftUIESP Stage 5.1A — Read-only investigation report
-
-No files were modified. No image files were changed. No cache or diagnostic code was added.
-
-1. Current button image-loading path
-
-Main rendering begins in:
-
-ESP32BLE/Scrns/Main_Screen/Main_ButtonBehavior.swift
-
-Function:
-mainGridButtonLabel(entry:index:buttonHeight:buttonSize:...), approximately lines 2610–2675.
-
-It passes the image filename into MainScreenButtonLabelView using:
-
-• The SF Symbol subtitle, when present.
-• Otherwise the resolved right-side display text.
-
-The image URL is resolved through:
-
-resolvedPreviewFileURL(named:)
-
-Main_ButtonBehavior.swift, approximately lines 1985–2025.
-
-Resolution searches:
-
-• The app Documents directory.
-• The application bundle.
-• Matching regular files only.
-
-The button view is:
-
-ESP32BLE/Scrns/Main_Screen/Main_ButtonLabelView.swift
-
-MainScreenButtonLabelView, beginning around line 36.
-
-2. Button dimensions and target resolution
-
-MainScreenButtonLabelView receives the actual button size through:
-
-buttonSize: CGSize
-
-It also reads:
-
-@Environment(\.displayScale)
-
-at approximately lines 50–51.
-
-The image request uses:
-
-buttonSize.width * displayScale
-and
-buttonSize.height * displayScale
-
-This occurs around lines 154–155.
-
-Therefore, the image loader knows:
-
-• The logical button dimensions.
-• The current Retina/display scale.
-• The current display mode.
-• Whether the image files have been refreshed.
-• Whether the main screen is visible.
-• The current scene phase.
-
-The target pixel size is calculated per button rather than using one fixed thumbnail size.
-
-This supports different:
-
-• Grid configurations.
-• Button dimensions.
-• iPhone layouts.
-• iPad layouts.
-• Mac window sizes.
-• Display scales.
-
-3. Genuine image downsampling
-
-ESP already performs genuine ImageIO downsampling for button images.
-
-Relevant code:
-
-ESP32BLE/Scrns/Main_Screen/Main_ButtonLabelView.swift
-
-mainButtonImage(at:pixelSize:), lines 11–23.
+Suitable existing helpers:
 
 ESP32BLE/Scrns/ContentView.swift
 
 downsampledUIImage(at:maxPixelDimension:), lines 151–176.
 
-The process is:
+This already provides:
 
-1. Create an ImageIO source from the file URL.
-2. Read image metadata and dimensions.
-3. Account for EXIF orientation.
-4. Calculate the required pixel size for the button.
-5. Use CGImageSourceCreateThumbnailAtIndex.
-6. Set kCGImageSourceThumbnailMaxPixelSize.
-7. Request orientation transformation.
-8. Return a UIImage created from the reduced CGImage.
+• ImageIO downsampling.
+• EXIF transform handling.
+• Reduced-resolution UIImage creation.
 
-Relevant ImageIO options include:
+Main-screen-specific helper:
 
-• kCGImageSourceShouldCache: false
-• kCGImageSourceCreateThumbnailFromImageAlways: true
-• kCGImageSourceCreateThumbnailWithTransform: true
-• kCGImageSourceShouldCacheImmediately: false
-• kCGImageSourceThumbnailMaxPixelSize
+ESP32BLE/Scrns/Main_Screen/Main_ButtonLabelView.swift
 
-This is actual pixel-resolution reduction before the image is stored in the button view state. It is not merely a SwiftUI visual resize.
+mainButtonImage(at:pixelSize:), lines 11–23.
 
-4. Orientation handling
+This additionally accounts for source orientation when calculating the scaled-to-fill target resolution, but it is private to Main_ButtonLabelView.swift.
 
-mainButtonImage(at:pixelSize:) reads the source image orientation metadata at approximately lines 12–20.
+Recommended approach:
 
-For EXIF orientations that swap width and height, it swaps the source dimensions before calculating the target scale.
+• Extract only the small target-size/orientation helper into a shared internal utility, or expose a narrowly scoped reusable helper.
+• Keep the existing main-screen image-loading behavior unchanged.
+• Use the same downsampling utility for the Soft Editor preview.
+• Do not add a shared image cache.
 
-The downsampling utility requests:
+8. Avoiding unnecessary reloads
 
-kCGImageSourceCreateThumbnailWithTransform: true
+The Soft Editor image request should depend on:
 
-This means the returned thumbnail is orientation-corrected before rendering.
-
-The original image file is not modified.
-
-5. Final SwiftUI rendering
-
-The reduced UIImage is stored in:
-
-@State private var buttonImage: UIImage?
-
-Main_ButtonLabelView.swift, approximately lines 51–54.
-
-It is rendered in buttonVisualShell, approximately lines 184–205.
-
-The final display uses:
-
-• Image(uiImage:)
-• .resizable()
-• .scaledToFill()
-• A frame matching the button dimensions.
-• Rounded clipping.
-
-The scaledToFill modifier changes presentation and crops according to the button aspect ratio. It does not restore the original image resolution.
-
-The decoded full-resolution photograph is not retained by this button rendering path after downsampling. The button view retains the reduced UIImage instead.
-
-6. Image lifetime and ownership
-
-Each MainScreenButtonLabelView owns its own @State image value.
-
-There is no application-wide decoded-image owner for button images.
-
-The image remains alive while that view instance retains it and is released when the view/state is discarded or replaced.
-
-This provides per-button lifetime management but does not provide sharing between buttons.
-
-7. Existing image-loading caches
-
-No project-wide NSCache or equivalent shared decoded-image cache was found for button images.
-
-No persistent thumbnail cache was found.
-
-No in-memory dictionary of button thumbnails was found.
-
-Existing image-related infrastructure includes:
-
-• ImageIO downsampling in ContentView.swift.
-• A similar settings-preview downsampling utility in Set_ImgPanel.swift.
-• Per-view @State storage in Main_ButtonLabelView.swift.
-• Notification-based image refresh invalidation.
-
-The button-image path does not currently share decoded image data between buttons.
-
-8. Repeated loading and decoding
-
-The button image is loaded through:
-
-.task(id: imageRequest)
-
-Main_ButtonLabelView.swift, approximately lines 139–166.
-
-The request identity includes:
-
-• Image filename.
-• Button width and height.
+• Resolved image filename.
+• Preview dimensions.
 • Display scale.
-• Image refresh revision.
-• Main-screen visibility.
-• Scene phase.
-• Display mode.
-• Widget presence.
+• Image refresh revision or file refresh identity.
 
-The task clears the prior image and starts a detached utility-priority task for ImageIO decoding.
+It should not depend on:
 
-Ordinary SwiftUI body reevaluation alone should not restart the task when imageRequest is unchanged.
+• Foreground text.
+• Foreground SF Symbol.
+• Button colour.
+• Cursor position.
+• Unrelated Soft Editor state.
 
-Confirmed reload triggers include:
+Changing only the foreground text or symbol should therefore leave the loaded background image in place.
 
-• A different image filename.
-• A changed button size.
-• A changed display scale.
-• A changed display mode.
-• Scene visibility/phase changes.
-• The image refresh notification.
-• Recreating the button view, such as when switching documents or screens.
+The task should:
 
-The notification .mainButtonImageFilesDidRefresh increments imageRefreshRevision for every active button image view. This intentionally causes revalidation after image imports, replacements or deletions, but also causes all image-backed buttons to reload when the notification is posted.
+• Clear or invalidate the prior image when the filename changes.
+• Reject stale asynchronous results.
+• Confirm the filename and request identity before assigning the decoded image.
 
-9. Background-thread behavior
+This should mirror the existing Main_ButtonLabelView task pattern at lines 147–166.
 
-Image decoding is performed inside:
+9. Recommended editable foreground binding
 
-Task.detached(priority: .utility)
+The parser should return a small display model containing:
 
-Main_ButtonLabelView.swift, approximately lines 156–160.
+• Optional colour prefix.
+• Optional image filename.
+• Optional SF Symbol.
+• Foreground text.
 
-The ImageIO downsampling work is therefore moved off the main actor.
+The editable binding should expose only the foreground text when an image is present.
 
-The resulting image is assigned to SwiftUI state only after the task completes and confirms:
+Examples:
 
-• The task has not been cancelled.
-• The request identity is still current.
+Stored value:
+photo.png:star:Hello
 
-This prevents an older decode result from replacing a newer image request.
+Editable value:
+Hello
 
-The image URL resolution and file checks occur before the detached decode task. Those operations are lightweight compared with image decoding.
+After editing:
+photo.png:star:Goodbye
 
-10. Existing other image paths
+For image-only content:
 
-ContentView.swift also uses downsampledUIImage for background image loading.
+Stored value:
+photo.png
 
-The background image path:
+Editable value:
+empty string
 
-• Calculates a geometry-based target size.
-• Starts a detached decode task.
-• Uses request IDs to reject stale results.
-• Stores the downsampled image in state.
+After entering text:
+photo.png:New text
 
-This is separate from the button image state.
+For image plus text without a symbol:
 
-Set_ImgPanel.swift contains a similar, duplicated downsampling implementation for settings image previews.
+Stored value:
+photo.png:Hello
 
-Main_FilePreviewOverlay.swift also uses downsampled image loading for image/PDF preview content.
+Editable value:
+Hello
 
-No shared cache currently connects these paths.
+The setter must reconstruct the stored display content in the original order and continue using smartButtonTextBinding so colour metadata is preserved.
 
-11. Memory and performance implications
+10. Filename editing design issue
 
-Confirmed positive behavior:
+Hiding the image filename from SmartPreviewTextView creates an editing limitation.
 
-• Button photographs are downsampled before being retained by the button view.
-• Decode work occurs off the main actor.
-• The target resolution is based on actual button dimensions and display scale.
-• Images are not unnecessarily upscaled when the source is smaller than the target.
-• Stale asynchronous results are rejected.
+The current preview is also the primary editable display field. If only foreground text is shown:
 
-Remaining theoretical cost:
+• The filename is no longer directly editable.
+• The user cannot place the cursor inside the filename.
+• Existing Files insertion would need to replace the current image component instead of inserting at the visible text cursor.
+• Removing an image while retaining the foreground content requires an explicit editing path.
 
-• Multiple buttons using the same image can decode the same source independently.
-• A screen containing 20–50 image buttons may hold multiple reduced UIImage instances.
-• Switching screens or recreating views can cause repeated decoding.
-• Image refresh notifications can cause all visible image-backed buttons to reload.
-• Different button sizes or display scales create separate image requests.
+The existing Files picker can reasonably become the replacement mechanism:
 
-The actual memory cost depends on the image dimensions and device display scale. No Instruments measurement or device performance test was performed, so a demonstrated performance problem cannot be claimed.
+• Selecting a new image replaces the existing image filename.
+• The foreground symbol and text remain unchanged.
 
-For ordinary small button dimensions, the existing downsampling substantially reduces the risk associated with large source photographs.
+However, removing the image while retaining the foreground content requires a design decision.
 
-12. Caching assessment
+Possible options:
 
-The current implementation has no shared decoded-image cache.
+• Keep a raw combined-text editing mode.
+• Add a dedicated image-removal action, which conflicts with the no-new-controls restriction.
+• Treat the Files picker as replacement-only and allow full clearing through the existing clear control.
+• Preserve the current raw text binding until a later editor UX stage.
 
-Consequences:
+This decision should be approved before implementation.
 
-• Two buttons referencing the same image do not explicitly share a decoded UIImage.
-• Navigating away and back may cause the image to be decoded again.
-• Repeated image refresh notifications cause reloading.
-• A per-view image remains available while that view remains alive.
+11. Missing-image behavior
 
-This is not necessarily incorrect. It avoids stale-cache complexity and ensures imported or replaced files are rechecked.
+When the image filename is syntactically valid but the file cannot be resolved:
 
-13. Potential caching strategy
+• The preview should use the existing normal button background colour.
+• The foreground SF Symbol and text should remain visible.
+• The filename should remain available through the editor’s underlying stored content or an error indication.
 
-If profiling later shows repeated decoding to be expensive, the smallest useful improvement would be a bounded in-memory cache of downsampled images.
+The current main-screen implementation already retains foreground content when the image fails to load.
 
-The cache key would need to include at least:
+For the Soft Editor, silently hiding the missing filename could make correction difficult. The recommended behavior is to preserve the filename through the existing Files replacement flow, while considering a subtle noninteractive missing-image indicator only if the user approves one.
 
-• Resolved file identity.
-• Target pixel dimensions.
-• Display scale.
-• File modification information or another invalidation token.
+No new diagnostic or alert is necessary for the initial implementation.
 
-A filename-only cache would be unsafe because an imported or replaced file could reuse the same name.
+12. Colour and visibility behavior
 
-The cache should also be invalidated or versioned when:
+The current Soft Editor colour handling remains independent:
 
-• Image files are imported or replaced.
-• Images are deleted.
-• A full archive is restored.
-• Image refresh notifications are posted.
+• smartButtonPreviewColor uses the stored colour prefix.
+• smartButtonPreviewBackground combines the selected main background image with the button colour.
+• setSmartButtonColor and related colour controls preserve the right-side display text through the existing bindings.
 
-Memory-warning handling would also be required.
+The future image-preview layer should be placed above the normal button background but below the foreground content. It must not replace the existing colour metadata or opacity behavior.
 
-However, adding a cache before measuring would increase complexity and could retain many reduced images unnecessarily.
+Hidden buttons should continue using the existing clear preview path.
 
-14. Existing image refresh behavior
+13. Navigation and editor lifecycle
 
-ContentView.swift posts:
+Previous/next button navigation reconstructs the editing context and therefore must reload:
 
-.mainButtonImageFilesDidRefresh
+• The combined display parser result.
+• The optional image preview.
+• The editable foreground binding.
 
-after refreshing document image files, approximately around line 538.
+The image-loading task must reject results from the previous editing slot if navigation occurs during decoding.
 
-Main_ButtonLabelView listens for this notification and increments imageRefreshRevision.
+The current Stage 5.3 symbol insertion and removal helpers already preserve image-first content during normal editing.
 
-This is an existing invalidation mechanism for image replacement and import scenarios.
+14. SwiftUI structural considerations
 
-It is preferable to preserve this mechanism even if a future cache is introduced.
+The safest architecture is:
 
-15. Relationship to Stage 5.2
+• One shared small display parser/model.
+• One independent concrete Soft Editor image-preview view.
+• Existing SmartPreviewTextView retained for editing.
+• Existing smartButtonPreview outer layout retained.
+• No changes to MainScreenButtonLabelView.
+• No new presentation layers.
+• No universal renderer consolidation.
 
-The current image-loading code is sufficiently independent from foreground content rendering to optimize separately.
+This keeps the additional generic complexity outside the existing large Main_Screen view body.
 
-Stage 5.2 can retain:
+15. Minimum recommended Stage 5.4B scope
 
-• The image as an optional full-button background.
-• Existing button colour behavior.
-• Foreground SF Symbols.
-• Foreground multiline text.
+Recommended implementation:
 
-The image loader already receives an image filename independently of the foreground rendering decision.
+1. Extract or expose a shared image/SF Symbol/foreground parser.
+2. Add an independent Soft Editor image-preview view.
+3. Reuse ImageIO downsampling and existing file resolution.
+4. Add request identity and stale-task protection.
+5. Place the image behind existing foreground preview content.
+6. Update the editable binding to reconstruct image-first content safely.
+7. Update Files insertion so selecting an image replaces the image component when one already exists.
+8. Preserve existing SF Symbol insertion/removal behavior.
+9. Keep normal text and symbol-first behavior unchanged.
+10. Preserve all existing editor dimensions and controls.
 
-However, Stage 5.2 must preserve the existing request identity and stale-task protection when the display-content parser changes.
+16. Unresolved design decisions
 
-The image optimization work should not be coupled to the mixed-content parser unless Stage 5.2 changes the meaning of imageFilename.
+Approval is needed for:
 
-16. Recommendation
-
-The current button image implementation is already reasonably efficient:
-
-• Genuine ImageIO downsampling exists.
-• EXIF orientation is handled.
-• Target size uses button dimensions and display scale.
-• Decoding occurs off the main actor.
-• Stale requests are rejected.
-• Original image files remain untouched.
-
-I recommend leaving the current button image-loading implementation unchanged before Stage 5.2.
-
-A shared thumbnail cache should be considered only after measured evidence from Instruments or physical-device testing shows that repeated decoding causes a real responsiveness or memory problem.
-
-The duplicated ImageIO helper in Set_ImgPanel.swift could eventually be consolidated, but that is unrelated to the button-display objective and should not be included without a separate scope decision.
-
-17. Risks and manual testing
-
-No confirmed button-image performance defect was identified from source inspection.
-
-Manual testing should include:
-
-• One large photograph in a small button.
-• Several different large photographs.
-• Multiple buttons using the same image.
-• 20–50 image-backed buttons.
-• iPhone landscape.
-• iPad landscape.
-• Mac window resizing.
-• Image import and replacement using the same filename.
-• Image deletion.
-• Switching screens and documents.
-• Entering and leaving Edit Mode.
-• Reopening the Soft Editor.
-• Full archive restore containing images.
-• Different image aspect ratios and EXIF orientations.
-• Transparent PNG images.
-• Animated GIF files, since the current thumbnail path requests the first ImageIO image index.
+• Whether the image filename should be hidden from the main editable preview field.
+• How the user removes an image while retaining foreground text.
+• Whether a missing image should show an indicator in the Soft Editor.
+• Whether the Files picker should replace an existing image automatically or insert a second filename into the foreground text.
+• Whether full visual preview parity is required immediately or can be staged separately.
 
 Conclusion:
 
-ESP already performs real, geometry-aware ImageIO downsampling for button background images and decodes them asynchronously. There is no shared image cache, but source inspection alone does not establish that a cache is necessary. The safest recommendation is to preserve the existing implementation and proceed with Stage 5.2 independently, adding caching only if runtime profiling demonstrates a need.
+The main-screen renderer already has the necessary combined-content model and image-loading behavior. The Soft Editor lacks only an image-aware preview layer and an image-aware editable binding. The safest implementation is a small independent image-preview view plus shared parsing and carefully preserved metadata reconstruction.
