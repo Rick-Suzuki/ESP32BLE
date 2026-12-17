@@ -8156,7 +8156,6 @@ struct SettingsScreen: View {
         if didCompleteFullRestoreSuccessfully,
            let stagedCustomPalette = session.stagedCustomPalette,
            ESPCustomPaletteStorage.writePalette(stagedCustomPalette) {
-            print("🐞 [CUSTOM-COLOR-PROBE] ARCHIVE PALETTE RESTORED count=\(stagedCustomPalette.count)")
         }
 
         markImportedContentChanged()
@@ -8461,11 +8460,9 @@ struct SettingsScreen: View {
 
         guard let paletteData = try? JSONEncoder().encode(storedPalette),
               let palette = ESPCustomPaletteStorage.validatedArchivePalette(from: paletteData) else {
-            print("🐞 [CUSTOM-COLOR-PROBE] INVALID ARCHIVE PALETTE IGNORED")
             return nil
         }
 
-        print("🐞 [CUSTOM-COLOR-PROBE] ARCHIVE PALETTE STAGED count=\(palette.count)")
         return palette
     }
 
@@ -9298,7 +9295,6 @@ struct SettingsScreen: View {
 
     private func archiveManifestData() throws -> Data {
         let customPalette = ESPCustomPaletteStorage.currentPalette()
-        print("🐞 [CUSTOM-COLOR-PROBE] ARCHIVE PALETTE INCLUDED count=\(customPalette.count)")
         let manifest: [String: Any] = [
             "archiveFormatVersion": 1,
             "app": "ESP32BLE",

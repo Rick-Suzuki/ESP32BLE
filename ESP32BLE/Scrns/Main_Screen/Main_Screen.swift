@@ -1255,10 +1255,6 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             }
             .onChange(of: editingSlotIndex) {
                 handleSpeechRecognitionEditingStateChange()
-                print("[CUSTOM-COLOR-PROBE] EDITING SLOT CHANGED editingSlotIndex=\(String(describing: editingSlotIndex)) pickerIndex=\(String(describing: smartCustomColorPickerIndex))")
-                if smartCustomColorPickerIndex != nil {
-                    print("[CUSTOM-COLOR-PROBE] DISMISS TRIGGER=EDITING CONTEXT CHANGED")
-                }
                 dismissSmartCustomColorPicker()
                 if editingSlotIndex != nil {
                     resetDirectionalDeleteState()
@@ -5196,10 +5192,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                 .onEnded { gesture in
                     switch gesture {
                     case .first:
-                        print("[CUSTOM-COLOR-PROBE] DOUBLE TAP index=\(index) hex=\(normalizedHexColor)")
                         presentSmartCustomColorPicker(index: index, hexColor: normalizedHexColor)
                     case .second:
-                        print("[CUSTOM-COLOR-PROBE] SINGLE TAP index=\(index) hex=\(normalizedHexColor)")
                         ButtonClickFeedback.playIfEnabled()
                         setSmartButtonColor(hexColor)
                         smartCommandDescription = smartHelpButtonColor
@@ -5237,16 +5231,12 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     }
 
     private func presentSmartCustomColorPicker(index: Int, hexColor: String) {
-        print("[CUSTOM-COLOR-PROBE] PRESENT REQUEST index=\(index) hex=\(hexColor) paletteCount=\(smartCustomButtonSwatchHexColors.count) currentPickerIndex=\(String(describing: smartCustomColorPickerIndex)) editingSlotIndex=\(String(describing: editingSlotIndex))")
         guard smartCustomButtonSwatchHexColors.indices.contains(index) else {
-            print("[CUSTOM-COLOR-PROBE] PRESENT REJECTED reason=INDEX OUT OF RANGE index=\(index) paletteCount=\(smartCustomButtonSwatchHexColors.count)")
             return
         }
 
-        print("[CUSTOM-COLOR-PROBE] GUARD PASSED")
         smartCustomColorPickerIndex = index
         smartCustomColorPickerHex = hexColor.uppercased()
-        print("[CUSTOM-COLOR-PROBE] PICKER STATE SET index=\(String(describing: smartCustomColorPickerIndex)) hex=\(smartCustomColorPickerHex)")
     }
 
     private func finishSmartCustomColorPicker(_ palette: [String]) {
@@ -5257,13 +5247,11 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             return
         }
 
-        print("🐞 [CUSTOM-COLOR-PROBE] DONE COMPLETE PALETTE count=\(normalizedPalette.count)")
         smartCustomButtonSwatchHexColorsData = encodedPalette
         dismissSmartCustomColorPicker()
     }
 
     private func dismissSmartCustomColorPicker() {
-        print("[CUSTOM-COLOR-PROBE] DISMISS REQUEST pickerIndex=\(String(describing: smartCustomColorPickerIndex)) hex=\(smartCustomColorPickerHex) editingSlotIndex=\(String(describing: editingSlotIndex))")
         smartCustomColorPickerIndex = nil
         smartCustomColorPickerHex = ""
     }
@@ -9092,14 +9080,10 @@ struct SmartCustomColorPickerPresentationHost: View {
     }
 
     private var presentation: AnyView {
-        print("[CUSTOM-COLOR-PROBE] PRESENTATION EVALUATED pickerIndex=\(String(describing: index)) hex=\(originalHex)")
         guard let index else {
-            print("[CUSTOM-COLOR-PROBE] PRESENTATION BRANCH=EMPTY")
             return AnyView(EmptyView())
         }
 
-        print("[CUSTOM-COLOR-PROBE] PRESENTATION BRANCH=ACTIVE")
-        print("[CUSTOM-COLOR-PROBE] OVERLAY CREATED index=\(index) hex=\(originalHex)")
         return AnyView(
             SmartCustomColorPickerOverlay(
                 initialIndex: index,
@@ -9143,8 +9127,6 @@ struct SmartCustomColorPickerOverlay: View {
         let resolvedIndex = normalizedPalette.indices.contains(initialIndex) ? initialIndex : 0
         let normalizedHex = normalizedPalette[resolvedIndex]
         let hsv = ESPColorConversion.hsv(from: normalizedHex)
-
-        print("[CUSTOM-COLOR-PROBE] PICKER INIT index=\(resolvedIndex) paletteCount=\(normalizedPalette.count) hex=\(normalizedHex) hue=\(hsv.hue) saturation=\(hsv.saturation) brightness=\(hsv.brightness)")
 
         self.onDone = onDone
         self.onCancel = onCancel
@@ -9207,13 +9189,11 @@ struct SmartCustomColorPickerOverlay: View {
                         Spacer(minLength: 4)
 
                         Button("Cancel") {
-                            print("[CUSTOM-COLOR-PROBE] CANCEL PRESSED index=\(activeIndex) hex=\(selectedHex)")
                             onCancel()
                         }
                         .buttonStyle(.bordered)
 
                         Button("Done") {
-                            print("[CUSTOM-COLOR-PROBE] DONE PRESSED activeIndex=\(activeIndex) paletteCount=\(draftPalette.count)")
                             onDone(draftPalette)
                         }
                         .buttonStyle(.borderedProminent)
@@ -9231,12 +9211,6 @@ struct SmartCustomColorPickerOverlay: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .onAppear {
-                print("[CUSTOM-COLOR-PROBE] PICKER APPEARED index=\(activeIndex) hex=\(selectedHex)")
-            }
-            .onDisappear {
-                print("[CUSTOM-COLOR-PROBE] PICKER DISAPPEARED index=\(activeIndex) hex=\(selectedHex)")
-            }
         }
     }
 
