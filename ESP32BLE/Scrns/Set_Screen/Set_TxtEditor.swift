@@ -228,7 +228,7 @@ struct PlainDocumentEditor: UIViewRepresentable {
             shouldChangeTextIn range: NSRange,
             replacementText text: String
         ) -> Bool {
-            ButtonClickFeedback.playIfEnabled()
+            
             return true
         }
 
@@ -1087,7 +1087,7 @@ struct SettingsToolbarButton: View {
     var body: some View {
         if #available(iOS 18, *) {
             Button(title) {
-                ButtonClickFeedback.playIfEnabled()
+                
                 action()
             }
             .disabled(!isEnabled)
@@ -1116,7 +1116,7 @@ struct SettingsToolbarButton: View {
                 adjustsFontSizeToFitWidth: false,
                 contentInsets: UIEdgeInsets(top: 0, left: horizontalPadding, bottom: 0, right: horizontalPadding)
             ) {
-                ButtonClickFeedback.playIfEnabled()
+                
                 action()
             }
         }
@@ -1278,7 +1278,7 @@ struct SettingsEditorSectionView: View {
             accessibilityLabel: "Undo",
             isEnabled: text != savedText
         ) {
-            ButtonClickFeedback.playIfEnabled()
+            
             onUndo()
         }
     }
@@ -1289,7 +1289,7 @@ struct SettingsEditorSectionView: View {
             color: .yellow,
             accessibilityLabel: "Copy All"
         ) {
-            ButtonClickFeedback.playIfEnabled()
+            
             UIPasteboard.general.string = text
             showClipboardStatus("text copied\nto clipboard")
         }
@@ -1301,7 +1301,7 @@ struct SettingsEditorSectionView: View {
             color: .red,
             accessibilityLabel: "Paste All"
         ) {
-            ButtonClickFeedback.playIfEnabled()
+            
             if let clipboardText = UIPasteboard.general.string {
                 text = clipboardText
                 showClipboardStatus("text pasted\nfrom clipboard")

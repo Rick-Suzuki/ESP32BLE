@@ -14,6 +14,9 @@ struct ESP32BLEApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .onAppear {
+                    KeypressSoundManager.shared.refresh()
+                }
         }
     }
 }

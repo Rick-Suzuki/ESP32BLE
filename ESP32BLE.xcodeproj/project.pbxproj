@@ -64,6 +64,7 @@
 		1DDFB8112F87C64500776ED6 /* debug.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DDFB8102F87C64000776ED6 /* debug.swift */; };
 		1DF165EA3086EACE003DFD80 /* TemplateDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DF165E93086EACE003DFD80 /* TemplateDocument.swift */; };
 		3DC3EBDF30B939F0006B139D /* SR_Substitutions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DC3EBDE30B939F0006B139D /* SR_Substitutions.swift */; };
+		3DE8499430D4E63B002F4F34 /* KeypressSoundManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DE8499330D4E63B002F4F34 /* KeypressSoundManager.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -137,6 +138,7 @@
 		1DF165E93086EACE003DFD80 /* TemplateDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemplateDocument.swift; sourceTree = "<group>"; };
 		1DF5EE0330933A62003E5ACF /* codex 1.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "codex 1.txt"; sourceTree = "<group>"; };
 		3DC3EBDE30B939F0006B139D /* SR_Substitutions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SR_Substitutions.swift; sourceTree = "<group>"; };
+		3DE8499330D4E63B002F4F34 /* KeypressSoundManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeypressSoundManager.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -191,6 +193,7 @@
 				1D2A22C4307DFAF0003CCFCF /* MacConnectionManager.swift */,
 				1DF165E93086EACE003DFD80 /* TemplateDocument.swift */,
 				1D77C6DB30875459004396AF /* MIDI */,
+				3DE8499330D4E63B002F4F34 /* KeypressSoundManager.swift */,
 			);
 			path = Scrns;
 			sourceTree = "<group>";
@@ -479,6 +482,7 @@
 				1D2A22C9307E0916003CCFCF /* Main_FilePreviewOverlay.swift in Sources */,
 				1D77C6DF308840BA004396AF /* MIDIControlChangeParser.swift in Sources */,
 				1DDFB8112F87C64500776ED6 /* debug.swift in Sources */,
+				3DE8499430D4E63B002F4F34 /* KeypressSoundManager.swift in Sources */,
 				1D9E1CF42FC92DC600DB3621 /* Set_BtmCtls.swift in Sources */,
 				1D16CD11302F1954004E330E /* ScreenConfig.swift in Sources */,
 				1D9A31E6309D5ADE00A061FA /* Set_SoundPlayer.swift in Sources */,
@@ -683,7 +687,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 66.69;
+				MARKETING_VERSION = 66.70;
 				PRODUCT_BUNDLE_IDENTIFIER = com.mindtn.ESP32BLE;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -725,7 +729,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 66.69;
+				MARKETING_VERSION = 66.70;
 				PRODUCT_BUNDLE_IDENTIFIER = com.mindtn.ESP32BLE;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;

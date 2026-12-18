@@ -84,6 +84,7 @@ struct MainScreenButtonLabelView: View {
     @ObservedObject var sharedTimer: MainGridSharedTimerState
     @ObservedObject var ambientSoundState: MainGridAmbientSoundState
     let onAmbientSoundPress: () -> Void
+    let onOptionalClick: () -> Void
     let playSoundNamed: (String) -> Void
     let playLoopingSoundNamed: (String) -> Void
     let stopSoundPlayback: () -> Void
@@ -144,6 +145,13 @@ struct MainScreenButtonLabelView: View {
                 .frame(width: buttonSize.width, height: buttonSize.height)
             }
         }
+        .simultaneousGesture(
+            TapGesture().onEnded {
+                guard supportsOptionalClick else { return }
+                onOptionalClick()
+            },
+            including: supportsOptionalClick ? .all : .none
+        )
         .task(id: imageRequest) {
             let request = imageRequest
             buttonImage = nil
@@ -205,6 +213,15 @@ struct MainScreenButtonLabelView: View {
     private var normalButtonBorder: some View {
         RoundedRectangle(cornerRadius: cornerRadius)
             .strokeBorder(borderColor, lineWidth: borderWidth)
+    }
+
+    private var supportsOptionalClick: Bool {
+        switch widgetDescriptor {
+        case .add, .minus, .random, .textFileRandom, .stopwatch, .timer:
+            return true
+        case .ambientSound, .clock, .day, .month, .year, .second, .minute, .hour, .dow, .date, .power, .none:
+            return false
+        }
     }
 
     private var isHiddenMainGridEntry: Bool {
@@ -2142,7 +2159,7 @@ private struct MainGridRandomNumberWidgetView: View {
 
                 await MainActor.run {
                     displayedValue = Int.random(in: normalizedRange)
-                    ButtonClickFeedback.playIfEnabled()
+                    
                 }
 
                 try? await Task.sleep(for: .milliseconds(100))
@@ -2246,7 +2263,7 @@ private struct MainGridRandomTextWidgetView: View {
 
                 await MainActor.run {
                     displayedLine = previewLine(from: lines, avoiding: previousLine, preferredLine: selectedLine)
-                    ButtonClickFeedback.playIfEnabled()
+                    
                 }
 
                 try? await Task.sleep(for: .milliseconds(100))

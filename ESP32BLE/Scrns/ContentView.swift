@@ -1,6 +1,5 @@
 //
 import SwiftUI
-import AudioToolbox
 import UIKit
 import ImageIO
 import Network
@@ -37,17 +36,6 @@ private enum AppRuntimeFlags {
 // True when horizontal, false when vertical.
 var orientationState: Bool {
     AppRuntimeFlags.orientationState
-}
-
-enum ButtonClickFeedback {
-    static let preferenceKey = "isButtonClickEnabled"
-    private static let soundID: SystemSoundID = 1104
-
-    static func playIfEnabled() {
-        let isEnabled = UserDefaults.standard.object(forKey: preferenceKey) as? Bool ?? true
-        guard isEnabled else { return }
-        AudioServicesPlaySystemSound(soundID)
-    }
 }
 
 enum OutputMode: String, CaseIterable {

@@ -85,7 +85,7 @@ struct MainScreenToolbarContent: View {
 			// home btn
 			//
 				Button {
-					ButtonClickFeedback.playIfEnabled()
+					
 					openHomeDocument()
 				} label: {
 					Image(systemName: "house")
@@ -101,7 +101,7 @@ struct MainScreenToolbarContent: View {
 			// go back btn
 			//
 				Button {
-					ButtonClickFeedback.playIfEnabled()
+					
 					goBackToPreviousDocument()
 				} label: {
 					Image(systemName: "arrow.uturn.backward.circle")
@@ -117,7 +117,7 @@ struct MainScreenToolbarContent: View {
 			// previous btn
 			//
 				Button {
-					ButtonClickFeedback.playIfEnabled()
+					
 					selectPreviousDocument()
 				} label: {
 					Image(systemName: "triangle.fill")
@@ -135,7 +135,7 @@ struct MainScreenToolbarContent: View {
 			//
             if isPad {
                 Button {
-                    ButtonClickFeedback.playIfEnabled()
+                    
                     showCurrentFilename()
                 } label: {
                     Text(selectedDocumentDisplayName)
@@ -150,7 +150,7 @@ struct MainScreenToolbarContent: View {
                 .accessibilityHint("Shows the full filename.")
             } else {
                 Button("file") {
-                    ButtonClickFeedback.playIfEnabled()
+                    
                     showCurrentFilename()
                 }
                 .buttonStyle(.plain)
@@ -169,7 +169,7 @@ struct MainScreenToolbarContent: View {
 			//----------------------------------------
 			// next doc btn
 				Button {
-					ButtonClickFeedback.playIfEnabled()
+					
 					selectNextDocument()
 				} label: {
 					Image(systemName: "triangle.fill")
@@ -193,7 +193,7 @@ struct MainScreenToolbarContent: View {
                     .frame(width: topToolbarOpacityGroupGap)
             }
 			Button {
-				ButtonClickFeedback.playIfEnabled()
+				
 				selectPreviousBackgroundImage()
 			} label: {
 				Image(systemName: "triangle.fill")
@@ -210,7 +210,7 @@ struct MainScreenToolbarContent: View {
 			// rnd image
 			//
 			Button {
-				ButtonClickFeedback.playIfEnabled()
+				
 				selectRandomBackgroundImage()
 			} label: {
 				Image(systemName: "photo.fill")
@@ -226,7 +226,7 @@ struct MainScreenToolbarContent: View {
 			// next img
 			//
 			Button {
-				ButtonClickFeedback.playIfEnabled()
+				
 				selectNextBackgroundImage()
 			} label: {
 				Image(systemName: "triangle.fill")
@@ -292,7 +292,7 @@ struct MainScreenToolbarContent: View {
 			// to keyboard btn
 			//
 			Button("KB") {
-				ButtonClickFeedback.playIfEnabled()
+				
 				openKeyboardScreen()
 				}
 				//.font(.headline)
@@ -315,7 +315,7 @@ struct MainScreenToolbarContent: View {
 			// edit btn
 			//
 			Button {
-				ButtonClickFeedback.playIfEnabled()
+				
 				toggleGridEditMode()
 			} label: {
 					Text(isGridEditModeEnabled ? "done" : "edit")

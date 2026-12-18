@@ -52,7 +52,7 @@ private struct MacHelperSelectionControls: View {
             return
         }
 
-        ButtonClickFeedback.playIfEnabled()
+        
         macConnection.selectHelper(id: helper.id)
     }
 }
@@ -169,7 +169,7 @@ struct SettingsAvailableDevicesPanel: View {
     @ObservedObject var macConnection: MacConnectionManager
     @Binding var outputModeRawValue: String
     @Binding var keepScreenAwake: Bool
-    @Binding var isButtonClickEnabled: Bool
+    @ObservedObject var keypressSounds: KeypressSoundManager
     @Binding var isBluetoothMonitorMode: Bool
     @Binding var isStatusBarVisible: Bool
     @Binding var opacitySliderValue: Double
@@ -358,7 +358,7 @@ struct SettingsAvailableDevicesPanel: View {
 
                 ForEach(ble.discoveredDevices) { device in
                     Button {
-                        ButtonClickFeedback.playIfEnabled()
+                        
                         ble.selectedPeripheralID = device.id
                         if !ble.isConnected {
                             ble.connectToSelectedDevice()
@@ -434,7 +434,7 @@ struct SettingsAvailableDevicesPanel: View {
 
                 if !macConnection.isPairingInProgress {
                     Button("Pair with Selected Mac") {
-                        ButtonClickFeedback.playIfEnabled()
+                        
                         macConnection.requestPairing()
                     }
                     .buttonStyle(.plain)
@@ -465,7 +465,7 @@ struct SettingsAvailableDevicesPanel: View {
 
             if macConnection.isPaired, macConnection.selectedHelperID != nil {
                 Button("Forget Mac Helper") {
-                    ButtonClickFeedback.playIfEnabled()
+                    
                     macConnection.forgetPairedMacHelper()
                 }
                 .buttonStyle(.plain)
@@ -483,7 +483,7 @@ struct SettingsAvailableDevicesPanel: View {
 
     private func outputModeButton(_ mode: OutputMode) -> some View {
         Button(mode.title) {
-            ButtonClickFeedback.playIfEnabled()
+            
             if !isPad {
                 onHideIPhonePreview()
             }
@@ -539,7 +539,7 @@ struct SettingsAvailableDevicesPanel: View {
     private var sleepWakeButton: some View {
         Button(canControlSleepWake && keepScreenAwake ? "wake" : "sleep") {
             guard canControlSleepWake else { return }
-            ButtonClickFeedback.playIfEnabled()
+            
             keepScreenAwake.toggle()
         }
         .buttonStyle(.plain)
@@ -568,7 +568,7 @@ struct SettingsAvailableDevicesPanel: View {
 
     private var bluetoothMonitorToggleButton: some View {
 		Button(isBluetoothMonitorMode ? "mon" : "edit") {
-            ButtonClickFeedback.playIfEnabled()
+            
             isBluetoothMonitorMode.toggle()
         }
         .buttonStyle(.plain)
@@ -585,7 +585,7 @@ struct SettingsAvailableDevicesPanel: View {
 
     private var compactDeleteAllDataButton: some View {
         Button("delete") {
-            ButtonClickFeedback.playIfEnabled()
+            
             presentDeleteAllDataConfirmation()
         }
         .buttonStyle(.plain)
@@ -602,7 +602,7 @@ struct SettingsAvailableDevicesPanel: View {
 
     private var spareButtonPlaceholder: some View {
         Button("stat") {
-            ButtonClickFeedback.playIfEnabled()
+            
             isStatusBarVisible.toggle()
         }
         .buttonStyle(.plain)
@@ -679,13 +679,8 @@ struct SettingsAvailableDevicesPanel: View {
     }
 
     private var buttonClickToggleButton: some View {
-        Button(isButtonClickEnabled ? (isPad ? "click" : "click") : "btn off") {
-            let willEnableButtonClicks = !isButtonClickEnabled
-            isButtonClickEnabled = willEnableButtonClicks
-
-            if willEnableButtonClicks {
-                ButtonClickFeedback.playIfEnabled()
-            }
+        Button(keypressSounds.buttonLabel) {
+            keypressSounds.cycleSelection()
         }
         .buttonStyle(.plain)
         .font(settingsBodyButtonFont)
@@ -694,8 +689,9 @@ struct SettingsAvailableDevicesPanel: View {
         .minimumScaleFactor(0.7)
         .padding(.horizontal, settingsBodyButtonHorizontalPadding)
         .frame(width: settingsActionButtonWidth, height: settingsBodyButtonHeight)
-        .background(isButtonClickEnabled ? Color.blue.opacity(0.5) : Color.gray.opacity(0.5))
+        .background(keypressSounds.isSelectionOff ? Color.gray.opacity(0.5) : Color.blue.opacity(0.5))
         .clipShape(.rect(cornerRadius: bodyButtonCornerRadius))
+        .disabled(!keypressSounds.hasAvailableFiles)
     }
 
     private var helpButton: some View {
@@ -752,7 +748,7 @@ struct SettingsHelpButton: View {
 
     var body: some View {
         Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             action()
         } label: {
             Image(systemName: "questionmark.circle")

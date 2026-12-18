@@ -1586,6 +1586,18 @@ extension MainScreen {
         entry.sendTexts.compactMap(targetSoundRequestForSendText).first
     }
 
+    func shouldPlayOptionalClick(for entry: FunctionKeyEntry) -> Bool {
+        guard !isMIDICommandForGridEntry(entry),
+              !isMIDIControlChangeCommandForGridEntry(entry),
+              targetSoundRequestForGridEntry(entry) == nil,
+              targetSpokenTextForGridEntry(entry) == nil,
+              targetSpokenFilenameForGridEntry(entry) == nil else {
+            return false
+        }
+
+        return true
+    }
+
     func isSimpleOrdinarySoundEntry(_ entry: FunctionKeyEntry) -> Bool {
         guard entry.sendTexts.count == 1,
               case .request = targetSoundRequestForSendText(entry.sendTexts[0]) else {
@@ -2668,6 +2680,9 @@ extension MainScreen {
                 #if DEBUG
                 printMainGridButtonActivation(entry, via: "tap")
                 #endif
+            },
+            onOptionalClick: {
+                ButtonClickFeedback.playIfEnabled()
             },
             playSoundNamed: { playMainGridSound(named: $0) },
             playLoopingSoundNamed: { playMainGridSound(named: $0, repeats: true) },

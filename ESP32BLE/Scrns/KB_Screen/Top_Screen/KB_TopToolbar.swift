@@ -55,7 +55,7 @@ struct KeyboardTopSectionView: View {
                 .frame(height: 34)
 
                 Button("x") {
-                    ButtonClickFeedback.playIfEnabled()
+                    
                     onClear()
                 }
                 .buttonStyle(.plain)
@@ -134,7 +134,7 @@ struct KeyboardTopSectionView: View {
 
     private func topNavButton(title: String, background: Color = Color.gray.opacity(0.45), action: @escaping () -> Void) -> some View {
         Button(title) {
-            ButtonClickFeedback.playIfEnabled()
+            
             action()
         }
         .buttonStyle(.plain)
@@ -160,7 +160,7 @@ struct KeyboardTopSectionView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             action()
         } label: {
             Group {
@@ -188,7 +188,7 @@ struct KeyboardTopSectionView: View {
                 return
             }
 
-            ButtonClickFeedback.playIfEnabled()
+            
             isOn.wrappedValue.toggle()
         }
         .buttonStyle(.plain)

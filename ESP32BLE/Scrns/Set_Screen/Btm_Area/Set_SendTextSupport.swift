@@ -5,7 +5,7 @@ extension SettingsScreen {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 Button("del") {
-                    ButtonClickFeedback.playIfEnabled()
+                    
                     bleTextToSend = ""
                 }
                 .buttonStyle(.bordered)
@@ -20,19 +20,19 @@ extension SettingsScreen {
                     .onSubmit(sendEnteredText)
 
                 Button("tab") {
-                    ButtonClickFeedback.playIfEnabled()
+                    
                     insertTextAtCursor("\\n")
                 }
                 .buttonStyle(.bordered)
 
                 Button("return") {
-                    ButtonClickFeedback.playIfEnabled()
+                    
                     insertTextAtCursor("\\n")
                 }
                 .buttonStyle(.bordered)
 
                 Button("Send") {
-                    ButtonClickFeedback.playIfEnabled()
+                    
                     sendEnteredText()
                 }
                 .buttonStyle(.borderedProminent)

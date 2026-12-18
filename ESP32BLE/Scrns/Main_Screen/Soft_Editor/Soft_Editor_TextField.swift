@@ -172,12 +172,12 @@ struct SlotEditorTextField: UIViewRepresentable {
             shouldChangeCharactersIn range: NSRange,
             replacementString string: String
         ) -> Bool {
-            ButtonClickFeedback.playIfEnabled()
+            
             return true
         }
 
         func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-            ButtonClickFeedback.playIfEnabled()
+            
             onSubmit()
             return false
         }

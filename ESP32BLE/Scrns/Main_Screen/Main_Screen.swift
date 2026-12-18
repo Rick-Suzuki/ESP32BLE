@@ -1326,7 +1326,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                 MainScreenFilePreviewOverlay(
                     previewedFile: previewedFile,
                     onClose: {
-                        ButtonClickFeedback.playIfEnabled()
+                        
                         presentedPreviewFile = nil
                     }
                 )
@@ -1425,7 +1425,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 						commitDocumentRename: commitDocumentRename,
 						openSettings: AnyView(
 							Button {
-								ButtonClickFeedback.playIfEnabled()
+								
 								openSettingsScreen()
 							} label: {
 								settingsToolbarButtonLabel
@@ -1818,8 +1818,11 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             selectedActionMenuIndex: mainGridActionMenuTarget?.index,
             renderedButtonFrameRefreshToken: mainGridRenderedButtonFrameRefreshToken,
             bleSendEnabled: mainGridButtonMode != .disabled,
-            onButtonClick: {
-                ButtonClickFeedback.playIfEnabled()
+            onButtonClick: { entry in
+                if shouldPlayOptionalClick(for: entry) {
+                    ButtonClickFeedback.playIfEnabled()
+                }
+                
 
                 if mainGridButtonMode == .disabled {
                     showButtonsDisabledPopup()
@@ -1938,31 +1941,31 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                             isButtonOperationAvailable: isButtonOperationAvailable,
                             isPasteAvailable: isPasteAvailable
                         ) {
-                            ButtonClickFeedback.playIfEnabled()
+                            
                             openMainGridLayoutActionMenu()
                         } onUndo: {
-                            ButtonClickFeedback.playIfEnabled()
+                            
                             undoMainGridActionMenuOperation()
                         } onRedo: {
-                            ButtonClickFeedback.playIfEnabled()
+                            
                             redoMainGridActionMenuOperation()
                         } onCopy: {
-                            ButtonClickFeedback.playIfEnabled()
+                            
                             copyMainGridActionMenuSelection()
                         } onCut: {
-                            ButtonClickFeedback.playIfEnabled()
+                            
                             cutMainGridActionMenuSelection()
                         } onPaste: {
-                            ButtonClickFeedback.playIfEnabled()
+                            
                             pasteMainGridActionMenuSelection()
                         } onDuplicate: {
-                            ButtonClickFeedback.playIfEnabled()
+                            
                             duplicateMainGridActionMenuSelection()
                         } onResize: {
-                            ButtonClickFeedback.playIfEnabled()
+                            
                             openMainGridResizeActionMenu()
                         } onDelete: {
-                            ButtonClickFeedback.playIfEnabled()
+                            
                             deleteMainGridActionMenuSelection()
                         }
                     case .resize:
@@ -1973,17 +1976,17 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                                 isMainGridResizeShapeAvailable(shape, for: mainGridActionMenuTarget)
                             }
                         ) {
-                            ButtonClickFeedback.playIfEnabled()
+                            
                             mainGridActionMenuMode = .actions
                         } onSelectShape: { shape in
-                            ButtonClickFeedback.playIfEnabled()
+                            
                             resizeMainGridActionMenuSelection(to: shape)
                         }
                     case .layout:
                         MainGridLayoutActionMenu(
                             cornerRadius: menuCornerRadius,
                             onClose: {
-                                ButtonClickFeedback.playIfEnabled()
+                                
                                 mainGridActionMenuMode = .actions
                             }
                         )
@@ -3369,7 +3372,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             return
         }
 
-        ButtonClickFeedback.playIfEnabled()
+        
         action()
     }
 
@@ -4892,7 +4895,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
     private var smartButtonPreviewClearButton: some View {
         Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             smartButtonTextBinding.wrappedValue = ""
         } label: {
             Text("x")
@@ -5071,7 +5074,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
     private var smartVisibilityButton: some View {
         Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             smartButtonVisibilityBinding.wrappedValue.toggle()
             // Help text location: btn panel eye button.
             smartCommandDescription = smartHelpButtonVisibility
@@ -5094,7 +5097,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
     private var smartClearColorButton: some View {
         Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             setSmartButtonHidden(false)
             smartRightTextBinding.wrappedValue = rightTextWithoutColorPrefix(smartRightTextBinding.wrappedValue)
             // Help text location: btn panel clr button.
@@ -5115,7 +5118,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
     private var smartRandomColorButton: some View {
         Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             let red = Int.random(in: 0...255)
             let green = Int.random(in: 0...255)
             let blue = Int.random(in: 0...255)
@@ -5139,7 +5142,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
     private var smartColonButton: some View {
         Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             insertSmartPreviewTextAtSelection(":")
             // Help text location: btn panel colon button.
             smartCommandDescription = smartHelpButtonColon
@@ -5183,7 +5186,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         let displayHexColor = usesBrightnessAdjustedFill ? (adjustedSmartButtonColorHex(for: hexColor) ?? hexColor) : hexColor
 
         return Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             setSmartButtonColor(displayHexColor)
             // Help text location: btn panel color swatches.
             smartCommandDescription = smartHelpButtonColor
@@ -5214,7 +5217,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                     case .first:
                         presentSmartCustomColorPicker(index: index, hexColor: normalizedHexColor)
                     case .second:
-                        ButtonClickFeedback.playIfEnabled()
+                        
                         setSmartButtonColor(hexColor)
                         smartCommandDescription = smartHelpButtonColor
                     }
@@ -5527,35 +5530,35 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             if systemName == "delete.left.fill" {
                 deleteSmartEditorBackward()
             } else if systemName == "arrow.left" {
-                ButtonClickFeedback.playIfEnabled()
+                
                 smartScriptEditingModel.moveCaretLeft()
             } else if systemName == "arrow.right" {
-                ButtonClickFeedback.playIfEnabled()
+                
                 smartScriptEditingModel.moveCaretRight()
             } else if systemName == "arrow.uturn.backward" {
-                ButtonClickFeedback.playIfEnabled()
+                
                 smartScriptEditingModel.undo()
                 syncSmartEditingTextFromScriptModel()
             } else if systemName == "arrow.uturn.forward" {
-                ButtonClickFeedback.playIfEnabled()
+                
                 smartScriptEditingModel.redo()
                 syncSmartEditingTextFromScriptModel()
             } else if systemName == "arrow.up" {
-                ButtonClickFeedback.playIfEnabled()
+                
                 smartScriptEditingModel.moveCaretUp()
             } else if systemName == "arrow.down" {
-                ButtonClickFeedback.playIfEnabled()
+                
                 smartScriptEditingModel.moveCaretDown()
             } else if systemName == "doc.on.doc" || systemName == "scissors" {
                 copyOrCutSmartEditorSelection(isCut: systemName == "scissors")
             } else if systemName == "doc.on.clipboard" {
                 pasteSmartActionTextFromSystemClipboard()
             } else if systemName == "delete.right.fill" {
-                ButtonClickFeedback.playIfEnabled()
+                
                 smartScriptEditingModel.deleteForward()
                 smartActionTextBinding.wrappedValue = smartScriptEditingModel.scriptText
             } else if systemName == "delete.backward.fill" {
-                ButtonClickFeedback.playIfEnabled()
+                
                 smartScriptEditingModel.deleteBackward()
                 smartActionTextBinding.wrappedValue = smartScriptEditingModel.scriptText
             }
@@ -5582,7 +5585,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             return
         }
 
-        ButtonClickFeedback.playIfEnabled()
+        
         switch smartPasteTarget.editor {
         case .command:
             smartScriptEditingModel.setSelectionRange(textView.selectedRange)
@@ -5594,7 +5597,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     }
 
     private func clearSmartCommandText() {
-        ButtonClickFeedback.playIfEnabled()
+        
         smartActionTextBinding.wrappedValue = ""
         smartScriptEditingModel.setSelectionRange(NSRange(location: 0, length: 0))
     }
@@ -5695,7 +5698,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
     private func smartModifierButton(systemName: String, accessibilityLabel: String, prefix: String) -> some View {
         Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             switch smartPasteTarget.editor {
             case .command:
                 toggleSmartModifierPrefix(prefix)
@@ -5719,7 +5722,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
     private var smartCommandColonButton: some View {
         Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             insertSmartActionTextAtSelection(":")
             smartCommandDescription = smartHelpButtonColon
         } label: {
@@ -5739,7 +5742,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
     private var smartEscapeCodeToggleButton: some View {
         Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             isSmartEscapeCodeTableVisible.toggle()
 			selectedSmartCommandTableRow = nil
             // Help text location: command panel widgets/special-keys switch.
@@ -5818,7 +5821,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 		_ rowID: SmartCommandTableRowID,
 		helpDescription: String
 	) {
-		ButtonClickFeedback.playIfEnabled()
+		
 		selectedSmartCommandTableRow = rowID
 		smartCommandDescription = helpDescription
 	}
@@ -6210,7 +6213,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         } else {
             UIPasteboard.general.string = selection.text
         }
-        ButtonClickFeedback.playIfEnabled()
+        
     }
 
     private func pasteSmartActionTextFromSystemClipboard() {
@@ -6218,7 +6221,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             return
         }
 
-        ButtonClickFeedback.playIfEnabled()
+        
         switch smartPasteTarget.editor {
         case .command:
             if let textView = smartPasteTarget.textView,
@@ -6470,7 +6473,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
     private func smartSFSymbolCell(_ symbolName: String) -> some View {
         Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             setSmartButtonSFSymbol(symbolName)
         } label: {
             Image(systemName: symbolName)
@@ -6491,7 +6494,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 	// MARK: - BM: sf symbol trash btn
     private var smartSFSymbolDeleteCell: some View {
         Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             clearSmartButtonSFSymbol()
         } label: {
             Image(systemName: "xmark")
@@ -6583,7 +6586,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         action: @escaping () -> Void
     ) -> some View {
         Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             action()
         } label: {
             Group {
@@ -6617,7 +6620,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         action: @escaping () -> Void
     ) -> some View {
         Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             action()
         } label: {
             Image(systemName: systemName)

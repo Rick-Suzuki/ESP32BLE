@@ -1,416 +1,172 @@
-GE 1.1 read-only investigation complete.
+ESP-KEYPRESS-001E IMPLEMENTATION REPORT
 
-No source files were modified.
+1. Files modified
 
-1. Existing Quick Editor architecture
-
-The existing nine-button Quick Editor is MainGridEditActionMenu.
-
-Source:
-ESP32BLE/Scrns/Main_Screen/Main_GridActionMenuViews.swift:3-87
-
-Confirmed structure:
-
-• 3 rows by 3 columns.
-• Panel size: 146 x 146 points.
-• Button size: 44 x 44 points.
-• Spacing: 2 points.
-• Black background, white border and shadow.
-• Existing icons use SF Symbols with 21-point semibold fonts.
-
-The current buttons are:
-
-• Pencil: Edit button.
-• Undo.
-• Redo.
-• Copy.
-• Cut.
-• Paste.
-• Duplicate.
-• Resize.
-• Delete.
-
-The proposed Grid Editor would replace only the pencil action.
-
-2. Pencil and long-press access
-
-The pencil action is connected in Main_Screen.swift:1931-1941.
-
-Its path is:
-
-• openMainGridActionMenuEditor()
-• Preserve selected index and document name.
-• Dismiss the Quick Editor.
-• Call beginSlotEditing(at:).
-
-Source:
-ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:2039-2052
-
-The selected Quick Editor context is MainGridActionMenuTarget:
-
-Source:
-ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:73-77
-
-It contains:
-
-• Grid index.
-• Rendered button frame.
-• Grid dimensions.
-
-The long-press gesture is attached in Main_GridSection.swift:539-561.
-
-It calls the same beginSlotEditing(at:) function used by the pencil action.
-
-Source:
-ESP32BLE/Scrns/Main_Screen/Main_GridSection.swift:553-562
-ESP32BLE/Scrns/Main_Screen/Main_DocumentActions.swift:261-273
-
-Therefore, the pencil and long-press provide equivalent access to the Soft Editor. The long-press path must remain unchanged.
-
-The Soft Editor is presented whenever editingSlotIndex is non-nil.
-
-Source:
-ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:1496-1508
-
-3. Existing size editor
-
-The size editor is MainGridResizeActionMenu.
-
-Source:
-ESP32BLE/Scrns/Main_Screen/Main_GridActionMenuViews.swift:90-189
-
-It is presented by changing mainGridActionMenuMode from .actions to .resize.
-
-Source:
-ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:1959-1978
-ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:2054-2061
-
-The size editor contains:
-
-• Close/back button.
-• Eight supported size choices.
-• Visual shape diagrams.
-• Current selection highlighting.
-• Availability validation.
-
-The Close button returns to the action menu rather than dismissing the complete editing context.
-
-The selected button context remains in mainGridActionMenuTarget.
-
-The size editor uses the same 146 x 146 panel boundary, positioning logic and zIndex 50 overlay as the Quick Editor.
-
-Source:
-ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:1903-1982
-ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:3137 onward
-
-This presentation architecture is suitable for a future Grid Editor panel.
-
-4. Underlying grid representation
-
-FunctionKeyEntry represents one stored button or grid position.
-
-Source:
-ESP32BLE/Scrns/ContentView.swift:74-88
-
-It contains:
-
-• rawLine: complete stored line.
-• sendTexts: executable command content.
-• alternateDisplayText.
-• buttonColorCode.
-• Blank-placeholder state.
-• Hidden-in-normal-mode state.
-
-The screen file is represented as an ordered array of lines. Each grid position corresponds to an array index.
-
-Grid dimensions are represented as:
-
-• columns
-• rows
-
-using GridDimensions and ScreenConfig.Grid.
-
-Sources:
-ESP32BLE/Scrns/Main_GridSection.swift:15
-ESP32BLE/Scrns/ScreenConfig.swift:3-11
-
-Empty positions are represented by "_" or an empty stored line.
-
-Source:
-ESP32BLE/Scrns/ContentView.swift:2691-2702
-
-5. Variable-sized buttons
-
-Large buttons are represented by:
-
-• One anchor entry containing the actual raw line.
-• Continuation markers in the remaining occupied cells.
-
-Markers:
-
-• @@wide for horizontal continuation cells.
-• @@block for vertical continuation cells.
-
-Sources:
-ESP32BLE/Scrns/ContentView.swift:16-17
-ESP32BLE/Scrns/ContentView.swift:2691-2698
-
-Supported shapes include:
-
-• 1 x 1
-• 2 x 1
-• 3 x 1
-• 1 x 2
-• 2 x 2
-• 3 x 2
-• 1 x 3
-• 3 x 3
-
-Shape recognition is inferred from matching continuation markers rather than stored as a separate button-size property.
-
-Sources:
-ESP32BLE/Scrns/Main_Screen/Main_GridSection.swift:277-335
-ESP32BLE/Scrns/Main_Screen/Main_DocumentActions.swift:1354-1455
-
-The main grid renders only anchor entries and skips continuation entries.
-
-Source:
-ESP32BLE/Scrns/Main_Screen/Main_GridSection.swift:282-363
-
-The logical grid remains rectangular. Buttons of different widths do not create separate row or column definitions; they occupy rectangular subsets of the same fixed grid.
-
-6. Existing individual button movement
-
-Drag handling is active in Grid Edit Mode.
-
-Sources:
-ESP32BLE/Scrns/Main_Screen/Main_GridSection.swift:538-546
-ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:6960-6998
-
-Movement flow:
-
-• Drag direction and distance are converted to a candidate target index.
-• Horizontal movement stays within the same row.
-• Vertical movement advances by the column count.
-• Button shape and grid boundaries are checked.
-• The move is delegated to ContentView.
-• A tile-aware movement planner calculates the result.
-• Raw button lines and continuation markers are rewritten.
-• The updated screen file is persisted.
-
-The target calculation is in:
-
-ESP32BLE/Scrns/Main_Screen/Main_DocumentActions.swift:1747-1792
-
-The persistence and movement planner are in:
-
-ESP32BLE/Scrns/ContentView.swift:1481-1557
-ESP32BLE/Scrns/ContentView.swift:1559 onward
-
-The planner supports several cases, including:
-
-• Empty-space moves.
-• Same-size exchanges.
-• Pushes involving larger tiles.
-• Rectangular group exchanges.
-• Compatible horizontal and vertical swaps.
-
-Relevant functions include:
-
-• resolvedTileMovePlan
-• directionalGroupSwapMoves
-• directionalFootprintGroupSwapMoves
-• horizontalCompatibleSwapMoves
-• verticalCompatibleSwapMoves
-• movePlanFits
-
-Sources:
-ESP32BLE/Scrns/ContentView.swift:1866-2449
-
-Button metadata is preserved because the anchor’s original rawLine moves as a unit. Continuation markers are regenerated from the resulting shape.
-
-7. Movement Undo and Redo
-
-Quick Editor operations use popupUndoHistory and popupRedoHistory.
-
-Source:
-ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:1049-1056
-
-Undo entries contain:
-
-• Document name.
-• Complete slot-line snapshot.
-• Duplicate metadata.
-• Resize metadata.
-
-Source:
-ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:85-95
-
-Undo and redo restore complete slot-line arrays through restoreFunctionKeySlotLines.
-
-Sources:
-ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:2642-2701
-ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:2735-2781
-
-Copy, cut, paste, duplicate, delete and resize operations explicitly record undo snapshots.
-
-Current drag movement does not directly record a popup undo snapshot in handleEditDragEnded. It persists through moveSelectedDocumentSlot but does not append to popupUndoHistory.
-
-This is an important consideration for future Grid Editor operations.
-
-8. Grid dimension changes
-
-Existing row and column controls are exposed through the bottom bar and external keyboard arrows.
-
-Sources:
-ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:3362-3388
-ESP32BLE/Scrns/Main_Screen/Main_Screen.swift:3513-3538
-
-The public operations are:
-
-• decreaseGridRows()
-• increaseGridRows()
-• decreaseGridColumns()
-• increaseGridColumns()
-
-Source:
-ESP32BLE/Scrns/Main_Screen/Main_DocumentActions.swift:150-187
-
-They call applyGridDimensions.
-
-Source:
-ESP32BLE/Scrns/Main_Screen/Main_DocumentActions.swift:215-234
-
-Dimension changes:
-
-• Sanitize dimensions to at least 1.
-• Enforce maxFunctionKeyCount.
-• Recalculate the required slot count.
-• Remap existing non-empty lines.
-• Shift content upward or leftward if necessary.
-• Reject the change if occupied content cannot fit.
-• Persist the updated screen lines.
-• Save dimensions in AppStorage and ScreenConfig.
-
-The remapping logic is:
-
-ESP32BLE/Scrns/ContentView.swift:1385-1477
-
-Grid dimensions are saved both in document-specific AppStorage mappings and the screen configuration file.
-
-Sources:
-ESP32BLE/Scrns/ContentView.swift:1165-1233
-ESP32BLE/Scrns/ScreenConfig.swift:101-129
-
-Dimension changes do not currently appear to register popup undo snapshots.
-
-9. Row and column operation limitations
-
-Complete row movement is theoretically possible, but there is no explicit row object or row-specific metadata.
-
-A row operation would need to operate on the slot-line array while understanding:
-
-• Anchor cells.
-• Continuation markers.
-• Buttons spanning multiple rows.
-• Buttons whose width differs from neighboring buttons.
-• Buttons crossing the row boundary.
-
-A row cannot safely be exchanged independently when a multi-row button crosses that boundary unless the entire button footprint moves with it or the operation is rejected.
-
-Column movement has the same issue. The grid has a fixed column count, but there are no explicit semantic column groups. Apparent column boundaries are created by button footprints and empty cells.
-
-The existing tile planner provides useful occupancy and compatibility logic, but it is designed for local movement, not complete row or column permutations.
-
-Duplication and deletion would require:
-
-• Rewriting the complete slot-line array.
-• Recalculating anchors.
-• Rebuilding continuation markers.
-• Checking all affected button footprints.
-• Updating grid dimensions where appropriate.
-• Persisting the result atomically.
-• Adding explicit undo snapshots.
-
-The user’s restriction against inserting blank rows or columns simplifies the eventual command set, but deletion still needs a policy for content that crosses the deleted boundary.
-
-10. Recommended non-functional prototype
-
-The safest prototype would:
-
-• Replace only the pencil action.
-• Preserve the long-press path unchanged.
-• Preserve MainGridActionMenuTarget as the selected-button context.
-• Open a separate concrete Grid Editor view using the same panel dimensions and positioning style as MainGridResizeActionMenu.
-• Provide a functional Close button.
-• Provide eight visible but non-functional command buttons.
-• Leave all FunctionKeyEntry data and grid dimensions unchanged.
-
-The prototype should not call movement, resize, duplication or deletion functions yet.
-
-11. Likely prototype integration points
-
-Minimal future changes would likely involve:
-
-ESP32BLE/Scrns/Main_Screen/Main_GridActionMenuViews.swift
-
-• Replace the pencil button action or expose a Grid Editor transition callback.
-• Add a separate concrete nine-button Grid Editor view, preferably independently structured.
+Modified for this stage:
 
 ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
+ESP32BLE/Scrns/Main_Screen/Main_GridSection.swift
+ESP32BLE/Scrns/Main_Screen/Main_ButtonBehavior.swift
+ESP32BLE/Scrns/Main_Screen/Main_ButtonLabelView.swift
+ESP32BLE/Scrns/Main_Screen/Toolbars/Main_TopToolbar.swift
+ESP32BLE/Scrns/Main_Screen/Toolbars/Main_BtmToolbar.swift
+ESP32BLE/Scrns/Main_Screen/Soft_Editor/Soft_Editor_Overlay.swift
+ESP32BLE/Scrns/Main_Screen/Soft_Editor/Soft_Editor_TextField.swift
+ESP32BLE/Scrns/KB_Screen/Top_Screen/KB_TopToolbar.swift
+ESP32BLE/Scrns/KB_Screen/Top_Screen/KB_InputField.swift
+ESP32BLE/Scrns/Set_Screen/Set_Screen.swift
+ESP32BLE/Scrns/Set_Screen/Set_TxtEditor.swift
+ESP32BLE/Scrns/Set_Screen/Btm_Area/Set_AvailableDevices.swift
+ESP32BLE/Scrns/Set_Screen/Btm_Area/Set_ImgCtlsSection.swift
+ESP32BLE/Scrns/Set_Screen/Btm_Area/Set_KB_Timing.swift
+ESP32BLE/Scrns/Set_Screen/Btm_Area/Set_SendTextSupport.swift
+ESP32BLE/Scrns/Set_Screen/Table_Img/Set_Table.swift
 
-• Add a Grid Editor presentation mode.
-• Preserve the selected MainGridActionMenuTarget.
-• Present the Grid Editor from mainGridActionMenuOverlay.
-• Route Close back to the existing Quick Editor or dismiss the action menu.
-• Keep the existing long-press path untouched.
-• Keep the existing resize mode unchanged.
+KeypressSoundManager.swift was not modified.
 
-A separate Swift file would be architecturally clean, but it would require normal Xcode project-file membership management. The existing Main_GridActionMenuViews.swift is already a suitable concrete-view boundary if avoiding project-structure changes is preferred.
+Existing unrelated working-tree changes were preserved.
 
-12. Architectural isolation recommendation
+2. Click-feedback calls removed
 
-Future implementation should isolate:
+The active call count was reduced from 141 to 3.
 
-• Grid Editor presentation state from grid mutation state.
-• Row and column validation from UI actions.
-• Grid transformation logic from SwiftUI views.
-• Undo snapshot creation from individual command buttons.
+Removed from:
 
-A future operation layer should accept:
+• Main top toolbar.
+• Main bottom toolbar and repeating controls.
+• Keyboard top toolbar.
+• Keyboard text-field callback.
+• Settings controls.
+• Settings image, table, timing and send-text controls.
+• Soft Editor.
+• Settings text editor.
+• Smart Editor and Quick Editor.
+• File-preview and navigation controls.
+• Main-grid action menus.
+• Other non-grid utility controls.
 
-• Current slot lines.
-• Grid dimensions.
-• Requested row or column operation.
+3. Calls retained for main-grid buttons
 
-It should return either:
+The central ordinary-grid path remains in:
 
-• A validated transformed slot-line array and new dimensions.
-• A specific rejection reason.
+Main_Screen.swift, mainGridSection(...)
 
-This would allow the Grid Editor UI to remain small and avoid increasing MainScreen’s generic complexity.
+The callback now evaluates the actual command before playing feedback.
 
-13. Risks and unresolved questions
+Optional feedback is suppressed for:
 
-Main risks:
+• MIDI commands.
+• Sound-file commands.
+• Speech commands.
+• Speech-file commands.
 
-• Multi-row buttons crossing row boundaries.
-• Multi-column buttons crossing column boundaries.
-• Different button widths within a row.
-• Continuation-marker corruption during array transformations.
-• Whether row or column deletion should reject, resize, or relocate crossing buttons.
-• Whether operations should preserve visual positions or preserve anchor ordering.
-• Whether drag operations should be added to the existing popup undo history.
-• How the current directional delete behavior should interact with future row or column deletion.
-• Whether the selected button should remain selected if its row or column is moved.
-• Whether the Grid Editor should return to the Quick Editor or close completely.
+Eligible ordinary grid commands still produce one optional click.
 
-Confirmed source finding:
+Command execution and disabled-button popup behavior remain unchanged.
 
-• The current architecture has enough tile and occupancy information to support carefully validated future operations.
-• It does not currently contain a generic row/column transformation layer.
-• Complete row and column manipulation cannot safely be implemented by simple array slicing alone.
+4. Interactive grid widgets
 
-Recommended next stage:
+MainScreenButtonLabelView now provides one shared optional-click callback for silent interactive widgets:
 
-Implement GE 1.2 as a non-functional presentation prototype only. Keep all eight operation buttons inert, make Close functional, replace only the Quick Editor pencil action, and leave the long-press and size-editor paths unchanged.
+• Add counter.
+• Minus counter.
+• Random number.
+• Random text.
+• Stopwatch.
+• Timer.
+
+Ambient audio widgets are excluded.
+
+MIDI widgets are excluded.
+
+The random-number and random-text animation loops no longer call ButtonClickFeedback during each animation step. Their shared grid gesture path produces one click per activation instead of up to ten.
+
+Animation, cancellation, random selection and single/double-tap behavior remain unchanged.
+
+5. Keyboard-mode keys
+
+Retained:
+
+KB_Models.swift
+KeyboardGridCellView.body
+
+This is the genuine keyboard-key activation path shared by the keyboard screens.
+
+Removed:
+
+KB_InputField.swift
+textField(_:shouldChangeCharactersIn:replacementString:)
+
+This avoids duplicate feedback between a keyboard key activation and the text-field callback.
+
+All keyboard top-toolbar controls are silent.
+
+6. MIDI and audio-producing buttons
+
+No feedback was added to:
+
+• MIDINoteButton.
+• MIDITouchView.
+• MIDI toggle handling.
+• MIDI release handling.
+• Ambient sound controls.
+
+Ordinary grid entries that invoke sound playback or speech synthesis are filtered before ButtonClickFeedback is called.
+
+The underlying MIDI, sound playback and speech synthesis paths were not changed.
+
+7. Settings preview
+
+The Settings keypress selector remains unchanged.
+
+Its preview path remains:
+
+keypressSounds.cycleSelection()
+-> selectFilename(...)
+-> prepareSelectedSound(... shouldPreview: true)
+-> playFromPreparedPool()
+
+The selector does not depend on ordinary ButtonClickFeedback.
+
+Selecting btn off remains silent.
+
+8. Speech recognition and audio sessions
+
+No speech-recognition code was modified.
+
+No AVAudioSession configuration was modified.
+
+KeypressSoundManager.swift was not modified.
+
+The existing recognition-active suppression remains in effect.
+
+9. Legacy system sound
+
+No current Swift source references remain for:
+
+SystemSoundID
+AudioServicesPlaySystemSound
+
+10. Verification
+
+Static verification confirms:
+
+• Ordinary grid commands retain feedback.
+• Sound commands suppress optional feedback.
+• Speech commands suppress optional feedback.
+• MIDI controls do not use optional feedback.
+• Random widgets no longer play ten animation clicks.
+• Keyboard grid keys retain feedback.
+• Keyboard toolbar controls are silent.
+• Settings preview remains independent.
+• Existing keypress sound discovery and playback code remains unchanged.
+
+No Simulator or device launch was performed.
+
+11. Build result
+
+The existing Xcode project and active scheme built successfully.
+
+Build errors: none.
+
+Build time: approximately 40 seconds.

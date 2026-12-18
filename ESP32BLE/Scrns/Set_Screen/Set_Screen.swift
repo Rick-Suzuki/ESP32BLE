@@ -589,7 +589,7 @@ struct SettingsScreen: View {
     @AppStorage("selectedPDFName") var selectedPDFName = ""
     @AppStorage("selectedPDFPath") var selectedPDFPath = ""
     @AppStorage("documentGridDimensionsData") private var documentGridDimensionsData = ""
-    @AppStorage(ButtonClickFeedback.preferenceKey) private var isButtonClickEnabled = true
+    @ObservedObject private var keypressSounds = KeypressSoundManager.shared
     @AppStorage("settingsStatusBarVisible") private var isStatusBarVisible = true
     @FocusState var focusedField: SettingsFocusField?
     @FocusState private var isDocumentNameFieldFocused: Bool
@@ -676,6 +676,7 @@ struct SettingsScreen: View {
                 beginImagePreviewRestoration()
                 synchronizeImageOpacityPresentation()
                 normalizeSoundBackgroundImageIndex()
+                keypressSounds.refresh()
             }
             .onDisappear {
                 cancelImageOpacityPreviewUpdate()
@@ -1692,7 +1693,7 @@ struct SettingsScreen: View {
 
     private func selectSettingsListMode(_ mode: SettingsListMode) {
         print("🐞 \(ISO8601DateFormatter().string(from: Date())) SETTINGS TOOLBAR CATEGORY TAP current=\(listMode.rawValue) requested=\(mode.rawValue)")
-        ButtonClickFeedback.playIfEnabled()
+        
         if isSoundsListActive, mode != .sounds {
             stopSoundPreviewPlayback()
         }
@@ -1701,7 +1702,7 @@ struct SettingsScreen: View {
     }
 
     private func beginScreenImport() {
-        ButtonClickFeedback.playIfEnabled()
+        
         importConflictApplyToAll = false
         activeImportMode = .screen
         pendingImportMode = .screen
@@ -1755,28 +1756,28 @@ struct SettingsScreen: View {
     }
 
     private func beginOrdinaryFileImport() {
-        ButtonClickFeedback.playIfEnabled()
+        
         activeImportMode = .files
         pendingImportMode = .files
     }
 
     private func beginFullBackupRestore() {
-        ButtonClickFeedback.playIfEnabled()
+        
         beginRestoreAllFiles()
     }
 
     private func beginSingleScreenExport() {
-        ButtonClickFeedback.playIfEnabled()
+        
         prepareSingleFileExport()
     }
 
     private func beginTemplateSave() {
-        ButtonClickFeedback.playIfEnabled()
+        
         beginSaveAsTemplate()
     }
 
     private func beginFullArchiveExport() {
-        ButtonClickFeedback.playIfEnabled()
+        
         prepareArchiveExport()
     }
 
@@ -3188,7 +3189,7 @@ struct SettingsScreen: View {
 					if #available(iOS 18, *) {
 						Button {
 							guard canEditCurrentTitle else { return }
-							ButtonClickFeedback.playIfEnabled()
+							
 							documentNameDraft = currentTitleDisplayName
 							isEditingDocumentName = true
 						} label: {
@@ -3221,7 +3222,7 @@ struct SettingsScreen: View {
 							contentInsets: .zero
 						) {
 							guard canEditCurrentTitle else { return }
-							ButtonClickFeedback.playIfEnabled()
+							
 							documentNameDraft = currentTitleDisplayName
 							isEditingDocumentName = true
 						}
@@ -3245,7 +3246,7 @@ struct SettingsScreen: View {
         Menu {
             ForEach(availableSpeechVoices, id: \.identifier) { voice in
                 Button {
-                    ButtonClickFeedback.playIfEnabled()
+                    
                     selectedTextToSpeechVoiceIdentifier = voice.identifier
                     availableSpeechVoices = orderedSpeechVoices(availableSpeechVoices, selectedIdentifier: voice.identifier)
                     previewSpeechVoice(voice)
@@ -3308,7 +3309,7 @@ struct SettingsScreen: View {
             macConnection: macConnection,
             outputModeRawValue: $outputModeRawValue,
             keepScreenAwake: $keepScreenAwake,
-            isButtonClickEnabled: $isButtonClickEnabled,
+            keypressSounds: keypressSounds,
             isBluetoothMonitorMode: $isBluetoothMonitorMode,
             isStatusBarVisible: $isStatusBarVisible,
             opacitySliderValue: imageOpacitySliderBinding,
@@ -4000,7 +4001,7 @@ struct SettingsScreen: View {
 
     private func settingsBluePlaceholderButton(_ title: String) -> some View {
         Button(title) { }
-            .simultaneousGesture(TapGesture().onEnded { ButtonClickFeedback.playIfEnabled() })
+            .simultaneousGesture(TapGesture().onEnded {  })
             .buttonStyle(.plain)
             .font(.headline)
             .foregroundStyle(.white)
@@ -4047,7 +4048,7 @@ struct SettingsScreen: View {
                         HStack(alignment: .top, spacing: 20) {
                             Spacer()
                             Button {
-                                ButtonClickFeedback.playIfEnabled()
+                                
                                 presentDeleteAllDataConfirmation()
                             } label: {
                                 Text("delete all data")
@@ -4729,7 +4730,7 @@ struct SettingsScreen: View {
                 }
 
             Button {
-                ButtonClickFeedback.playIfEnabled()
+                
                 value.wrappedValue = max(range.lowerBound, value.wrappedValue - 1)
             } label: {
                 Image(systemName: "triangle.fill")
@@ -4760,7 +4761,7 @@ struct SettingsScreen: View {
             .padding(.vertical, 2)
 
             Button {
-                ButtonClickFeedback.playIfEnabled()
+                
                 value.wrappedValue = min(range.upperBound, value.wrappedValue + 1)
             } label: {
                 Image(systemName: "triangle.fill")
@@ -4788,7 +4789,7 @@ struct SettingsScreen: View {
                 }
 
             Button {
-                ButtonClickFeedback.playIfEnabled()
+                
                 speechRecognitionAutoOffMinutes = max(1, speechRecognitionAutoOffMinutes - 1)
             } label: {
                 Image(systemName: "triangle.fill")
@@ -4826,7 +4827,7 @@ struct SettingsScreen: View {
             .padding(.vertical, 2)
 
             Button {
-                ButtonClickFeedback.playIfEnabled()
+                
                 speechRecognitionAutoOffMinutes = min(maximumSpeechRecognitionAutoOffMinutes, speechRecognitionAutoOffMinutes + 1)
             } label: {
                 Image(systemName: "triangle.fill")
@@ -4853,7 +4854,7 @@ struct SettingsScreen: View {
         let isSelected = selectedDocumentName == fileURL.lastPathComponent
 
         return Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             loadFunctionKeys(fileURL)
         } label: {
             HStack {

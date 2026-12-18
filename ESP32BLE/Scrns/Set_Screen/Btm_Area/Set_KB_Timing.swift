@@ -82,7 +82,7 @@ struct SettingsKeyboardTimingSection: View {
     private var setAndTestButton: some View {
         if isPad {
             Button(testButtonTitle) {
-                ButtonClickFeedback.playIfEnabled()
+                
                 onSetAndTest()
             }
             .font(settingsCompactControlFont)
@@ -91,7 +91,7 @@ struct SettingsKeyboardTimingSection: View {
             .disabled(!isTestEnabled)
         } else {
             Button(testButtonTitle) {
-                ButtonClickFeedback.playIfEnabled()
+                
                 onSetAndTest()
             }
             .buttonStyle(.plain)
@@ -129,7 +129,7 @@ struct SettingsKeyboardTimingSection: View {
 
             if isPad {
                 Button {
-                    ButtonClickFeedback.playIfEnabled()
+                    
                     value.wrappedValue = max(range.lowerBound, value.wrappedValue - 1)
                 } label: {
                     Image(systemName: "triangle.fill")
@@ -158,7 +158,7 @@ struct SettingsKeyboardTimingSection: View {
 
             if isPad {
                 Button {
-                    ButtonClickFeedback.playIfEnabled()
+                    
                     value.wrappedValue = min(range.upperBound, value.wrappedValue + 1)
                 } label: {
                     Image(systemName: "triangle.fill")
@@ -183,7 +183,7 @@ struct SettingsKeyboardTimingSection: View {
 
             if isPad {
                 Button {
-                    ButtonClickFeedback.playIfEnabled()
+                    
                     speechRecognitionAutoOffMinutes = max(1, speechRecognitionAutoOffMinutes - 1)
                 } label: {
                     Image(systemName: "triangle.fill")
@@ -217,7 +217,7 @@ struct SettingsKeyboardTimingSection: View {
 
             if isPad {
                 Button {
-                    ButtonClickFeedback.playIfEnabled()
+                    
                     speechRecognitionAutoOffMinutes = min(maximumSpeechRecognitionAutoOffMinutes, speechRecognitionAutoOffMinutes + 1)
                 } label: {
                     Image(systemName: "triangle.fill")

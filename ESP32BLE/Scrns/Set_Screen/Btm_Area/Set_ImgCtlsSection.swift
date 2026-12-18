@@ -74,7 +74,7 @@ struct SettingsImageControlsSection: View {
 
         return Button {
             guard isInteractable else { return }
-            ButtonClickFeedback.playIfEnabled()
+            
             action()
         } label: {
             Image(systemName: systemName)
@@ -117,7 +117,7 @@ struct SettingsImageControlsSection: View {
                         return
                     }
 
-                    ButtonClickFeedback.playIfEnabled()
+                    
                     action()
                 }
         )
@@ -142,7 +142,7 @@ struct SettingsImageControlsSection: View {
 
                 await MainActor.run {
                     hasRepeatedDuringCurrentPress = true
-                    ButtonClickFeedback.playIfEnabled()
+                    
                     action()
                 }
             }

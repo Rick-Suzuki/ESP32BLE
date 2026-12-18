@@ -110,7 +110,7 @@ struct MainScreenGridSection<ButtonLabel: View>: View {
     let selectedActionMenuIndex: Int?
     let renderedButtonFrameRefreshToken: Int
     let bleSendEnabled: Bool
-    let onButtonClick: () -> Void
+    let onButtonClick: (FunctionKeyEntry) -> Void
     let onAcceptedOrdinaryButtonTap: (FunctionKeyEntry) -> Void
     let isHiddenEntry: (FunctionKeyEntry) -> Bool
     let isEmptyEntry: (FunctionKeyEntry) -> Bool
@@ -429,7 +429,7 @@ struct MainScreenGridSection<ButtonLabel: View>: View {
                                 return
                             }
 
-                            onButtonClick()
+                            onButtonClick(entry)
 
                             guard bleSendEnabled else {
                                 return
@@ -477,7 +477,7 @@ struct MainScreenGridSection<ButtonLabel: View>: View {
                         return
                     }
 
-                    onButtonClick()
+                    onButtonClick(entry)
 
                     guard bleSendEnabled else {
                         return

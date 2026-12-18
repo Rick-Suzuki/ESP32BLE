@@ -197,7 +197,7 @@ private struct RepeatingToolbarButton<Label: View>: View {
 
     private func triggerCurrentAction() {
         guard isEnabled else { return }
-        ButtonClickFeedback.playIfEnabled()
+        
         action()
     }
 
@@ -208,7 +208,7 @@ private struct RepeatingToolbarButton<Label: View>: View {
 
             while !Task.isCancelled {
                 await MainActor.run {
-                    ButtonClickFeedback.playIfEnabled()
+                    
                     latestAction?()
                 }
                 try? await Task.sleep(nanoseconds: 100_000_000)
@@ -534,7 +534,7 @@ struct MainScreenBottomBar: View {
 			} else {
 				Button {
 					guard isEnabled else { return }
-					ButtonClickFeedback.playIfEnabled()
+					
 					action()
 				} label: {
 					fontSizeButtonLabel(systemName: systemName)
@@ -562,7 +562,7 @@ struct MainScreenBottomBar: View {
     ) -> some View {
         Button {
             guard isEnabled else { return }
-            ButtonClickFeedback.playIfEnabled()
+            
             action()
         } label: {
             Image(systemName: "triangle.fill")

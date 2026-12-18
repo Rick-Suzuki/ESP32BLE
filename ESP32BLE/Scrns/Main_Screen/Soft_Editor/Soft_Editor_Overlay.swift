@@ -322,7 +322,7 @@ struct MainScreenSlotEditorOverlay: View {
             guard !isDisabled else {
                 return
             }
-            ButtonClickFeedback.playIfEnabled()
+            
             if orderedModifierPrefixes.contains(insertedText) {
                 actionDraft = toggledModifierPrefix(insertedText)
                 activeEditorField = .action
@@ -434,7 +434,7 @@ struct MainScreenSlotEditorOverlay: View {
 
     private func helperInsertButton(systemImage: String, rotationDegrees: Double, insertedText: String, color: Color = .black) -> some View {
         Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             activeInputController.insertText(insertedText)
             activeInputController.focus()
             focusBinding.wrappedValue = true
@@ -475,7 +475,7 @@ struct MainScreenSlotEditorOverlay: View {
     }
 
     private func deleteActiveInputBackward() {
-        ButtonClickFeedback.playIfEnabled()
+        
         guard !editingSlotText.isEmpty else {
             activeInputController.focus()
             focusBinding.wrappedValue = true
@@ -489,7 +489,7 @@ struct MainScreenSlotEditorOverlay: View {
 
     private var newlineInsertButton: some View {
         Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             switch activeEditorField {
             case .action:
                 actionInputController.insertText("\\\\n")
@@ -518,7 +518,7 @@ struct MainScreenSlotEditorOverlay: View {
 
     private var forwardDeleteButton: some View {
         Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             activeInputController.deleteForward()
             activeInputController.focus()
             focusBinding.wrappedValue = true
@@ -541,7 +541,7 @@ struct MainScreenSlotEditorOverlay: View {
 
     private var testButton: some View {
         Button("test") {
-            ButtonClickFeedback.playIfEnabled()
+            
             onTest()
         }
         .buttonStyle(.plain)
@@ -584,7 +584,7 @@ struct MainScreenSlotEditorOverlay: View {
 
     private var saveButton: some View {
         Button("save") {
-            ButtonClickFeedback.playIfEnabled()
+            
             onSave()
         }
         .buttonStyle(.plain)
@@ -602,7 +602,7 @@ struct MainScreenSlotEditorOverlay: View {
 
     private var closeButton: some View {
         Button("close") {
-            ButtonClickFeedback.playIfEnabled()
+            
             onSave()
             onCancel()
         }
@@ -621,7 +621,7 @@ struct MainScreenSlotEditorOverlay: View {
 
     private var dumbButton: some View {
         Button(" ") {
-//            ButtonClickFeedback.playIfEnabled()
+//            
 //            onSave()
 //            onCancel()
         }
@@ -641,7 +641,7 @@ struct MainScreenSlotEditorOverlay: View {
 	// MARK: - BM:🟥 color insert btns - soft kb
     private func colorInsertButton(code: String?, label: String?, background: Color) -> some View {
         return Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             rightDraft = code.map(prefixedRightText(with:)) ?? rightTextWithoutColorPrefix()
             activeEditorField = .text
             rightInputController.focus()
@@ -706,7 +706,7 @@ struct MainScreenSlotEditorOverlay: View {
 
         return AnyView(
         Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             rightDraft = insertingRightTextPreservingColorPrefix(symbolName)
             activeEditorField = .text
             rightInputController.focus()
@@ -730,7 +730,7 @@ struct MainScreenSlotEditorOverlay: View {
 
     private func visibilityToggleButton(width: CGFloat) -> some View {
             Button {
-                ButtonClickFeedback.playIfEnabled()
+                
                 isHiddenInNormalMode.toggle()
                 onVisibilityChange(isHiddenInNormalMode)
                 activeEditorField = .text
@@ -754,7 +754,7 @@ struct MainScreenSlotEditorOverlay: View {
 
     private func slotSelectionButton(width: CGFloat, systemImage: String, action: @escaping () -> Void) -> some View {
         Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             action()
         } label: {
             Image(systemName: systemImage)
@@ -774,7 +774,7 @@ struct MainScreenSlotEditorOverlay: View {
 
     private func copySlotButton(width: CGFloat) -> some View {
         Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             clipboardActionDraft = actionDraft
             clipboardRightDraft = rightDraft
             onCopy()
@@ -796,7 +796,7 @@ struct MainScreenSlotEditorOverlay: View {
 
     private func pasteSlotButton(width: CGFloat) -> some View {
         Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             actionDraft = clipboardActionDraft
             rightDraft = clipboardRightDraft
             activeEditorField = .action
@@ -1018,7 +1018,7 @@ struct MainScreenSlotEditorOverlay: View {
 
     private var clearRightButton: some View {
         Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             rightTextBinding.wrappedValue = ""
             activeEditorField = .text
             rightInputController.focus()

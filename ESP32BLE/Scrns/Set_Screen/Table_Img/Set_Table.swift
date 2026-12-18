@@ -694,7 +694,7 @@ struct SettingsDocumentTableSection: View {
             loadedDocumentURL?.standardizedFileURL == textURL.standardizedFileURL
 
         return Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             handleFileSelection(textURL) {
                 loadTextFile(textURL)
             }
@@ -742,7 +742,7 @@ struct SettingsDocumentTableSection: View {
             loadedDocumentURL?.standardizedFileURL == markdownURL.standardizedFileURL
 
         return Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             handleFileSelection(markdownURL) {
                 loadMarkdownFile(markdownURL)
             }
@@ -852,7 +852,7 @@ struct SettingsDocumentTableSection: View {
 	
 	// MARK: - BM: Table: image taps
     private func handleImagePreviewSelection(_ imageURL: URL) {
-        ButtonClickFeedback.playIfEnabled()
+        
         handleFileSelection(imageURL) {
             previewImage(imageURL)
         }
@@ -860,7 +860,7 @@ struct SettingsDocumentTableSection: View {
     }
 
     private func handleImageBackgroundSelection(_ imageURL: URL) {
-        ButtonClickFeedback.playIfEnabled()
+        
         applyImageBackground(imageURL)
     }
 
@@ -868,7 +868,7 @@ struct SettingsDocumentTableSection: View {
         let isSelected = selectedSoundURL?.path == soundURL.path
 
         return Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             handleFileSelection(soundURL) {
                 selectSound(soundURL)
             }
@@ -915,7 +915,7 @@ struct SettingsDocumentTableSection: View {
         let isSelected = selectedPDFURL?.path == pdfURL.path
 
         return Button {
-            ButtonClickFeedback.playIfEnabled()
+            
             handleFileSelection(pdfURL) {
                 selectPDF(pdfURL)
             }
@@ -1002,14 +1002,14 @@ struct SettingsDocumentTableSection: View {
         let isSelected = selectedTemplateURL?.standardizedFileURL == templateURL.standardizedFileURL
         let selectionGesture = TapGesture(count: 2)
             .onEnded {
-                ButtonClickFeedback.playIfEnabled()
+                
                 selectTemplate(templateURL)
                 applyTemplate(templateURL)
             }
             .exclusively(
                 before: TapGesture(count: 1)
                     .onEnded {
-                        ButtonClickFeedback.playIfEnabled()
+                        
                         selectTemplate(templateURL)
                     }
             )
@@ -1042,11 +1042,11 @@ struct SettingsDocumentTableSection: View {
         .accessibilityValue(isSelected ? "Selected" : "Not selected")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction {
-            ButtonClickFeedback.playIfEnabled()
+            
             selectTemplate(templateURL)
         }
         .accessibilityAction(named: "Apply Template") {
-            ButtonClickFeedback.playIfEnabled()
+            
             selectTemplate(templateURL)
             applyTemplate(templateURL)
         }
@@ -1090,7 +1090,7 @@ struct SettingsDocumentTableSection: View {
     }
 
     private func handleScreenSingleTap(_ fileURL: URL) {
-        ButtonClickFeedback.playIfEnabled()
+        
         handleFileSelection(fileURL) {
             previewScreenDocument(fileURL)
         }
