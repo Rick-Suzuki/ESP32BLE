@@ -1,172 +1,321 @@
-ESP-KEYPRESS-001E IMPLEMENTATION REPORT
+ESP-KEYPRESS-001G READ-ONLY INVESTIGATION REPORT
 
-1. Files modified
+No source files were modified. No build, simulator, device launch, or Git operation was performed.
 
-Modified for this stage:
+A. SPEECH-RECOGNITION ON/OFF SEQUENCE
 
-ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
-ESP32BLE/Scrns/Main_Screen/Main_GridSection.swift
-ESP32BLE/Scrns/Main_Screen/Main_ButtonBehavior.swift
-ESP32BLE/Scrns/Main_Screen/Main_ButtonLabelView.swift
-ESP32BLE/Scrns/Main_Screen/Toolbars/Main_TopToolbar.swift
-ESP32BLE/Scrns/Main_Screen/Toolbars/Main_BtmToolbar.swift
-ESP32BLE/Scrns/Main_Screen/Soft_Editor/Soft_Editor_Overlay.swift
-ESP32BLE/Scrns/Main_Screen/Soft_Editor/Soft_Editor_TextField.swift
-ESP32BLE/Scrns/KB_Screen/Top_Screen/KB_TopToolbar.swift
-ESP32BLE/Scrns/KB_Screen/Top_Screen/KB_InputField.swift
-ESP32BLE/Scrns/Set_Screen/Set_Screen.swift
-ESP32BLE/Scrns/Set_Screen/Set_TxtEditor.swift
-ESP32BLE/Scrns/Set_Screen/Btm_Area/Set_AvailableDevices.swift
-ESP32BLE/Scrns/Set_Screen/Btm_Area/Set_ImgCtlsSection.swift
-ESP32BLE/Scrns/Set_Screen/Btm_Area/Set_KB_Timing.swift
-ESP32BLE/Scrns/Set_Screen/Btm_Area/Set_SendTextSupport.swift
-ESP32BLE/Scrns/Set_Screen/Table_Img/Set_Table.swift
+Manual toggle:
 
-KeypressSoundManager.swift was not modified.
+Main_Screen.swift:1281
+.onChange(of: isSpkRecEnabled)
 
-Existing unrelated working-tree changes were preserved.
+calls:
 
-2. Click-feedback calls removed
+SR_Support.swift:431
+handleSpeechRecognitionToggle()
 
-The active call count was reduced from 141 to 3.
+When enabled:
 
-Removed from:
+1. speechRecognition.setListeningEnabled(true)
+2. SpeechRecognitionManager.setListeningEnabled(true)
+3. startListeningIfNeeded()
+4. Permissions are checked.
+5. configureAudioSession()
+6. AudioSessionOperationCoordinator.configureRecordingSession()
+7. AVAudioSession is set to:
+category: .record
+mode: .measurement
+options: [.duckOthers]
+8. The recording session is activated.
+9. The audio engine input tap is installed.
+10. AVAudioEngine starts.
+11. The recognition task begins.
 
-• Main top toolbar.
-• Main bottom toolbar and repeating controls.
-• Keyboard top toolbar.
-• Keyboard text-field callback.
-• Settings controls.
-• Settings image, table, timing and send-text controls.
-• Soft Editor.
-• Settings text editor.
-• Smart Editor and Quick Editor.
-• File-preview and navigation controls.
-• Main-grid action menus.
-• Other non-grid utility controls.
+When disabled:
 
-3. Calls retained for main-grid buttons
+1. The auto-off task is cancelled.
+2. speechRecognition.setListeningEnabled(false)
+3. SpeechRecognitionManager.stopListening()
+4. finishRecognitionSession(shouldRestart: false) runs asynchronously.
+5. The recognition task is cancelled.
+6. The recognition request ends.
+7. AVAudioEngine stops.
+8. The input tap is removed.
+9. activeSessionID is cleared.
+10. The recording session is deactivated.
+11. displayState becomes disabled.
 
-The central ordinary-grid path remains in:
+Other shutdown paths:
 
-Main_Screen.swift, mainGridSection(...)
+• Recognition result marked final.
+• Recognition error.
+• Silence timeout.
+• Speech-recognizer availability loss.
+• Main-screen disappearance.
+• Editing-state transition.
+• Automatic speech-recognition timeout.
 
-The callback now evaluates the actual command before playing feedback.
+These paths all eventually use finishRecognitionSession(...).
 
-Optional feedback is suppressed for:
+When wantsListening remains true, final/error/silence handling may restart recognition after a short delay.
 
-• MIDI commands.
-• Sound-file commands.
-• Speech commands.
-• Speech-file commands.
+B. HOW KEYPRESS PLAYBACK IS SUPPRESSED
 
-Eligible ordinary grid commands still produce one optional click.
+KeypressSoundManager.swift:196-198 defines:
 
-Command execution and disabled-button popup behavior remain unchanged.
+isSpeechRecognitionActive
 
-4. Interactive grid widgets
+It returns true when:
 
-MainScreenButtonLabelView now provides one shared optional-click callback for silent interactive widgets:
+AVAudioSession.sharedInstance().category == .record
 
-• Add counter.
-• Minus counter.
-• Random number.
-• Random text.
-• Stopwatch.
-• Timer.
+Playback is blocked in three places:
 
-Ambient audio widgets are excluded.
+KeypressSoundManager.swift:93
 
-MIDI widgets are excluded.
+playSelectedSound()
 
-The random-number and random-text animation loops no longer call ButtonClickFeedback during each animation step. Their shared grid gesture path produces one click per activation instead of up to ten.
+KeypressSoundManager.swift:140
 
-Animation, cancellation, random selection and single/double-tap behavior remain unchanged.
+prepareSelectedSound(...)
 
-5. Keyboard-mode keys
+KeypressSoundManager.swift:166
 
-Retained:
+playFromPreparedPool()
 
-KB_Models.swift
-KeyboardGridCellView.body
+All three paths stop when the audio-session category is .record.
 
-This is the genuine keyboard-key activation path shared by the keyboard screens.
+ButtonClickFeedback itself has no cached recognition state. It dispatches directly to:
 
-Removed:
+KeypressSoundManager.shared.playSelectedSound()
 
-KB_InputField.swift
-textField(_:shouldChangeCharactersIn:replacementString:)
+The Settings preview uses the same manager and the same suppression condition.
 
-This avoids duplicate feedback between a keyboard key activation and the text-field callback.
+C. WHETHER RECOGNITION STATE CLEARS CORRECTLY
 
-All keyboard top-toolbar controls are silent.
+The recognition manager’s own state does clear correctly on the normal stop path:
 
-6. MIDI and audio-producing buttons
+• recognitionTask is cleared.
+• recognitionRequest is cleared.
+• audioEngine is stopped.
+• input tap is removed.
+• activeSessionID is set to nil.
+• audioSessionGeneration is cleared.
+• displayState becomes disabled when listening is no longer wanted.
 
-No feedback was added to:
+However, KeypressSoundManager does not use that recognition state.
 
-• MIDINoteButton.
-• MIDITouchView.
-• MIDI toggle handling.
-• MIDI release handling.
-• Ambient sound controls.
+It does not inspect:
 
-Ordinary grid entries that invoke sound playback or speech synthesis are filtered before ButtonClickFeedback is called.
+• wantsListening
+• activeSessionID
+• displayState
+• recognitionTask
+• audioEngine.isRunning
 
-The underlying MIDI, sound playback and speech synthesis paths were not changed.
+Instead, it uses the AVAudioSession category as a proxy.
 
-7. Settings preview
+That proxy remains .record after recognition shutdown.
 
-The Settings keypress selector remains unchanged.
+D. AUDIO-SESSION STATE AFTER RECOGNITION STOPS
 
-Its preview path remains:
+During recognition:
 
-keypressSounds.cycleSelection()
--> selectFilename(...)
+AudioSessionOperationCoordinator.configureRecordingSession() sets:
+
+category: .record
+mode: .measurement
+options: [.duckOthers]
+
+When recognition stops:
+
+AudioSessionOperationCoordinator.deactivateRecordingSession(...) only deactivates the session:
+
+• iOS 27+: audioSession.deactivate(...)
+• Earlier systems: audioSession.setActive(false, ...)
+
+It does not restore:
+
+• category
+• mode
+• categoryOptions
+
+Therefore, the audio session can remain configured as:
+
+category: .record
+mode: .measurement
+
+even though it is no longer active for recognition.
+
+This directly causes KeypressSoundManager.isSpeechRecognitionActive to continue returning true.
+
+The coordinator does have an existing playback restoration method:
+
+AudioSessionOperationCoordinator.configurePlaybackSession()
+
+It sets:
+
+category: .playback
+mode: .spokenAudio
+options: [.duckOthers]
+
+and activates the session.
+
+That method is currently used by:
+
+SR_Support.swift:518-524
+activateAudioSessionForSpeechPlayback()
+
+It is used by ordinary sound-file playback and speech synthesis paths.
+
+It is not called by KeypressSoundManager after speech recognition ends.
+
+E. PREPARED AUDIO-PLAYER STATE
+
+KeypressSoundManager retains prepared players in:
+
+preparedPlayers: [AVAudioPlayer]
+
+Recognition shutdown does not clear or stop this pool.
+
+The player instances remain retained after recognition ends.
+
+The manager also retains:
+
+• preparedFilename
+• preparationTask
+
+There is no recognition-specific invalidation of the prepared player pool.
+
+The normal post-recognition playback failure is therefore not primarily caused by discarded players. The earlier guard prevents playback before the player pool is even used.
+
+There is a secondary uncertainty: AVAudioPlayer instances prepared before the recording session may require the restored playback session to be active before they can play reliably. The current code ignores the Boolean result from player.play(), so a failed play would not be reported or retried.
+
+F. MAIN CLICK PATH AFTER RECOGNITION STOPS
+
+The path is:
+
+Main-screen grid activation
+-> ButtonClickFeedback.playIfEnabled()
+-> KeypressSoundManager.shared.playSelectedSound()
+-> isSpeechRecognitionActive
+-> AVAudioSession.category == .record
+-> return without playback
+
+The same failure occurs for Settings preview:
+
+Settings selector
+-> KeypressSoundManager.cycleSelection()
 -> prepareSelectedSound(... shouldPreview: true)
--> playFromPreparedPool()
+-> isSpeechRecognitionActive
+-> return before installing/playing the prepared pool
 
-The selector does not depend on ordinary ButtonClickFeedback.
+The disabled-grid-button behavior is unrelated to this bug. The main-grid callback intentionally invokes ButtonClickFeedback even when main-grid command execution is disabled. That behavior should remain unchanged.
 
-Selecting btn off remains silent.
+G. EFFECT ON OTHER AUDIO FEATURES
 
-8. Speech recognition and audio sessions
+Settings keypress preview:
 
-No speech-recognition code was modified.
+Affected by the same .record-category guard.
 
-No AVAudioSession configuration was modified.
+Main-screen keypress feedback:
 
-KeypressSoundManager.swift was not modified.
+Affected by the same .record-category guard.
 
-The existing recognition-active suppression remains in effect.
+Ordinary sound-file playback:
 
-9. Legacy system sound
+Uses playMainGridSound(...), which calls:
 
-No current Swift source references remain for:
+activateAudioSessionForSpeechPlayback()
+-> AudioSessionOperationCoordinator.configurePlaybackSession()
 
-SystemSoundID
-AudioServicesPlaySystemSound
+That path explicitly changes the session back to playback, so ordinary sound playback has an existing restoration mechanism.
 
-10. Verification
+Speech synthesis:
 
-Static verification confirms:
+Uses the same playback-session configuration path and should likewise restore the playback category.
 
-• Ordinary grid commands retain feedback.
-• Sound commands suppress optional feedback.
-• Speech commands suppress optional feedback.
-• MIDI controls do not use optional feedback.
-• Random widgets no longer play ten animation clicks.
-• Keyboard grid keys retain feedback.
-• Keyboard toolbar controls are silent.
-• Settings preview remains independent.
-• Existing keypress sound discovery and playback code remains unchanged.
+MIDI:
 
-No Simulator or device launch was performed.
+Does not use KeypressSoundManager or this keypress audio path. MIDI behavior should be unaffected.
 
-11. Build result
+H. MOST LIKELY ROOT CAUSE
 
-The existing Xcode project and active scheme built successfully.
+The root cause is a stale audio-session category, supported directly by the current code:
 
-Build errors: none.
+1. Recognition changes the session category to .record.
+2. Recognition shutdown deactivates the session but does not restore its category.
+3. KeypressSoundManager defines “recognition active” as category == .record.
+4. The category remains .record after recognition is off.
+5. Every keypress playback attempt continues to be rejected.
 
-Build time: approximately 40 seconds.
+This is not caused by a cached Boolean in KeypressSoundManager.
+
+It is not primarily caused by the prepared AVAudioPlayer pool being discarded.
+
+I. SMALLEST RECOMMENDED FIX
+
+Use the existing AudioSessionOperationCoordinator to restore its playback configuration when recognition fully stops.
+
+The narrowest likely location is:
+
+SR_Manager.swift
+finishRecognitionSession(shouldRestart:)
+
+After recording-session deactivation, when:
+
+wantsListening == false
+and the recognition session will not restart,
+
+call the existing:
+
+AudioSessionOperationCoordinator.configurePlaybackSession()
+
+This would:
+
+• Restore the .playback category.
+• Restore the existing .spokenAudio mode.
+• Reactivate the session.
+• Make KeypressSoundManager.isSpeechRecognitionActive return false.
+• Allow retained AVAudioPlayer instances to play again.
+• Preserve the current no-sound-during-recognition behavior.
+• Avoid adding a separate keypress audio-session manager.
+• Avoid timers, polling or new observers.
+
+The restoration should not be performed while recognition is intentionally restarting, because the next recognition session needs the recording category.
+
+J. FILES AND FUNCTIONS REQUIRING CHANGES
+
+Likely implementation change:
+
+SR_Manager.swift
+finishRecognitionSession(shouldRestart:)
+
+Possibly the existing coordinator method may be reused without modification:
+
+SR_Manager.swift
+AudioSessionOperationCoordinator.configurePlaybackSession()
+
+KeypressSoundManager.swift should not require a functional change for the smallest correction.
+
+No changes should be required to:
+
+• ButtonClickFeedback call sites.
+• MP3 discovery.
+• Prepared-player pooling.
+• Settings selector logic.
+• MIDI code.
+• Speech-recognition command handling.
+• Speech synthesis code.
+
+K. UNCERTAINTIES REQUIRING PHYSICAL TESTING
+
+1. Whether AVAudioPlayer instances prepared before recognition remain fully reusable after playback-session restoration.
+
+2. Whether an immediately tapped button can race with asynchronous recognition shutdown before playback restoration completes.
+
+3. Whether any external audio route or system interruption changes the category independently.
+
+4. Whether ordinary sound playback and speech synthesis always restore the session successfully on the affected physical iPad.
+
+The source evidence strongly identifies the stale .record category as the primary cause.

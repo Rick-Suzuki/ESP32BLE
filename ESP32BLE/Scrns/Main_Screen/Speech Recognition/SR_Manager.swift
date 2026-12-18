@@ -576,14 +576,25 @@ final class SpeechRecognitionManager: NSObject, ObservableObject {
         latestTranscript = ""
         activeSessionID = nil
 
+        var didDeactivateRecordingSession = false
         if let audioSessionGeneration {
             self.audioSessionGeneration = nil
-            try? await AudioSessionOperationCoordinator.shared.deactivateRecordingSession(
-                ifCurrent: audioSessionGeneration
-            )
+            do {
+                try await AudioSessionOperationCoordinator.shared.deactivateRecordingSession(
+                    ifCurrent: audioSessionGeneration
+                )
+                didDeactivateRecordingSession = true
+            } catch {
+            }
         }
 
         if !wantsListening {
+            if didDeactivateRecordingSession,
+               audioSessionGeneration == nil,
+               activeSessionID == nil {
+                try? await AudioSessionOperationCoordinator.shared.configurePlaybackSession()
+            }
+
             displayState = .disabled
         }
 

@@ -1123,7 +1123,9 @@ V66.70 - keypresser
 Codex Prompt — ESP-KEYPRESS-001B
 ESP-KEYPRESS-001C - SHORTEN KEYPRESS SOUND SELECTOR LABELS
 
-
+V66.71
+speech rec stops sounds forever - fixed
+261218 Fri 1623
 
 
 
