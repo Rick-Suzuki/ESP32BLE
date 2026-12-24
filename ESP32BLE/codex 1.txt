@@ -1,321 +1,398 @@
-ESP-KEYPRESS-001G READ-ONLY INVESTIGATION REPORT
+READ-ONLY CODE PROBE REPORT
 
-No source files were modified. No build, simulator, device launch, or Git operation was performed.
+A. Exact current gesture implementation
 
-A. SPEECH-RECOGNITION ON/OFF SEQUENCE
+File:
 
-Manual toggle:
+ESP32BLE/Scrns/Main_Screen/Toolbars/Main_BtmToolbar.swift
 
-Main_Screen.swift:1281
-.onChange(of: isSpkRecEnabled)
+Function:
 
-calls:
+modeToggleButton()
 
-SR_Support.swift:431
-handleSpeechRecognitionToggle()
+Current gesture:
 
-When enabled:
+DragGesture(minimumDistance: 0, coordinateSpace: .local)
 
-1. speechRecognition.setListeningEnabled(true)
-2. SpeechRecognitionManager.setListeningEnabled(true)
-3. startListeningIfNeeded()
-4. Permissions are checked.
-5. configureAudioSession()
-6. AudioSessionOperationCoordinator.configureRecordingSession()
-7. AVAudioSession is set to:
-category: .record
-mode: .measurement
-options: [.duckOthers]
-8. The recording session is activated.
-9. The audio engine input tap is installed.
-10. AVAudioEngine starts.
-11. The recognition task begins.
+Lines 619–659.
 
-When disabled:
+The gesture is attached directly to the existing Text content shape at line 667:
 
-1. The auto-off task is cancelled.
-2. speechRecognition.setListeningEnabled(false)
-3. SpeechRecognitionManager.stopListening()
-4. finishRecognitionSession(shouldRestart: false) runs asynchronously.
-5. The recognition task is cancelled.
-6. The recognition request ends.
-7. AVAudioEngine stops.
-8. The input tap is removed.
-9. activeSessionID is cleared.
-10. The recording session is deactivated.
-11. displayState becomes disabled.
+.gesture(pressGesture, including: .all)
 
-Other shutdown paths:
+There is no Button, TapGesture, LongPressGesture, highPriorityGesture, simultaneousGesture, timer, or asynchronous task in the current implementation.
 
-• Recognition result marked final.
-• Recognition error.
-• Silence timeout.
-• Speech-recognizer availability loss.
-• Main-screen disappearance.
-• Editing-state transition.
-• Automatic speech-recognition timeout.
+B. Current state and source locations
 
-These paths all eventually use finishRecognitionSession(...).
+Lines 297–299:
 
-When wantsListening remains true, final/error/silence handling may restart recognition after a short delay.
+@GestureState private var modeButtonIsPressing = false
+@State private var modeButtonPressStartedAt: ContinuousClock.Instant?
+@State private var modeButtonPressIsValid = false
 
-B. HOW KEYPRESS PLAYBACK IS SUPPRESSED
+Press-state diagnostics:
 
-KeypressSoundManager.swift:196-198 defines:
+Lines 335–337.
 
-isSpeechRecognitionActive
+Frame diagnostic:
 
-It returns true when:
+Lines 330–334 and 682–693.
 
-AVAudioSession.sharedInstance().category == .record
+Gesture start and validation:
 
-Playback is blocked in three places:
+Lines 623–637.
 
-KeypressSoundManager.swift:93
+Release classification:
 
-playSelectedSound()
+Lines 638–659.
 
-KeypressSoundManager.swift:140
+Existing mode callbacks remain in:
 
-prepareSelectedSound(...)
+Main_ModePersistence.swift
 
-KeypressSoundManager.swift:166
+cycleMainGridButtonMode():
+Lines 10–15.
 
-playFromPreparedPool()
+toggleMainGridButtonModeWithLongPress():
+Lines 17–30.
 
-All three paths stop when the audio-session category is .record.
+setMainGridButtonMode():
+Lines 32–38.
 
-ButtonClickFeedback itself has no cached recognition state. It dispatches directly to:
+C. Confirmed reason activation occurs on release
 
-KeypressSoundManager.shared.playSelectedSound()
+The current long-press action is only called inside DragGesture.onEnded at lines 638–659.
 
-The Settings preview uses the same manager and the same suppression condition.
+The code:
 
-C. WHETHER RECOGNITION STATE CLEARS CORRECTLY
+1. Records the start time during onChanged.
+2. Waits until onEnded.
+3. Measures elapsed time using ContinuousClock.
+4. Classifies the entire press after release.
+5. Calls longPressAction() only if elapsed is at least 500 milliseconds.
 
-The recognition manager’s own state does clear correctly on the normal stop path:
+Therefore, the current implementation has no threshold callback and cannot change the mode while the finger remains down.
 
-• recognitionTask is cleared.
-• recognitionRequest is cleared.
-• audioEngine is stopped.
-• input tap is removed.
-• activeSessionID is set to nil.
-• audioSessionGeneration is cleared.
-• displayState becomes disabled when listening is no longer wanted.
+The current visible mode remains unchanged during the hold because mainGridButtonMode is not mutated until onEnded invokes longPressAction().
 
-However, KeypressSoundManager does not use that recognition state.
+D. Current cancellation logic
 
-It does not inspect:
+The current implementation cancels a press by setting:
 
-• wantsListening
-• activeSessionID
-• displayState
-• recognitionTask
-• audioEngine.isRunning
+modeButtonPressIsValid = false
 
-Instead, it uses the AVAudioSession category as a proxy.
+when movement exceeds 10 points.
 
-That proxy remains .record after recognition shutdown.
+At release, the gesture logs:
 
-D. AUDIO-SESSION STATE AFTER RECOGNITION STOPS
+🐞 MODE gesture=cancelled title=...
 
-During recognition:
+and clears:
 
-AudioSessionOperationCoordinator.configureRecordingSession() sets:
+• modeButtonPressStartedAt
+• modeButtonPressIsValid
 
-category: .record
-mode: .measurement
-options: [.duckOthers]
+A press released before 500 milliseconds is classified as short.
 
-When recognition stops:
+A press held for 500 milliseconds or longer is classified as long.
 
-AudioSessionOperationCoordinator.deactivateRecordingSession(...) only deactivates the session:
+There is no explicit cancellation callback for:
 
-• iOS 27+: audioSession.deactivate(...)
-• Earlier systems: audioSession.setActive(false, ...)
+• Application backgrounding.
+• View disappearance.
+• Main-screen replacement.
+• Document changes during the hold.
+• isEnabled changing during the hold.
 
-It does not restore:
+The current DragGesture.onEnded is the only completion path.
 
-• category
-• mode
-• categoryOptions
+E. Why short taps now work on iPad Pro
 
-Therefore, the audio session can remain configured as:
+The short action is no longer dependent on:
 
-category: .record
-mode: .measurement
+• Button activation.
+• TapGesture fallback.
+• ExclusiveGesture arbitration.
+• High-priority long-press recognition.
 
-even though it is no longer active for recognition.
+The same zero-distance DragGesture receives the initial touch and performs classification in one onEnded callback.
 
-This directly causes KeypressSoundManager.isSpeechRecognitionActive to continue returning true.
+This avoids the two previous recognizer arrangements that failed to deliver short taps on iPad Pro.
 
-The coordinator does have an existing playback restoration method:
+The working behavior that must be preserved is:
 
-AudioSessionOperationCoordinator.configurePlaybackSession()
+• One recognizer.
+• Minimum distance of zero.
+• Short/long classification inside one completion path.
+• No competing Button or TapGesture.
+• Existing content shape and visible button bounds.
 
-It sets:
+F. Threshold-time activation options
 
-category: .playback
-mode: .spokenAudio
-options: [.duckOthers]
+Option A: A LongPressGesture threshold callback
 
-and activates the session.
+SwiftUI’s LongPressGesture recognizes at its minimum duration, but reintroducing it beside the working DragGesture would recreate the competing-recognizer design that previously failed on iPad Pro.
 
-That method is currently used by:
+Replacing the DragGesture with LongPressGesture plus a separate short-press mechanism would also return to the original design problem.
 
-SR_Support.swift:518-524
-activateAudioSessionForSpeechPlayback()
+A sequenced LongPressGesture and DragGesture would not naturally preserve ordinary short taps because the long-press stage must first fail before the sequence can complete.
 
-It is used by ordinary sound-file playback and speech synthesis paths.
+Conclusion:
 
-It is not called by KeypressSoundManager after speech recognition ends.
+Not recommended for this control.
 
-E. PREPARED AUDIO-PLAYER STATE
+Option B: A press-scoped cancellable Task
 
-KeypressSoundManager retains prepared players in:
+This is the most compatible approach with the current unified gesture.
 
-preparedPlayers: [AVAudioPlayer]
+The existing DragGesture remains the only gesture. On the first onChanged event:
 
-Recognition shutdown does not clear or stop this pool.
+• Record a new press identifier.
+• Mark the press pending.
+• Start a cancellable Task sleeping until 500 milliseconds on ContinuousClock.
 
-The player instances remain retained after recognition ends.
+When the task wakes:
 
-The manager also retains:
+• Check that it is not cancelled.
+• Check that its press identifier is still current.
+• Check that the press remains valid.
+• Check that longPressAction has not already run.
+• Mark the press as long-activated.
+• Invoke longPressAction() on the main actor.
 
-• preparedFilename
-• preparationTask
+On release:
 
-There is no recognition-specific invalidation of the prepared player pool.
+• Cancel the task.
+• If long activation already occurred, do nothing.
+• If the press was cancelled, do nothing.
+• Otherwise classify the press as short and invoke shortPressAction().
 
-The normal post-recognition playback failure is therefore not primarily caused by discarded players. The earlier guard prevents playback before the player pool is even used.
+This preserves the working short-tap recognizer and does not add a second gesture recognizer.
 
-There is a secondary uncertainty: AVAudioPlayer instances prepared before the recording session may require the restored playback session to be active before they can play reliably. The current code ignores the Boolean result from player.play(), so a failed play would not be reported or retried.
+Option C: A different single custom gesture
 
-F. MAIN CLICK PATH AFTER RECOGNITION STOPS
+A custom gesture could potentially encode a press phase and threshold phase, but it would add complexity without improving the current DragGesture’s reliability.
 
-The path is:
+Recommendation:
 
-Main-screen grid activation
--> ButtonClickFeedback.playIfEnabled()
--> KeypressSoundManager.shared.playSelectedSound()
--> isSpeechRecognitionActive
--> AVAudioSession.category == .record
--> return without playback
+Use the current DragGesture plus one press-scoped cancellable Task, if threshold-time activation is required.
 
-The same failure occurs for Settings preview:
+G. Recommended approach and rationale
 
-Settings selector
--> KeypressSoundManager.cycleSelection()
--> prepareSelectedSound(... shouldPreview: true)
--> isSpeechRecognitionActive
--> return before installing/playing the prepared pool
+Recommended approach:
 
-The disabled-grid-button behavior is unrelated to this bug. The main-grid callback intentionally invokes ButtonClickFeedback even when main-grid command execution is disabled. That behavior should remain unchanged.
+Keep the current zero-distance DragGesture and add a cancellable threshold Task scoped to each press.
 
-G. EFFECT ON OTHER AUDIO FEATURES
+Reasons:
 
-Settings keypress preview:
+• Preserves the iPad Pro short-tap correction.
+• Does not reintroduce Button/TapGesture competition.
+• Uses the existing touch region and movement cancellation.
+• Can fire at approximately 0.5 seconds while still held.
+• Can be cancelled on release or movement.
+• Can use ContinuousClock for monotonic timing.
+• Can guarantee one action with an explicit per-press activation state.
+• Is compatible with the iOS 17.6 deployment target.
 
-Affected by the same .record-category guard.
+The Task should not be detached. It should inherit the main-actor context so the mode callback and state checks remain serialized with SwiftUI state.
 
-Main-screen keypress feedback:
+H. Required state
 
-Affected by the same .record-category guard.
+The smallest practical state would be:
 
-Ordinary sound-file playback:
+1. One cancellable Task for the current press.
+2. One press identifier or generation token.
+3. One Boolean indicating that the long action already fired.
+4. The existing valid/invalid press state.
 
-Uses playMainGridSound(...), which calls:
+Conceptually:
 
-activateAudioSessionForSpeechPlayback()
--> AudioSessionOperationCoordinator.configurePlaybackSession()
+• No active press: task nil, token inactive.
+• Pending press: task active, valid true, longActivated false.
+• Long press activated: task completed or cancelled, longActivated true.
+• Cancelled press: valid false, task cancelled.
 
-That path explicitly changes the session back to playback, so ordinary sound playback has an existing restoration mechanism.
+The longActivated flag is not a shared suppression flag between recognizers. It belongs to the single current gesture lifecycle and prevents the release handler from invoking shortPressAction after threshold activation.
 
-Speech synthesis:
+I. Double-activation prevention
 
-Uses the same playback-session configuration path and should likewise restore the playback category.
+At threshold time:
 
-MIDI:
+• Set longActivated true before invoking longPressAction().
+• Cancel or clear the task.
+• Invoke longPressAction() once.
 
-Does not use KeypressSoundManager or this keypress audio path. MIDI behavior should be unaffected.
+At release:
 
-H. MOST LIKELY ROOT CAUSE
+• Cancel any remaining task.
+• If longActivated is true, return without invoking shortPressAction().
+• If false and the press is valid, invoke shortPressAction() once.
 
-The root cause is a stale audio-session category, supported directly by the current code:
+A press identifier is useful because a cancelled Task may otherwise wake near the same time as a new press. The task must verify that its identifier still matches the current press before invoking the callback.
 
-1. Recognition changes the session category to .record.
-2. Recognition shutdown deactivates the session but does not restore its category.
-3. KeypressSoundManager defines “recognition active” as category == .record.
-4. The category remains .record after recognition is off.
-5. Every keypress playback attempt continues to be rejected.
+J. View lifecycle and concurrency risks
 
-This is not caused by a cached Boolean in KeypressSoundManager.
+The long callback changes mainGridButtonMode, which causes the main-screen view hierarchy to update and changes the button title.
 
-It is not primarily caused by the prepared AVAudioPlayer pool being discarded.
+Potential risks:
 
-I. SMALLEST RECOMMENDED FIX
+• The button view can be recomputed while the finger remains down.
+• The gesture can be recreated if view identity changes.
+• A task could outlive the specific view calculation unless it is cancelled.
+• A task from an old press could fire during a new press without a token check.
+• A task could fire after the view disappears unless explicitly cancelled.
+• ContinuousClock continues across system sleep, so background behavior must be considered.
 
-Use the existing AudioSessionOperationCoordinator to restore its playback configuration when recognition fully stops.
+Required safeguards:
 
-The narrowest likely location is:
+• Cancel the task in the release path.
+• Cancel it when movement invalidates the press.
+• Cancel it when isEnabled becomes false.
+• Cancel it in onDisappear.
+• Check Task.isCancelled before acting.
+• Check the current press token.
+• Check longActivated before acting.
+• Keep all mode callback execution on the main actor.
 
-SR_Manager.swift
-finishRecognitionSession(shouldRestart:)
+Unresolved edge case:
 
-After recording-session deactivation, when:
+If the application backgrounds while a press is held and the view remains alive, the task could reach its deadline unless the app lifecycle or scene phase cancels it. The current control has no scene-phase cancellation logic.
 
-wantsListening == false
-and the recognition session will not restart,
+K. Minimal implementation plan
 
-call the existing:
+Only Main_BtmToolbar.swift should require changes.
 
-AudioSessionOperationCoordinator.configurePlaybackSession()
+The existing DragGesture should remain the sole recognizer.
 
-This would:
+Minimal changes inside modeToggleButton():
 
-• Restore the .playback category.
-• Restore the existing .spokenAudio mode.
-• Reactivate the session.
-• Make KeypressSoundManager.isSpeechRecognitionActive return false.
-• Allow retained AVAudioPlayer instances to play again.
-• Preserve the current no-sound-during-recognition behavior.
-• Avoid adding a separate keypress audio-session manager.
-• Avoid timers, polling or new observers.
+1. Add a cancellable current-press Task state.
+2. Add a press-generation token.
+3. Add a longActivated state.
+4. Start the Task on the first valid onChanged event.
+5. Sleep using ContinuousClock until the 500-millisecond deadline.
+6. Verify cancellation, token, enabled state, validity, and longActivated.
+7. Set longActivated before calling longPressAction().
+8. Cancel and clear the task on release.
+9. If longActivated is true, suppress the release action.
+10. If the press ended before the deadline, call shortPressAction().
+11. Cancel and invalidate on movement beyond the current 10-point threshold.
+12. Cancel on isEnabled becoming false.
+13. Cancel on view disappearance.
 
-The restoration should not be performed while recognition is intentionally restarting, because the next recognition session needs the recording category.
+No changes should be made to:
 
-J. FILES AND FUNCTIONS REQUIRING CHANGES
+• Main_ModePersistence.swift
+• Main_Screen.swift
+• MainGridButtonMode.next()
+• Mode persistence
+• Speech recognition
+• Other toolbar buttons
+• Shared toggleButton
 
-Likely implementation change:
+L. Existing diagnostics
 
-SR_Manager.swift
-finishRecognitionSession(shouldRestart:)
+The current diagnostics distinguish:
 
-Possibly the existing coordinator method may be reused without modification:
+Press state:
 
-SR_Manager.swift
-AudioSessionOperationCoordinator.configurePlaybackSession()
+🐞 MODE pressing=true
+🐞 MODE pressing=false
 
-KeypressSoundManager.swift should not require a functional change for the smallest correction.
+Completed short action:
 
-No changes should be required to:
+🐞 MODE gesture=short ...
 
-• ButtonClickFeedback call sites.
-• MP3 discovery.
-• Prepared-player pooling.
-• Settings selector logic.
-• MIDI code.
-• Speech-recognition command handling.
-• Speech synthesis code.
+Completed long action:
 
-K. UNCERTAINTIES REQUIRING PHYSICAL TESTING
+🐞 MODE gesture=long ...
 
-1. Whether AVAudioPlayer instances prepared before recognition remain fully reusable after playback-session restoration.
+Cancelled press:
 
-2. Whether an immediately tapped button can race with asynchronous recognition shutdown before playback restoration completes.
+🐞 MODE gesture=cancelled ...
 
-3. Whether any external audio route or system interruption changes the category independently.
+Frame:
 
-4. Whether ordinary sound playback and speech synthesis always restore the session successfully on the affected physical iPad.
+🐞 MODE frame ...
 
-The source evidence strongly identifies the stale .record category as the primary cause.
+Mode callbacks:
+
+🐞 MODE short before=...
+🐞 MODE short after=...
+🐞 MODE long before=...
+🐞 MODE long after=...
+🐞 MODE state observed=...
+
+Recommended diagnostic adjustment for a future implementation:
+
+Keep the existing messages and emit gesture=long at threshold-time activation rather than at release.
+
+A separate threshold diagnostic could be useful, but it is not required if gesture=long is emitted exactly when the Task fires.
+
+No diagnostics were changed during this probe.
+
+M. Regression safety
+
+The recommended approach preserves:
+
+• The unified zero-distance DragGesture.
+• Reliable short taps on iPad Pro.
+• Four-mode cycling.
+• Repeated short presses.
+• Long presses after short presses.
+• Short presses after long presses.
+• Disabled-mode interaction.
+• Grid-edit blocking.
+• Existing appearance and layout.
+• Existing accessibility action.
+• Existing persistence and mode callbacks.
+
+The only intentional behavior change would be when the long callback executes:
+
+Current behavior:
+Long action executes on release after 0.5 seconds.
+
+Recommended behavior:
+Long action executes at approximately 0.5 seconds while the finger remains down.
+
+N. Recommended physical-device tests
+
+On iPad Pro and iPad Air M2:
+
+1. Touch and hold btn active for more than 0.5 seconds.
+2. Confirm the mode changes before release.
+3. Continue holding for another second.
+4. Confirm no second mode change occurs.
+5. Release and confirm no short action occurs.
+6. Tap and release before 0.5 seconds.
+7. Confirm exactly one short cycle.
+8. Repeat short taps rapidly.
+9. Long-press each active mode.
+10. Long-press Disabled to restore the remembered mode.
+11. Move more than the cancellation threshold and release.
+12. Confirm no mode change after cancellation.
+13. Enter grid-edit mode during a pending press.
+14. Confirm the pending long action is cancelled.
+15. Navigate away or background the app while holding.
+16. Confirm no stale action occurs afterward.
+17. Start a new press immediately after a cancelled press.
+18. Confirm the new press behaves independently.
+
+Final assessment
+
+Verified source behavior:
+
+• The current gesture is a single zero-distance DragGesture.
+• Timing starts in onChanged.
+• Classification occurs only in onEnded.
+• Long activation currently occurs on release because only onEnded calls longPressAction().
+• No asynchronous work is currently scheduled.
+• Short taps work because there is no competing tap/Button recognizer.
+• Movement cancellation exists at 10 points.
+• Existing mode logic is separate and functioning.
+
+Recommended change:
+
+Retain the current DragGesture and add one cancellable, press-scoped threshold Task with a per-press token and long-activation state.
+
+Do not reintroduce ExclusiveGesture, TapGesture, Button gesture competition, or a second recognizer.

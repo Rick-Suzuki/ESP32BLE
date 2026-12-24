@@ -233,6 +233,21 @@ struct MainScreenBottomBarVisibleContentFramePreferenceKey: PreferenceKey {
         value = value.map { $0.union(nextValue) } ?? nextValue
     }
 }
+
+private struct MainModeButtonGeometry: Equatable {
+    let frame: CGRect
+    let title: String
+    let isEnabled: Bool
+}
+
+private struct MainModeButtonGeometryPreferenceKey: PreferenceKey {
+    static var defaultValue: MainModeButtonGeometry?
+
+    static func reduce(value: inout MainModeButtonGeometry?, nextValue: () -> MainModeButtonGeometry?) {
+        value = nextValue() ?? value
+    }
+}
+
 //
 //----------------------------------------
 // MARK: - BM:🟩 MAIN: BTM TOOLBAR
@@ -240,6 +255,7 @@ struct MainScreenBottomBarVisibleContentFramePreferenceKey: PreferenceKey {
 struct MainScreenBottomBar: View {
 	private let normalToolbarBg = Color(red: 0.32, green: 0.32, blue: 0.34).opacity(0.4)
 	private let normalToolbarBc = Color(red: 0.46, green: 0.46, blue: 0.48)
+	@Environment(\.scenePhase) private var modeButtonScenePhase
 
 	
     private let inactiveButtonBackgroundColor = Color(red: 0.22, green: 0.22, blue: 0.24)
@@ -276,8 +292,15 @@ struct MainScreenBottomBar: View {
     let onResetBoxFontSize: () -> Void
     let onToggleSpeechRecognition: () -> Void
     let onCycleMainGridButtonMode: () -> Void
+    let onLongPressMainGridButtonMode: () -> Void
     let onStopMedia: () -> Void
     let onAdvanceDisplayMode: () -> Void
+	@GestureState private var modeButtonIsPressing = false
+	@State private var modeButtonPressStartedAt: ContinuousClock.Instant?
+	@State private var modeButtonPressIsValid = false
+	@State private var modeButtonThresholdTask: Task<Void, Never>?
+	@State private var modeButtonPressID = UUID()
+	@State private var modeButtonLongActivated = false
 
     var body: some View {
         GeometryReader { _ in
@@ -308,6 +331,20 @@ struct MainScreenBottomBar: View {
         .frame(height: isPad ? 62 : 36)
         .padding(.horizontal, isPad ? 4 : 0)
         .padding(.vertical, isPad ? 6 : 0)
+        .onPreferenceChange(MainModeButtonGeometryPreferenceKey.self) { geometry in
+            guard let geometry else { return }
+            let frame = geometry.frame
+            print("🐞 MODE frame title=\(geometry.title) x=\(frame.minX) y=\(frame.minY) width=\(frame.width) height=\(frame.height) enabled=\(geometry.isEnabled)")
+        }
+        .onChange(of: modeButtonIsPressing) { _, isPressing in
+            print("🐞 MODE pressing=\(isPressing) title=\(mainGridButtonMode.title)")
+        }
+        .onChange(of: modeButtonScenePhase) { _, scenePhase in
+            guard scenePhase == .active else {
+                resetModeButtonPress()
+                return
+            }
+        }
     }
 
     private func bottomBarLayout(
@@ -477,7 +514,7 @@ struct MainScreenBottomBar: View {
             HStack(spacing: 8) {
                 stopMediaButton(buttonHeight: toolbarButtonHeight, cornerRadius: bottomToolbarCornerRadius)
 
-                toggleButton(
+                modeToggleButton(
                     title: mainGridButtonMode.title,
                     background: normalToolbarBg,
                     border: normalToolbarBc,
@@ -486,7 +523,8 @@ struct MainScreenBottomBar: View {
                     cornerRadius: bottomToolbarCornerRadius,
                     font: bottomToolbarButtonFont,
                     minimumScaleFactor: bottomToolbarMinimumScaleFactor,
-                    action: onCycleMainGridButtonMode
+                    shortPressAction: onCycleMainGridButtonMode,
+                    longPressAction: onLongPressMainGridButtonMode
                 )
                 .frame(width: toggleWidth)
             }
@@ -574,6 +612,158 @@ struct MainScreenBottomBar: View {
         .disabled(!isEnabled)
         .foregroundStyle(foreground)
         .opacity(isEnabled ? 1 : 0.35)
+    }
+
+    private func modeToggleButton(
+        title: String,
+        background: Color,
+        border: Color,
+        isEnabled: Bool = true,
+        buttonHeight: CGFloat = 50,
+        cornerRadius: CGFloat = 12,
+        font: Font = .body,
+        minimumScaleFactor: CGFloat = 0.7,
+        shortPressAction: @escaping () -> Void,
+        longPressAction: @escaping () -> Void
+    ) -> some View {
+        let pressGesture = DragGesture(minimumDistance: 0, coordinateSpace: .local)
+            .updating($modeButtonIsPressing) { _, gestureState, _ in
+                gestureState = true
+            }
+            .onChanged { value in
+                guard isEnabled else { return }
+
+                if modeButtonPressStartedAt == nil {
+                    let clock = ContinuousClock()
+                    let pressStart = clock.now
+                    let pressID = UUID()
+
+                    modeButtonPressStartedAt = pressStart
+                    modeButtonPressIsValid = true
+                    modeButtonPressID = pressID
+                    modeButtonLongActivated = false
+                    modeButtonThresholdTask?.cancel()
+
+                    let deadline = pressStart.advanced(by: .milliseconds(500))
+                    modeButtonThresholdTask = Task { @MainActor in
+                        do {
+                            try await Task.sleep(until: deadline, clock: clock)
+                        } catch {
+                            return
+                        }
+
+                        guard !Task.isCancelled,
+                              modeButtonPressID == pressID,
+                              modeButtonIsPressing,
+                              modeButtonPressIsValid,
+                              isEnabled,
+                              !modeButtonLongActivated else {
+                            return
+                        }
+
+                        modeButtonLongActivated = true
+                        modeButtonThresholdTask = nil
+                        print("🐞 MODE gesture=long title=\(title) enabled=\(isEnabled)")
+                        longPressAction()
+                    }
+                }
+
+                guard modeButtonPressIsValid else { return }
+
+                let movement = hypot(value.translation.width, value.translation.height)
+                if movement > 10 {
+                    modeButtonPressIsValid = false
+                    modeButtonThresholdTask?.cancel()
+                    modeButtonThresholdTask = nil
+                    modeButtonPressID = UUID()
+                }
+            }
+            .onEnded { _ in
+                guard isEnabled,
+                      let startedAt = modeButtonPressStartedAt else {
+                    print("🐞 MODE gesture=cancelled title=\(title)")
+                    resetModeButtonPress()
+                    return
+                }
+
+                modeButtonThresholdTask?.cancel()
+                modeButtonThresholdTask = nil
+
+                guard modeButtonPressIsValid else {
+                    print("🐞 MODE gesture=cancelled title=\(title)")
+                    resetModeButtonPress()
+                    return
+                }
+
+                if modeButtonLongActivated {
+                    resetModeButtonPress()
+                    return
+                }
+
+                let elapsed = startedAt.duration(to: ContinuousClock().now)
+
+                if elapsed >= .milliseconds(500) {
+                    modeButtonLongActivated = true
+                    print("🐞 MODE gesture=long title=\(title) enabled=\(isEnabled)")
+                    longPressAction()
+                    resetModeButtonPress()
+                } else {
+                    print("🐞 MODE gesture=short title=\(title) enabled=\(isEnabled)")
+                    resetModeButtonPress()
+                    shortPressAction()
+                }
+            }
+
+        return Text(title)
+        .font(font)
+        .lineLimit(1)
+        .minimumScaleFactor(minimumScaleFactor)
+        .frame(maxWidth: .infinity, minHeight: buttonHeight)
+        .contentShape(.rect)
+        .gesture(pressGesture, including: .all)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction {
+            guard isEnabled else { return }
+            shortPressAction()
+        }
+        .disabled(!isEnabled)
+        .foregroundStyle(.white)
+        .background(title == "disabled" ? .red : background)
+        .overlay {
+            RoundedRectangle(cornerRadius: cornerRadius)
+                .stroke(border, lineWidth: 2)
+        }
+        .clipShape(.rect(cornerRadius: cornerRadius))
+        .opacity(isEnabled ? 0.7 : 0.35)
+        .background {
+            GeometryReader { geometry in
+                Color.clear.preference(
+                    key: MainModeButtonGeometryPreferenceKey.self,
+                    value: MainModeButtonGeometry(
+                        frame: geometry.frame(in: .global),
+                        title: title,
+                        isEnabled: isEnabled
+                    )
+                )
+            }
+        }
+        .onChange(of: isEnabled) { _, enabled in
+            if !enabled {
+                resetModeButtonPress()
+            }
+        }
+        .onDisappear {
+            resetModeButtonPress()
+        }
+    }
+
+    private func resetModeButtonPress() {
+        modeButtonThresholdTask?.cancel()
+        modeButtonThresholdTask = nil
+        modeButtonPressID = UUID()
+        modeButtonPressStartedAt = nil
+        modeButtonPressIsValid = false
+        modeButtonLongActivated = false
     }
 
     private func toggleButton(

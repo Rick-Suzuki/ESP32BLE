@@ -9,40 +9,152 @@ No Previews JIT entry point found.
 Gave PreviewsInjection a chance to run and it returned, continuing with debug dylib.
 Looking for main entry point.
 Opening debug dylib with '@rpath/ESP32BLE.debug.dylib'
-Debug dylib handle: 0xb5363840
+Debug dylib handle: 0xb5943840
 No entry point found. Checking for alias.
 Calling provided entry point.
 #FactoryInstall Unable to query results, error: 5
 Unable to list voice folder
 Unable to list voice folder
 Unable to list voice folder
+🐞 MODE frame title=btn active x=1118.0 y=967.0 width=110.0 height=40.0 enabled=true
 [BLE-CONNECT-PROBE] 🐞 t=0.000s scan stop requested reason=stop() activePeripheralUUID=nil discoveredDeviceCount=0
-API MISUSE: <CBCentralManager: 0x3025346e0> can only accept this command while in the powered on state
+API MISUSE: <CBCentralManager: 0x300c5ebc0> can only accept this command while in the powered on state
 [BLE-CONNECT-PROBE] 🐞 t=0.000s scanning stopped
 [BLE-CONNECT-PROBE] 🐞 t=0.000s state isConnected previous=false new=false activePeripheralUUID=nil attempt=0
 Unable to list voice folder
 Unable to list voice folder
 Unable to list voice folder
-Unable to list voice folder
-Unable to list voice folder
-Unable to list voice folder
-onChange(of: String) action tried to update multiple times per frame.
-onChange(of: String) action tried to update multiple times per frame.
-onChange(of: String) action tried to update multiple times per frame.
-onChange(of: String) action tried to update multiple times per frame.
-onChange(of: String) action tried to update multiple times per frame.
-onChange(of: String) action tried to update multiple times per frame.
-onChange(of: String) action tried to update multiple times per frame.
-onChange(of: String) action tried to update multiple times per frame.
-onChange(of: String) action tried to update multiple times per frame.
-onChange(of: String) action tried to update multiple times per frame.
-onChange(of: String) action tried to update multiple times per frame.
-🐞 2026-12-12T07:04:31Z SCREEN_IMPORT_BEGIN mode=screen currentActiveMode=nil
-<0x10180df20> Gesture: System gesture gate timed out.
-🐞 2026-12-12T07:04:36Z SCREEN_IMPORT_PICKER_RESULT success=true urlCount=1 mode=Optional(ESP32BLE.SettingsScreen.(unknown context at $1040d18fc).SettingsImportMode.screen)
-🐞 2026-12-12T07:04:36Z SCREEN_IMPORT_PICKER_URL filename=windows.zip extension=zip
-🐞 2026-12-12T07:04:37Z SCREEN_IMPORT_PICKER_DISMISSED processing=true
-🐞 2026-12-12T07:04:37Z SCREEN_IMPORT_SELECTION accepted=true reason=validated mode=screen documentsAvailable=true pendingSessionCreated=true urlCount=1
-🐞 2026-12-12T07:04:37Z SCREEN_IMPORT_CONFLICT_CHECK filename=windows.screen extension=screen normalizedKey=windows.screen cachedExists=true destinationExists=true conflictDetected=true
-🐞 2026-12-12T07:04:37Z SCREEN_IMPORT_CONFLICT_PENDING filename=windows.screen mode=screen pendingConflictAssigned=true returningForDialog=true
-The view service did terminate with error: Error Domain=_UIViewServiceErrorDomain Code=1 "(null)" UserInfo={Terminated=disconnect method}
+[BLE-CONNECT-PROBE] 🐞 t=0.836s scan stop requested reason=stop() activePeripheralUUID=nil discoveredDeviceCount=0
+[BLE-CONNECT-PROBE] 🐞 t=0.836s scanning stopped
+[BLE-CONNECT-PROBE] 🐞 t=0.836s state isConnected previous=false new=false activePeripheralUUID=nil attempt=0
+[BLE-CONNECT-PROBE] 🐞 t=5.180s scan stop requested reason=stop() activePeripheralUUID=nil discoveredDeviceCount=0
+[BLE-CONNECT-PROBE] 🐞 t=5.180s scanning stopped
+[BLE-CONNECT-PROBE] 🐞 t=5.180s state isConnected previous=false new=false activePeripheralUUID=nil attempt=0
+🐞 12/24/2026, 19:57:38 Bonjour browser starting serviceType=_esp-network-test._tcp preferredIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0 selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0
+<0x15bd05030> Gesture: System gesture gate timed out.
+🐞 12/24/2026, 19:57:39 Bonjour browser state=ready
+🐞 12/24/2026, 19:57:39 Bonjour results update rawResultCount=2
+🐞 12/24/2026, 19:57:39 Bonjour result serviceName=M1 iMac serviceType=_esp-network-test._tcp domain=local. endpoint=M1\032iMac._esp-network-test._tcp.local. endpointInterface=<none> resultInterfaces=en0 identity=M1 iMac_esp-network-test._tcplocal.en0
+🐞 12/24/2026, 19:57:39 Bonjour result serviceName=M4 Mac mini serviceType=_esp-network-test._tcp domain=local. endpoint=M4\032Mac\032mini._esp-network-test._tcp.local. endpointInterface=<none> resultInterfaces=en0 identity=M4 Mac mini_esp-network-test._tcplocal.en0
+🐞 12/24/2026, 19:57:39 Bonjour helper mapping rawResultCount=2 mappedHelperCount=2 deduplicatedHelperCount=2
+🐞 12/24/2026, 19:57:39 discovered Mac Helper name=M1 iMac identity=M1 iMac_esp-network-test._tcplocal.en0
+🐞 12/24/2026, 19:57:39 discovered Mac Helper name=M4 Mac mini identity=M4 Mac mini_esp-network-test._tcplocal.en0
+🐞 12/24/2026, 19:57:39 helper selection UI discoveredHelperCount=2 shouldShowHelperSelection=true reason=multiple discovered helpers preferredIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0 selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0
+🐞 12/24/2026, 19:57:39 Bonjour results update rawResultCount=2
+🐞 12/24/2026, 19:57:39 Bonjour result serviceName=M1 iMac serviceType=_esp-network-test._tcp domain=local. endpoint=M1\032iMac._esp-network-test._tcp.local. endpointInterface=<none> resultInterfaces=awdl0,en0 identity=M1 iMac_esp-network-test._tcplocal.awdl0,en0
+🐞 12/24/2026, 19:57:39 Bonjour result serviceName=M4 Mac mini serviceType=_esp-network-test._tcp domain=local. endpoint=M4\032Mac\032mini._esp-network-test._tcp.local. endpointInterface=<none> resultInterfaces=awdl0,en0 identity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0
+🐞 12/24/2026, 19:57:39 Bonjour helper mapping rawResultCount=2 mappedHelperCount=2 deduplicatedHelperCount=2
+🐞 12/24/2026, 19:57:39 discovered Mac Helper name=M1 iMac identity=M1 iMac_esp-network-test._tcplocal.awdl0,en0
+🐞 12/24/2026, 19:57:39 discovered Mac Helper name=M4 Mac mini identity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0
+🐞 12/24/2026, 19:57:39 removed Mac Helper name=M1 iMac identity=M1 iMac_esp-network-test._tcplocal.en0
+🐞 12/24/2026, 19:57:39 removed Mac Helper name=M4 Mac mini identity=M4 Mac mini_esp-network-test._tcplocal.en0
+🐞 12/24/2026, 19:57:39 helper selection UI discoveredHelperCount=2 shouldShowHelperSelection=true reason=multiple discovered helpers preferredIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0 selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0
+🐞 12/24/2026, 19:57:39 TCP connection attempt helperName=M4 Mac mini selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0 endpoint=M4\032Mac\032mini._esp-network-test._tcp.local.
+🐞 12/24/2026, 19:57:40 TCP connection state=preparing
+🐞 12/24/2026, 19:57:40 TCP connection state=ready
+🐞 12/24/2026, 19:57:41 authentication challenge received savedHelperMatchesChallenge=true selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0
+[ESP-MAC-TX] payload="AUTH:RESPONSE:1:esp-a020d1e891667a32017b548059995b27:9d6c067f5d8a6db8d8c96a987ea768c4de4ba946a0ce1151fd5ca27da3b6c370\n" bytes=118 values=[65,85,84,72,58,82,69,83,80,79,78,83,69,58,49,58,101,115,112,45,97,48,50,48,100,49,101,56,57,49,54,54,55,97,51,50,48,49,55,98,53,52,56,48,53,57,57,57,53,98,50,55,58,57,100,54,99,48,54,55,102,53,100,56,97,54,100,98,56,100,56,99,57,54,97,57,56,55,101,97,55,54,56,99,52,100,101,52,98,97,57,52,54,97,48,99,101,49,49,53,49,102,100,53,99,97,50,55,100,97,51,98,54,99,51,55,48,10]
+[ESP-AUTH] authentication response sent
+🐞 12/24/2026, 19:57:41 Mac Helper authentication succeeded
+🐞 2026-12-24T10:57:44Z SETTINGS TOOLBAR MAIN TAP mode=files
+🐞 2026-12-24T10:57:44Z SETTINGS TOOLBAR MAIN ACTION INVOKED
+🐞 MODE pressing=true title=btn active
+🐞 MODE pressing=false title=btn active
+🐞 MODE pressing=true title=btn active
+🐞 MODE pressing=false title=btn active
+🐞 MODE pressing=true title=btn active
+🐞 MODE pressing=false title=btn active
+🐞 MODE pressing=true title=btn active
+🐞 MODE pressing=false title=btn active
+🐞 MODE pressing=true title=btn active
+🐞 MODE pressing=false title=btn active
+🐞 MODE pressing=true title=btn active
+🐞 MODE pressing=false title=btn active
+🐞 MODE pressing=true title=btn active
+🐞 MODE pressing=false title=btn active
+🐞 MODE pressing=true title=btn active
+🐞 MODE pressing=false title=btn active
+🐞 MODE pressing=true title=btn active
+🐞 MODE pressing=false title=btn active
+🐞 MODE pressing=true title=btn active
+🐞 MODE pressing=false title=btn active
+🐞 MODE pressing=true title=btn active
+🐞 MODE pressing=false title=btn active
+🐞 MODE pressing=true title=btn active
+🐞 MODE pressing=false title=btn active
+🐞 MODE pressing=true title=btn active
+🐞 MODE gesture=long title=btn active enabled=true
+🐞 MODE long before=btn active document=home.screen
+🐞 MODE long after=disabled document=home.screen
+🐞 MODE state observed=disabled document=home.screen
+🐞 MODE frame title=disabled x=1118.0 y=967.0 width=110.0 height=40.0 enabled=true
+🐞 MODE pressing=false title=disabled
+<0x15bd05030> Gesture: System gesture gate timed out.
+🐞 MODE pressing=true title=disabled
+🐞 MODE pressing=false title=disabled
+🐞 MODE pressing=true title=disabled
+🐞 MODE pressing=false title=disabled
+🐞 MODE pressing=true title=disabled
+🐞 MODE pressing=false title=disabled
+🐞 MODE pressing=true title=disabled
+🐞 MODE pressing=false title=disabled
+🐞 MODE pressing=true title=disabled
+🐞 MODE pressing=false title=disabled
+🐞 MODE pressing=true title=disabled
+🐞 MODE pressing=false title=disabled
+🐞 MODE pressing=true title=disabled
+🐞 MODE pressing=false title=disabled
+🐞 MODE pressing=true title=disabled
+🐞 MODE pressing=false title=disabled
+🐞 MODE pressing=true title=disabled
+🐞 MODE pressing=false title=disabled
+🐞 MODE pressing=true title=disabled
+🐞 MODE pressing=false title=disabled
+🐞 MODE pressing=true title=disabled
+🐞 MODE pressing=false title=disabled
+🐞 MODE pressing=true title=disabled
+🐞 MODE pressing=false title=disabled
+🐞 MODE pressing=true title=disabled
+🐞 MODE pressing=false title=disabled
+🐞 MODE pressing=true title=disabled
+🐞 MODE pressing=false title=disabled
+🐞 MODE pressing=true title=disabled
+🐞 MODE pressing=false title=disabled
+🐞 MODE pressing=true title=disabled
+🐞 MODE pressing=false title=disabled
+🐞 MODE pressing=true title=disabled
+🐞 MODE pressing=false title=disabled
+🐞 MODE pressing=true title=disabled
+🐞 MODE pressing=false title=disabled
+🐞 MODE pressing=true title=disabled
+🐞 MODE pressing=false title=disabled
+🐞 MODE pressing=true title=disabled
+🐞 MODE pressing=false title=disabled
+🐞 MODE pressing=true title=disabled
+🐞 MODE pressing=false title=disabled
+🐞 MODE pressing=true title=disabled
+🐞 MODE pressing=false title=disabled
+🐞 MODE pressing=true title=disabled
+🐞 MODE gesture=long title=disabled enabled=true
+🐞 MODE long before=disabled document=home.screen
+🐞 MODE long after=btn active document=home.screen
+🐞 MODE state observed=btn active document=home.screen
+🐞 MODE frame title=btn active x=1118.0 y=967.0 width=110.0 height=40.0 enabled=true
+🐞 MODE pressing=false title=btn active
+<0x15bd05030> Gesture: System gesture gate timed out.
+🐞 MODE pressing=true title=btn active
+🐞 MODE pressing=false title=btn active
+🐞 MODE pressing=true title=btn active
+🐞 MODE pressing=false title=btn active
+🐞 MODE pressing=true title=btn active
+🐞 MODE pressing=false title=btn active
+🐞 MODE pressing=true title=btn active
+🐞 MODE pressing=false title=btn active
+🐞 MODE pressing=true title=btn active
+🐞 MODE pressing=false title=btn active
+🐞 MODE pressing=true title=btn active
+🐞 MODE pressing=false title=btn active
+🐞 MODE pressing=true title=btn active
+🐞 MODE pressing=false title=btn active
+🐞 MODE pressing=true title=btn active
+🐞 MODE pressing=false title=btn active

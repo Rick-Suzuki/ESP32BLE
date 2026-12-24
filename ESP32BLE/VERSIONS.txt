@@ -1127,6 +1127,12 @@ V66.71
 speech rec stops sounds forever - fixed
 261218 Fri 1623
 
+V66.72
+add a long-press shortcut to the main-screen mode button
+ESP iOS APP — MAIN SCREEN MODE BUTTON, IMMEDIATE LONG-PRESS ACTIVATION
+261224　Thu 2021
+
+V66.73
 
 
 

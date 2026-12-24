@@ -996,6 +996,7 @@ This command requires an ESP32 connection. Not all pins will work, it will depen
     @State var visibleBoxCount = 20
     @State var visibleGridDimensions: GridDimensions = functionKeyGridDimensions(for: 20)
     @State var mainGridButtonMode: MainGridButtonMode = .active
+    @State var rememberedMainGridButtonModes: [String: MainGridButtonMode] = [:]
     @State var isSpkRecEnabled = false
     @State var speechSubstitutionRules: [SpeechSubstitutionRule] = []
     @State var unmatchedSpeechText: String?
@@ -1236,6 +1237,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                 resetMIDIActivations()
             }
             .onChange(of: mainGridButtonMode) {
+                print("🐞 MODE state observed=\(mainGridButtonMode.title) document=\(selectedDocumentName)")
                 resetMIDIActivations()
             }
             .onChange(of: midiInputEnabled) {
@@ -3564,6 +3566,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             onResetBoxFontSize: resetBoxFontSize,
             onToggleSpeechRecognition: { isSpkRecEnabled.toggle() },
             onCycleMainGridButtonMode: cycleMainGridButtonMode,
+            onLongPressMainGridButtonMode: toggleMainGridButtonModeWithLongPress,
             onStopMedia: stopAllMainGridMedia,
             onAdvanceDisplayMode: advanceDisplayMode
         )
