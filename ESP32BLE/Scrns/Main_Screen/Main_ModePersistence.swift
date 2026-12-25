@@ -8,35 +8,21 @@ private enum MainScreenPersistedModeFiles {
 extension MainScreen {
 
     func cycleMainGridButtonMode() {
-        let modeBeforeCycling = mainGridButtonMode
-        print("🐞 MODE short before=\(modeBeforeCycling.title) document=\(selectedDocumentName)")
         setMainGridButtonMode(mainGridButtonMode.next())
-        print("🐞 MODE short after=\(mainGridButtonMode.title) document=\(selectedDocumentName)")
     }
 
     func toggleMainGridButtonModeWithLongPress() {
-        let modeBeforeLongPress = mainGridButtonMode
-        print("🐞 MODE long before=\(modeBeforeLongPress.title) document=\(selectedDocumentName)")
-
         if mainGridButtonMode == .disabled {
             setMainGridButtonMode(rememberedMainGridButtonModes[selectedDocumentName] ?? .active)
-            print("🐞 MODE long after=\(mainGridButtonMode.title) document=\(selectedDocumentName)")
             return
         }
 
         rememberedMainGridButtonModes[selectedDocumentName] = mainGridButtonMode
         setMainGridButtonMode(.disabled)
-        print("🐞 MODE long after=\(mainGridButtonMode.title) document=\(selectedDocumentName)")
     }
 
     private func setMainGridButtonMode(_ mode: MainGridButtonMode) {
         mainGridButtonMode = mode
-        if let longPressID = modeButtonTimingContext.longPressID,
-           longPressID == modeButtonTimingContext.pressID,
-           let pressStartedAt = modeButtonTimingContext.pressStartedAt {
-            let elapsed = modeButtonTimingContext.elapsedMilliseconds(since: pressStartedAt)
-            print("🐞 MODE TIMING T5 state-assigned press=\(longPressID.uuidString.prefix(8)) elapsed=\(modeButtonTimingContext.formattedMilliseconds(elapsed))ms")
-        }
         savePersistedMainGridButtonMode()
         if !mainGridButtonMode.speaksText {
             stopSpokenGridText()
