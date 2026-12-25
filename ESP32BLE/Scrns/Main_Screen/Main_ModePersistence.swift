@@ -31,6 +31,12 @@ extension MainScreen {
 
     private func setMainGridButtonMode(_ mode: MainGridButtonMode) {
         mainGridButtonMode = mode
+        if let longPressID = modeButtonTimingContext.longPressID,
+           longPressID == modeButtonTimingContext.pressID,
+           let pressStartedAt = modeButtonTimingContext.pressStartedAt {
+            let elapsed = modeButtonTimingContext.elapsedMilliseconds(since: pressStartedAt)
+            print("🐞 MODE TIMING T5 state-assigned press=\(longPressID.uuidString.prefix(8)) elapsed=\(modeButtonTimingContext.formattedMilliseconds(elapsed))ms")
+        }
         savePersistedMainGridButtonMode()
         if !mainGridButtonMode.speaksText {
             stopSpokenGridText()

@@ -996,6 +996,7 @@ This command requires an ESP32 connection. Not all pins will work, it will depen
     @State var visibleBoxCount = 20
     @State var visibleGridDimensions: GridDimensions = functionKeyGridDimensions(for: 20)
     @State var mainGridButtonMode: MainGridButtonMode = .active
+    @State var modeButtonTimingContext = MainModeButtonTimingContext()
     @State var rememberedMainGridButtonModes: [String: MainGridButtonMode] = [:]
     @State var isSpkRecEnabled = false
     @State var speechSubstitutionRules: [SpeechSubstitutionRule] = []
@@ -1238,6 +1239,15 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             }
             .onChange(of: mainGridButtonMode) {
                 print("🐞 MODE state observed=\(mainGridButtonMode.title) document=\(selectedDocumentName)")
+                if let longPressID = modeButtonTimingContext.longPressID,
+                   longPressID == modeButtonTimingContext.pressID,
+                   let pressStartedAt = modeButtonTimingContext.pressStartedAt {
+                    let elapsed = modeButtonTimingContext.elapsedMilliseconds(since: pressStartedAt)
+                    print("🐞 MODE TIMING T6 state-observed press=\(longPressID.uuidString.prefix(8)) elapsed=\(modeButtonTimingContext.formattedMilliseconds(elapsed))ms")
+                    modeButtonTimingContext.longPressID = nil
+                    modeButtonTimingContext.pressStartedAt = nil
+                    modeButtonTimingContext.pressID = nil
+                }
                 resetMIDIActivations()
             }
             .onChange(of: midiInputEnabled) {
@@ -3567,6 +3577,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             onToggleSpeechRecognition: { isSpkRecEnabled.toggle() },
             onCycleMainGridButtonMode: cycleMainGridButtonMode,
             onLongPressMainGridButtonMode: toggleMainGridButtonModeWithLongPress,
+            modeButtonTimingContext: modeButtonTimingContext,
             onStopMedia: stopAllMainGridMedia,
             onAdvanceDisplayMode: advanceDisplayMode
         )

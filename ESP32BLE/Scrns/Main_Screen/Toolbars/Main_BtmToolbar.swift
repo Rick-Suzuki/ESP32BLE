@@ -1,4 +1,28 @@
 import SwiftUI
+import Foundation
+import UIKit
+
+@MainActor
+final class MainModeButtonTimingContext {
+    var pressStartedAt: ContinuousClock.Instant?
+    var pressID: UUID?
+    var longPressID: UUID?
+
+    func elapsedMilliseconds(since start: ContinuousClock.Instant) -> Double {
+        let duration = start.duration(to: ContinuousClock().now)
+        return Double(duration.components.seconds) * 1_000
+            + Double(duration.components.attoseconds) / 1_000_000_000_000_000
+    }
+
+    func formattedMilliseconds(_ milliseconds: Double) -> String {
+        String(format: "%.1f", milliseconds)
+    }
+
+    func durationMilliseconds(_ duration: Duration) -> Double {
+        Double(duration.components.seconds) * 1_000
+            + Double(duration.components.attoseconds) / 1_000_000_000_000_000
+    }
+}
 
 enum MainGridButtonMode {
     case active
@@ -45,7 +69,7 @@ enum MainGridButtonMode {
         case .speechActive:
             return .speech
         case .speech:
-            return .disabled
+            return .active
         case .disabled:
             return .active
         }
@@ -69,6 +93,10 @@ enum MainGridButtonMode {
         }
     }
 }
+
+// MARK: - BM:🅱️ Long-press threshold: adjust this value
+// to change how quickly Disabled toggles.
+private let mainModeButtonLongPressThreshold: Duration = .milliseconds(200)
 
 struct MainTransportStatusIndicator: View {
     let outputMode: OutputMode
@@ -293,6 +321,7 @@ struct MainScreenBottomBar: View {
     let onToggleSpeechRecognition: () -> Void
     let onCycleMainGridButtonMode: () -> Void
     let onLongPressMainGridButtonMode: () -> Void
+    let modeButtonTimingContext: MainModeButtonTimingContext
     let onStopMedia: () -> Void
     let onAdvanceDisplayMode: () -> Void
 	@GestureState private var modeButtonIsPressing = false
@@ -614,6 +643,293 @@ struct MainScreenBottomBar: View {
         .opacity(isEnabled ? 1 : 0.35)
     }
 
+@MainActor
+private final class MainModeButtonUIKitControl: UIControl {
+    private var pressStartedAt: ContinuousClock.Instant?
+    private var pressIsActive = false
+    private var pressIsValid = false
+    private var initialTouchLocation = CGPoint.zero
+    private var thresholdTask: Task<Void, Never>?
+    private var pressID = UUID()
+    private var longActivated = false
+    private var currentTitle = ""
+    private var shortPressAction: () -> Void = {}
+    private var longPressAction: () -> Void = {}
+    private let timingContext: MainModeButtonTimingContext
+
+    init(timingContext: MainModeButtonTimingContext) {
+        self.timingContext = timingContext
+        super.init(frame: .zero)
+        backgroundColor = .clear
+        isOpaque = false
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+    }
+
+    required init?(coder: NSCoder) {
+        return nil
+    }
+
+    func update(
+        title: String,
+        isEnabled: Bool,
+        scenePhase: ScenePhase,
+        shortPressAction: @escaping () -> Void,
+        longPressAction: @escaping () -> Void
+    ) {
+        currentTitle = title
+        self.shortPressAction = shortPressAction
+        self.longPressAction = longPressAction
+        accessibilityLabel = title
+        accessibilityTraits = isEnabled ? .button : [.button, .notEnabled]
+
+        if !isEnabled {
+            cancelPress(reason: "disabled")
+        } else if scenePhase != .active {
+            cancelPress(reason: "scene-inactive")
+        }
+
+        if self.isEnabled != isEnabled {
+            self.isEnabled = isEnabled
+        }
+    }
+
+    override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+        guard isEnabled else {
+            return false
+        }
+
+        thresholdTask?.cancel()
+
+        let clock = ContinuousClock()
+        let pressStart = clock.now
+        let newPressID = UUID()
+
+        pressStartedAt = pressStart
+        pressIsActive = true
+        pressIsValid = true
+        initialTouchLocation = touch.location(in: self)
+        pressID = newPressID
+        longActivated = false
+
+        timingContext.pressStartedAt = pressStart
+        timingContext.pressID = newPressID
+        timingContext.longPressID = nil
+
+        let thresholdMilliseconds = timingContext.durationMilliseconds(mainModeButtonLongPressThreshold)
+        print("🐞 MODE UIKIT touch-down press=\(newPressID.uuidString.prefix(8)) threshold=\(timingContext.formattedMilliseconds(thresholdMilliseconds))ms")
+
+        let deadline = pressStart.advanced(by: mainModeButtonLongPressThreshold)
+        thresholdTask = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(until: deadline, clock: clock)
+            } catch {
+                return
+            }
+
+            guard let self else { return }
+            guard !Task.isCancelled,
+                  self.pressIsActive,
+                  self.pressIsValid,
+                  self.pressID == newPressID,
+                  self.isEnabled,
+                  !self.longActivated else {
+                return
+            }
+
+            self.longActivated = true
+            self.timingContext.longPressID = newPressID
+
+            let elapsed = self.elapsedMilliseconds(from: pressStart, to: ContinuousClock().now)
+            let threshold = self.timingContext.durationMilliseconds(mainModeButtonLongPressThreshold)
+            print("🐞 MODE UIKIT long-trigger press=\(newPressID.uuidString.prefix(8)) elapsed=\(self.timingContext.formattedMilliseconds(elapsed))ms lateness=\(self.timingContext.formattedMilliseconds(elapsed - threshold))ms")
+            print("🐞 MODE gesture=long title=\(self.currentTitle) enabled=\(self.isEnabled)")
+            self.longPressAction()
+        }
+
+        return true
+    }
+
+    override func continueTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+        guard pressIsActive, pressIsValid else {
+            return true
+        }
+
+        let location = touch.location(in: self)
+        let movement = hypot(
+            location.x - initialTouchLocation.x,
+            location.y - initialTouchLocation.y
+        )
+
+        if movement > 10 {
+            cancelPress(reason: "movement")
+        }
+
+        return true
+    }
+
+    override func endTracking(_ touch: UITouch?, with event: UIEvent?) {
+        defer {
+            super.endTracking(touch, with: event)
+        }
+
+        guard let startedAt = pressStartedAt, pressIsActive else {
+            return
+        }
+
+        let releaseTime = ContinuousClock().now
+        let releaseID = pressID
+        let elapsed = elapsedMilliseconds(from: startedAt, to: releaseTime)
+        let threshold = timingContext.durationMilliseconds(mainModeButtonLongPressThreshold)
+        let elapsedText = timingContext.formattedMilliseconds(elapsed)
+        let thresholdText = timingContext.formattedMilliseconds(threshold)
+
+        guard let touch else {
+            cancelPress(reason: "missing-touch")
+            return
+        }
+
+        guard bounds.contains(touch.location(in: self)) else {
+            cancelPress(reason: "touch-up-outside")
+            return
+        }
+
+        guard pressIsValid else {
+            cancelPress(reason: "invalid")
+            return
+        }
+
+        if longActivated {
+            print("🐞 MODE UIKIT touch-up press=\(releaseID.uuidString.prefix(8)) elapsed=\(elapsedText)ms threshold=\(thresholdText)ms classification=long-already-activated")
+            finishPress(keepTimingContext: true)
+            return
+        }
+
+        if elapsed >= threshold {
+            longActivated = true
+            timingContext.longPressID = releaseID
+            print("🐞 MODE UIKIT touch-up press=\(releaseID.uuidString.prefix(8)) elapsed=\(elapsedText)ms threshold=\(thresholdText)ms classification=long-release-fallback")
+            print("🐞 MODE UIKIT long-trigger press=\(releaseID.uuidString.prefix(8)) elapsed=\(elapsedText)ms lateness=\(timingContext.formattedMilliseconds(elapsed - threshold))ms")
+            print("🐞 MODE gesture=long title=\(currentTitle) enabled=\(isEnabled)")
+            finishPress(keepTimingContext: true)
+            longPressAction()
+        } else {
+            print("🐞 MODE UIKIT touch-up press=\(releaseID.uuidString.prefix(8)) elapsed=\(elapsedText)ms threshold=\(thresholdText)ms classification=short")
+            print("🐞 MODE gesture=short title=\(currentTitle) enabled=\(isEnabled)")
+            finishPress(keepTimingContext: false)
+            shortPressAction()
+        }
+    }
+
+    override func cancelTracking(with event: UIEvent?) {
+        cancelPress(reason: "cancelTracking")
+        super.cancelTracking(with: event)
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        cancelPress(reason: "touchesCancelled")
+        super.touchesCancelled(touches, with: event)
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil {
+            cancelPress(reason: "view-dismantled")
+        }
+    }
+
+    override func accessibilityActivate() -> Bool {
+        guard isEnabled else {
+            return false
+        }
+
+        shortPressAction()
+        return true
+    }
+
+    func cancelPressForDismantling() {
+        cancelPress(reason: "view-dismantled")
+    }
+
+    private func cancelPress(reason: String) {
+        guard pressIsActive || pressStartedAt != nil else {
+            return
+        }
+
+        print("🐞 MODE UIKIT touch-cancel press=\(pressID.uuidString.prefix(8)) reason=\(reason)")
+        print("🐞 MODE gesture=cancelled title=\(currentTitle)")
+        thresholdTask?.cancel()
+        thresholdTask = nil
+        pressIsActive = false
+        pressIsValid = false
+        pressStartedAt = nil
+        longActivated = false
+        pressID = UUID()
+        timingContext.pressStartedAt = nil
+        timingContext.pressID = nil
+        timingContext.longPressID = nil
+    }
+
+    private func finishPress(keepTimingContext: Bool) {
+        thresholdTask?.cancel()
+        thresholdTask = nil
+        pressIsActive = false
+        pressIsValid = false
+        pressStartedAt = nil
+        pressID = UUID()
+
+        if !keepTimingContext {
+            timingContext.pressStartedAt = nil
+            timingContext.pressID = nil
+            timingContext.longPressID = nil
+        }
+    }
+
+    private func elapsedMilliseconds(
+        from start: ContinuousClock.Instant,
+        to end: ContinuousClock.Instant
+    ) -> Double {
+        let duration = start.duration(to: end)
+        return Double(duration.components.seconds) * 1_000
+            + Double(duration.components.attoseconds) / 1_000_000_000_000_000
+    }
+}
+
+private struct MainModeButtonUIKitRepresentable: UIViewRepresentable {
+    let title: String
+    let isEnabled: Bool
+    let scenePhase: ScenePhase
+    let timingContext: MainModeButtonTimingContext
+    let shortPressAction: () -> Void
+    let longPressAction: () -> Void
+
+    func makeUIView(context: Context) -> MainModeButtonUIKitControl {
+        let control = MainModeButtonUIKitControl(timingContext: timingContext)
+        control.update(
+            title: title,
+            isEnabled: isEnabled,
+            scenePhase: scenePhase,
+            shortPressAction: shortPressAction,
+            longPressAction: longPressAction
+        )
+        return control
+    }
+
+    func updateUIView(_ uiView: MainModeButtonUIKitControl, context: Context) {
+        uiView.update(
+            title: title,
+            isEnabled: isEnabled,
+            scenePhase: scenePhase,
+            shortPressAction: shortPressAction,
+            longPressAction: longPressAction
+        )
+    }
+
+    static func dismantleUIView(_ uiView: MainModeButtonUIKitControl, coordinator: ()) {
+        uiView.cancelPressForDismantling()
+    }
+}
+
     private func modeToggleButton(
         title: String,
         background: Color,
@@ -626,6 +942,67 @@ struct MainScreenBottomBar: View {
         shortPressAction: @escaping () -> Void,
         longPressAction: @escaping () -> Void
     ) -> some View {
+        ZStack {
+            Text(title)
+                .font(font)
+                .lineLimit(1)
+                .minimumScaleFactor(minimumScaleFactor)
+                .frame(maxWidth: .infinity, minHeight: buttonHeight)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+
+            MainModeButtonUIKitRepresentable(
+                title: title,
+                isEnabled: isEnabled,
+                scenePhase: modeButtonScenePhase,
+                timingContext: modeButtonTimingContext,
+                shortPressAction: shortPressAction,
+                longPressAction: longPressAction
+            )
+            .frame(maxWidth: .infinity, minHeight: buttonHeight, maxHeight: buttonHeight)
+        }
+        .frame(maxWidth: .infinity, minHeight: buttonHeight, maxHeight: buttonHeight)
+        .contentShape(.rect)
+        .accessibilityElement(children: .contain)
+        .disabled(!isEnabled)
+        .foregroundStyle(.white)
+        .background(title == "disabled" ? .red : background)
+        .overlay {
+            RoundedRectangle(cornerRadius: cornerRadius)
+                .stroke(border, lineWidth: 2)
+        }
+        .clipShape(.rect(cornerRadius: cornerRadius))
+        .opacity(isEnabled ? 0.7 : 0.35)
+        .background {
+            GeometryReader { geometry in
+                Color.clear.preference(
+                    key: MainModeButtonGeometryPreferenceKey.self,
+                    value: MainModeButtonGeometry(
+                        frame: geometry.frame(in: .global),
+                        title: title,
+                        isEnabled: isEnabled
+                    )
+                )
+            }
+        }
+    }
+
+    // MARK: - BM:🅱️ Temporary legacy DragGesture implementation.
+    // Retained for rollback during UIKit prototype testing.
+    private func legacyModeToggleButton(
+        title: String,
+        background: Color,
+        border: Color,
+        isEnabled: Bool = true,
+        buttonHeight: CGFloat = 50,
+        cornerRadius: CGFloat = 12,
+        font: Font = .body,
+        minimumScaleFactor: CGFloat = 0.7,
+        shortPressAction: @escaping () -> Void,
+        longPressAction: @escaping () -> Void
+    ) -> some View {
+        // MARK: - BM:XXX Long-press threshold: adjust this value to change how quickly Disabled toggles.
+        let modeButtonLongPressThreshold: Duration = .milliseconds(250)
         let pressGesture = DragGesture(minimumDistance: 0, coordinateSpace: .local)
             .updating($modeButtonIsPressing) { _, gestureState, _ in
                 gestureState = true
@@ -642,15 +1019,22 @@ struct MainScreenBottomBar: View {
                     modeButtonPressIsValid = true
                     modeButtonPressID = pressID
                     modeButtonLongActivated = false
+                    modeButtonTimingContext.pressStartedAt = pressStart
+                    modeButtonTimingContext.pressID = pressID
+                    modeButtonTimingContext.longPressID = nil
+                    print("🐞 MODE TIMING T0 press-start press=\(pressID.uuidString.prefix(8)) elapsed=0.0ms threshold=\(modeButtonTimingContext.formattedMilliseconds(modeButtonTimingContext.durationMilliseconds(modeButtonLongPressThreshold)))ms")
                     modeButtonThresholdTask?.cancel()
 
-                    let deadline = pressStart.advanced(by: .milliseconds(500))
+                    let deadline = pressStart.advanced(by: modeButtonLongPressThreshold)
                     modeButtonThresholdTask = Task { @MainActor in
+                        print("🐞 MODE TIMING T2 task-sleep press=\(pressID.uuidString.prefix(8)) elapsed=\(modeButtonTimingContext.formattedMilliseconds(modeButtonTimingContext.elapsedMilliseconds(since: pressStart)))ms")
                         do {
                             try await Task.sleep(until: deadline, clock: clock)
                         } catch {
                             return
                         }
+
+                        print("🐞 MODE TIMING T3 task-resumed press=\(pressID.uuidString.prefix(8)) elapsed=\(modeButtonTimingContext.formattedMilliseconds(modeButtonTimingContext.elapsedMilliseconds(since: pressStart)))ms")
 
                         guard !Task.isCancelled,
                               modeButtonPressID == pressID,
@@ -663,9 +1047,14 @@ struct MainScreenBottomBar: View {
 
                         modeButtonLongActivated = true
                         modeButtonThresholdTask = nil
+                        modeButtonTimingContext.longPressID = pressID
+                        let elapsedMilliseconds = modeButtonTimingContext.elapsedMilliseconds(since: pressStart)
+                        let thresholdMilliseconds = modeButtonTimingContext.durationMilliseconds(modeButtonLongPressThreshold)
+                        print("🐞 MODE TIMING T4 long-callback press=\(pressID.uuidString.prefix(8)) elapsed=\(modeButtonTimingContext.formattedMilliseconds(elapsedMilliseconds))ms lateness=\(modeButtonTimingContext.formattedMilliseconds(elapsedMilliseconds - thresholdMilliseconds))ms")
                         print("🐞 MODE gesture=long title=\(title) enabled=\(isEnabled)")
                         longPressAction()
                     }
+                    print("🐞 MODE TIMING T1 task-created press=\(pressID.uuidString.prefix(8)) elapsed=\(modeButtonTimingContext.formattedMilliseconds(modeButtonTimingContext.elapsedMilliseconds(since: pressStart)))ms")
                 }
 
                 guard modeButtonPressIsValid else { return }
@@ -679,8 +1068,23 @@ struct MainScreenBottomBar: View {
                 }
             }
             .onEnded { _ in
+                let releaseTime = ContinuousClock().now
+                let releasePressID = modeButtonPressID.uuidString.prefix(8)
+                let releaseElapsedMilliseconds = modeButtonPressStartedAt.map {
+                    let duration = $0.duration(to: releaseTime)
+                    return Double(duration.components.seconds) * 1_000
+                        + Double(duration.components.attoseconds) / 1_000_000_000_000_000
+                }
+                let releaseElapsedText = releaseElapsedMilliseconds.map {
+                    modeButtonTimingContext.formattedMilliseconds($0)
+                } ?? "unknown"
+                let releaseThresholdText = modeButtonTimingContext.formattedMilliseconds(
+                    modeButtonTimingContext.durationMilliseconds(modeButtonLongPressThreshold)
+                )
+
                 guard isEnabled,
                       let startedAt = modeButtonPressStartedAt else {
+                    print("🐞 MODE TIMING T7 gesture-ended press=\(releasePressID) elapsed=\(releaseElapsedText)ms threshold=\(releaseThresholdText)ms classification=unknown")
                     print("🐞 MODE gesture=cancelled title=\(title)")
                     resetModeButtonPress()
                     return
@@ -690,24 +1094,32 @@ struct MainScreenBottomBar: View {
                 modeButtonThresholdTask = nil
 
                 guard modeButtonPressIsValid else {
+                    print("🐞 MODE TIMING T7 gesture-ended press=\(releasePressID) elapsed=\(releaseElapsedText)ms threshold=\(releaseThresholdText)ms classification=invalid")
                     print("🐞 MODE gesture=cancelled title=\(title)")
                     resetModeButtonPress()
                     return
                 }
 
                 if modeButtonLongActivated {
+                    print("🐞 MODE TIMING T7 gesture-ended press=\(releasePressID) elapsed=\(releaseElapsedText)ms threshold=\(releaseThresholdText)ms classification=long-already-activated")
                     resetModeButtonPress()
                     return
                 }
 
                 let elapsed = startedAt.duration(to: ContinuousClock().now)
 
-                if elapsed >= .milliseconds(500) {
+                if elapsed >= modeButtonLongPressThreshold {
+                    print("🐞 MODE TIMING T7 gesture-ended press=\(releasePressID) elapsed=\(releaseElapsedText)ms threshold=\(releaseThresholdText)ms classification=long-release-fallback")
                     modeButtonLongActivated = true
+                    modeButtonTimingContext.longPressID = modeButtonPressID
+                    let elapsedMilliseconds = modeButtonTimingContext.elapsedMilliseconds(since: startedAt)
+                    let thresholdMilliseconds = modeButtonTimingContext.durationMilliseconds(modeButtonLongPressThreshold)
+                    print("🐞 MODE TIMING T4 long-callback press=\(modeButtonPressID.uuidString.prefix(8)) elapsed=\(modeButtonTimingContext.formattedMilliseconds(elapsedMilliseconds))ms lateness=\(modeButtonTimingContext.formattedMilliseconds(elapsedMilliseconds - thresholdMilliseconds))ms")
                     print("🐞 MODE gesture=long title=\(title) enabled=\(isEnabled)")
                     longPressAction()
                     resetModeButtonPress()
                 } else {
+                    print("🐞 MODE TIMING T7 gesture-ended press=\(releasePressID) elapsed=\(releaseElapsedText)ms threshold=\(releaseThresholdText)ms classification=short")
                     print("🐞 MODE gesture=short title=\(title) enabled=\(isEnabled)")
                     resetModeButtonPress()
                     shortPressAction()

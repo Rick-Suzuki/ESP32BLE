@@ -1,398 +1,436 @@
-READ-ONLY CODE PROBE REPORT
+READ-ONLY REPORT
 
-A. Exact current gesture implementation
+No files were edited. No diagnostics were added. No build was run.
 
-File:
+IMPORTANT CURRENT-SOURCE FINDING
 
-ESP32BLE/Scrns/Main_Screen/Toolbars/Main_BtmToolbar.swift
+The current source does not contain a 500 ms threshold.
 
-Function:
+Main_BtmToolbar.swift line 654 currently contains:
 
-modeToggleButton()
+modeButtonLongPressThreshold = .milliseconds(250)
 
-Current gesture:
+This is the only current threshold definition in the mode-button gesture. The earlier 500 ms value has already been changed in the working tree and was preserved.
+
+CONFIRMED SOURCE FACTS
+
+1. Existing event flow
+
+Main_Screen.swift:
+
+• iPad toolbar placement: lines 1453–1467
+• iPhone toolbar placement: lines 1482–1494
+• Bottom-bar construction: lines 3548–3584
+
+Main_BtmToolbar.swift:
+
+• MainScreenBottomBar: line 278
+• Bottom-bar ViewThatFits candidates: lines 329–352
+• Mode button call site: lines 541–554
+• modeToggleButton(): lines 641–800
+
+The mode button is a Text view, not a native SwiftUI Button.
+
+It uses:
 
 DragGesture(minimumDistance: 0, coordinateSpace: .local)
 
-Lines 619–659.
-
-The gesture is attached directly to the existing Text content shape at line 667:
+attached at line 765 with:
 
 .gesture(pressGesture, including: .all)
 
-There is no Button, TapGesture, LongPressGesture, highPriorityGesture, simultaneousGesture, timer, or asynchronous task in the current implementation.
+2. Initial press detection
 
-B. Current state and source locations
+The first valid DragGesture.onChanged callback is at lines 659–718.
 
-Lines 297–299:
+The press is initialized once when:
 
-@GestureState private var modeButtonIsPressing = false
-@State private var modeButtonPressStartedAt: ContinuousClock.Instant?
-@State private var modeButtonPressIsValid = false
+modeButtonPressStartedAt == nil
 
-Press-state diagnostics:
+At that point the code:
 
-Lines 335–337.
+• Creates a ContinuousClock.
+• Records clock.now.
+• Creates a UUID press token.
+• Marks the press valid.
+• Clears the long-activation flag.
+• Starts the threshold Task.
 
-Frame diagnostic:
+The timestamp is therefore the first delivered SwiftUI onChanged event, not the physical touch-down event.
 
-Lines 330–334 and 682–693.
+3. Release detection
 
-Gesture start and validation:
+DragGesture.onEnded is at lines 719–757.
 
-Lines 623–637.
+It:
 
-Release classification:
+• Cancels the threshold Task.
+• Rejects invalid presses.
+• Suppresses release actions after long activation.
+• Measures elapsed time from the first onChanged timestamp.
+• Uses the release-time fallback if the Task did not already activate.
 
-Lines 638–659.
+4. Movement cancellation
 
-Existing mode callbacks remain in:
+Movement is calculated at lines 711–716.
 
-Main_ModePersistence.swift
+Movement greater than 10 points:
 
-cycleMainGridButtonMode():
-Lines 10–15.
+• Marks the press invalid.
+• Cancels the Task.
+• Clears the Task reference.
+• Replaces the press UUID.
 
-toggleMainGridButtonModeWithLongPress():
-Lines 17–30.
+5. Threshold Task
 
-setMainGridButtonMode():
-Lines 32–38.
+The Task is created at line 678.
 
-C. Confirmed reason activation occurs on release
+It sleeps until an absolute deadline:
 
-The current long-press action is only called inside DragGesture.onEnded at lines 638–659.
+pressStart + modeButtonLongPressThreshold
 
-The code:
+The current guards verify:
 
-1. Records the start time during onChanged.
-2. Waits until onEnded.
-3. Measures elapsed time using ContinuousClock.
-4. Classifies the entire press after release.
-5. Calls longPressAction() only if elapsed is at least 500 milliseconds.
+• The Task is not cancelled.
+• The press token is current.
+• GestureState still reports pressing.
+• The press is valid.
+• The control remains enabled.
+• Long activation has not already happened.
 
-Therefore, the current implementation has no threshold callback and cannot change the mode while the finger remains down.
+The long action is invoked at line 704.
 
-The current visible mode remains unchanged during the hold because mainGridButtonMode is not mutated until onEnded invokes longPressAction().
+6. Press-state tracking and cancellation
 
-D. Current cancellation logic
+GestureState is updated at lines 322 and 656–658.
 
-The current implementation cancels a press by setting:
+Additional cancellation paths are:
 
-modeButtonPressIsValid = false
+• Scene becoming inactive: lines 366–370.
+• Control becoming disabled: lines 792–795.
+• View disappearance: lines 797–799.
+• Movement beyond 10 points.
+• Finger release.
 
-when movement exceeds 10 points.
+7. Enabled state
 
-At release, the gesture logs:
+The mode button receives:
 
-🐞 MODE gesture=cancelled title=...
+isEnabled: !isGridEditModeEnabled
 
-and clears:
+at line 545.
 
-• modeButtonPressStartedAt
-• modeButtonPressIsValid
+The title “disabled” is only a mode value. It does not disable the control.
 
-A press released before 500 milliseconds is classified as short.
+The SwiftUI .disabled modifier at line 771 is based on isEnabled, so grid-edit mode disables the control, but the Disabled mode remains interactive.
 
-A press held for 500 milliseconds or longer is classified as long.
+8. Gesture conflicts in the immediate hierarchy
 
-There is no explicit cancellation callback for:
+The relevant path is:
 
-• Application backgrounding.
-• View disappearance.
-• Main-screen replacement.
-• Document changes during the hold.
-• isEnabled changing during the hold.
+MainScreen
+ZStack
+VStack
 
-The current DragGesture.onEnded is the only completion path.
+  MainScreenToolbarContent
 
-E. Why short taps now work on iPad Pro
+  mainGridSection
 
-The short action is no longer dependent on:
+  displayModeButtonSection
 
-• Button activation.
-• TapGesture fallback.
-• ExclusiveGesture arbitration.
-• High-priority long-press recognition.
+    MainScreenBottomBar
 
-The same zero-distance DragGesture receives the initial touch and performs classification in one onEnded callback.
+      GeometryReader
 
-This avoids the two previous recognizer arrangements that failed to deliver short taps on iPad Pro.
+        ViewThatFits
 
-The working behavior that must be preserved is:
+          HStack
 
-• One recognizer.
-• Minimum distance of zero.
-• Short/long classification inside one completion path.
-• No competing Button or TapGesture.
-• Existing content shape and visible button bounds.
+            stopMediaButton
 
-F. Threshold-time activation options
+            modeToggleButton
 
-Option A: A LongPressGesture threshold callback
+            display-mode Button
 
-SwiftUI’s LongPressGesture recognizes at its minimum duration, but reintroducing it beside the working DragGesture would recreate the competing-recognizer design that previously failed on iPad Pro.
 
-Replacing the DragGesture with LongPressGesture plus a separate short-press mechanism would also return to the original design problem.
+The mode button itself has:
 
-A sequenced LongPressGesture and DragGesture would not naturally preserve ordinary short taps because the long-press stage must first fail before the sequence can complete.
+• One DragGesture.
+• One contentShape.
+• One accessibility action.
+• No TapGesture.
+• No LongPressGesture.
+• No simultaneousGesture.
+• No highPriorityGesture.
+• No native Button action.
 
-Conclusion:
+The surrounding bottom-toolbar code has Buttons for the stop-media and display-mode controls, but no gesture modifier was found on the relevant parent HStack, GeometryReader, ViewThatFits, or toolbar layout functions.
 
-Not recommended for this control.
+No ScrollView is in this toolbar path.
 
-Option B: A press-scoped cancellable Task
+The mode button’s gesture is attached to the Text view itself.
 
-This is the most compatible approach with the current unified gesture.
+9. Hit testing and overlays
 
-The existing DragGesture remains the only gesture. On the first onChanged event:
+The mode button uses:
 
-• Record a new press identifier.
-• Mark the press pending.
-• Start a cancellable Task sleeping until 500 milliseconds on ContinuousClock.
+• .contentShape(.rect) at line 764.
+• .gesture(..., including: .all) at line 765.
+• .disabled(!isEnabled) at line 771.
 
-When the task wakes:
+The visible frame is set by the surrounding toolbar and the mode-button width passed from ViewThatFits.
 
-• Check that it is not cancelled.
-• Check that its press identifier is still current.
-• Check that the press remains valid.
-• Check that longPressAction has not already run.
-• Mark the press as long-activated.
-• Invoke longPressAction() on the main actor.
+Relevant overlays in Main_Screen.swift include several conditional popup/editor layers. The diagnostic mask overlay explicitly uses .allowsHitTesting(false) at line 1506. Toast and operation-message overlays also use .allowsHitTesting(false).
 
-On release:
+The editor itself can be present while editing, but grid-edit mode disables this control.
 
-• Cancel the task.
-• If long activation already occurred, do nothing.
-• If the press was cancelled, do nothing.
-• Otherwise classify the press as short and invoke shortPressAction().
+No source evidence proves that an overlay is intercepting ordinary mode-button taps during normal operation.
 
-This preserves the working short-tap recognizer and does not add a second gesture recognizer.
+10. Layout branches
 
-Option C: A different single custom gesture
+MainScreen has separate iPad and iPhone placement branches:
 
-A custom gesture could potentially encode a press phase and threshold phase, but it would add complexity without improving the current DragGesture’s reliability.
+• iPad: lines 1453–1467.
+• iPhone: lines 1482–1494.
 
-Recommendation:
+MainScreenBottomBar uses ViewThatFits candidates:
 
-Use the current DragGesture plus one press-scoped cancellable Task, if threshold-time activation is required.
+• Normal: toggle width 110, lines 332–337.
+• Compact: iPad width 92, iPhone width 104, lines 339–344.
+• Narrow fallback: width 76, lines 346–351.
 
-G. Recommended approach and rationale
+Both iPads use the same iPad source branch. The actual ViewThatFits candidate can still vary with available width, orientation, split view, Stage Manager, or display configuration. The source does not identify which candidate each physical device selected.
 
-Recommended approach:
+11. Device and deployment conditions
 
-Keep the current zero-distance DragGesture and add a cancellable threshold Task scoped to each press.
+The active target is ESP32BLE.
 
-Reasons:
+Confirmed build settings:
 
-• Preserves the iPad Pro short-tap correction.
-• Does not reintroduce Button/TapGesture competition.
-• Uses the existing touch region and movement cancellation.
-• Can fire at approximately 0.5 seconds while still held.
-• Can be cancelled on release or movement.
-• Can use ContinuousClock for monotonic timing.
-• Can guarantee one action with an explicit per-press activation state.
-• Is compatible with the iOS 17.6 deployment target.
+• iOS deployment target: 17.6.
+• Targeted device family: iPhone and iPad.
+• Supported platforms: iPhoneOS and iPhoneSimulator.
 
-The Task should not be detached. It should inherit the main-actor context so the mode callback and state checks remain serialized with SwiftUI state.
+No device-model-specific branch or mode-button-specific OS condition was found.
 
-H. Required state
+The mode button does not use an iOS-version conditional gesture implementation.
 
-The smallest practical state would be:
+12. Current accessibility
 
-1. One cancellable Task for the current press.
-2. One press identifier or generation token.
-3. One Boolean indicating that the long action already fired.
-4. The existing valid/invalid press state.
+The mode button:
 
-Conceptually:
+• Adds the .isButton accessibility trait at line 766.
+• Provides an accessibilityAction at lines 767–770.
+• Accessibility activation invokes shortPressAction().
+• Does not invoke the long-press path through accessibility.
 
-• No active press: task nil, token inactive.
-• Pending press: task active, valid true, longActivated false.
-• Long press activated: task completed or cancelled, longActivated true.
-• Cancelled press: valid false, task cancelled.
+PLAUSIBLE EXPLANATIONS
 
-The longActivated flag is not a shared suppression flag between recognizers. It belongs to the single current gesture lifecycle and prevents the release handler from invoking shortPressAction after threshold activation.
+1. The 20 ms threshold is too close to ordinary tap duration
 
-I. Double-activation prevention
+At 20 ms, almost any real finger contact may exceed the threshold. The relevant comparison is the elapsed interval from SwiftUI’s first onChanged callback until onEnded or Task activation.
 
-At threshold time:
+A device can appear to distinguish taps differently because:
 
-• Set longActivated true before invoking longPressAction().
-• Cancel or clear the task.
-• Invoke longPressAction() once.
+• The finger contact duration differs.
+• Touch event delivery differs.
+• SwiftUI’s first onChanged is delivered at a different point in the touch sequence.
+• Main-thread scheduling differs around the release.
 
-At release:
+This is more plausible than the Task itself being inaccurate, because the existing measurements show Task callbacks approximately 21 ms after T0 on both devices.
 
-• Cancel any remaining task.
-• If longActivated is true, return without invoking shortPressAction().
-• If false and the press is valid, invoke shortPressAction() once.
+2. T0 is not physical touch-down
 
-A press identifier is useful because a cancelled Task may otherwise wake near the same time as a new press. The task must verify that its identifier still matches the current press before invoking the callback.
+The current code records T0 with ContinuousClock.now inside the first onChanged callback.
 
-J. View lifecycle and concurrency risks
+Therefore, the existing measurements exclude:
 
-The long callback changes mainGridButtonMode, which causes the main-screen view hierarchy to update and changes the button title.
+• Physical touch-down to SwiftUI gesture recognition.
+• UIKit hit testing.
+• Any recognizer arbitration before SwiftUI delivers onChanged.
+• Any event coalescing before the first callback.
 
-Potential risks:
+The two devices may have different physical-to-callback timing even when Task timing after T0 is identical.
 
-• The button view can be recomputed while the finger remains down.
-• The gesture can be recreated if view identity changes.
-• A task could outlive the specific view calculation unless it is cancelled.
-• A task from an old press could fire during a new press without a token check.
-• A task could fire after the view disappears unless explicitly cancelled.
-• ContinuousClock continues across system sleep, so background behavior must be considered.
+3. The visible response includes state/rendering latency
 
-Required safeguards:
+The prior logs show mode observation around 70 ms on iPad Air M2 and 109–119 ms on the older iPad Pro.
 
-• Cancel the task in the release path.
-• Cancel it when movement invalidates the press.
-• Cancel it when isEnabled becomes false.
-• Cancel it in onDisappear.
-• Check Task.isCancelled before acting.
-• Check the current press token.
-• Check longActivated before acting.
-• Keep all mode callback execution on the main actor.
+That measures SwiftUI state observation, not actual pixels being displayed. It does not establish that the Task fired late.
 
-Unresolved edge case:
+The perceived response can therefore be:
 
-If the application backgrounds while a press is held and the view remains alive, the task could reach its deadline unless the app lifecycle or scene phase cancels it. The current control has no scene-phase cancellation logic.
+physical touch or gesture delivery delay
+plus threshold timing
+plus main-actor state work
+plus SwiftUI observation/rendering delay.
 
-K. Minimal implementation plan
+4. Gesture arbitration remains possible but unconfirmed
 
-Only Main_BtmToolbar.swift should require changes.
+SwiftUI documents DragGesture’s minimumDistance as the movement threshold before the drag gesture succeeds. A value of zero removes the intended movement requirement.
 
-The existing DragGesture should remain the sole recognizer.
+It does not document that onChanged is a synchronous raw touch-down callback.
 
-Minimal changes inside modeToggleButton():
+The gesture modifier has lower precedence than gestures defined by the view. The inspected mode-button hierarchy does not show a competing gesture, but UIKit/system recognizers or conditional overlays may still affect event delivery at runtime.
 
-1. Add a cancellable current-press Task state.
-2. Add a press-generation token.
-3. Add a longActivated state.
-4. Start the Task on the first valid onChanged event.
-5. Sleep using ContinuousClock until the 500-millisecond deadline.
-6. Verify cancellation, token, enabled state, validity, and longActivated.
-7. Set longActivated before calling longPressAction().
-8. Cancel and clear the task on release.
-9. If longActivated is true, suppress the release action.
-10. If the press ended before the deadline, call shortPressAction().
-11. Cancel and invalidate on movement beyond the current 10-point threshold.
-12. Cancel on isEnabled becoming false.
-13. Cancel on view disappearance.
+UNVERIFIED HYPOTHESES
 
-No changes should be made to:
+• The older iPad Pro may deliver the first DragGesture.onChanged earlier or later relative to physical touch-down.
+• The older iPad Pro may deliver onEnded at a different point relative to physical finger release.
+• Touch sampling, event coalescing, or OS-level gesture arbitration may differ.
+• The perceived 250 ms response may be dominated by state observation or visual update latency rather than threshold-task latency.
+• A conditional overlay or device-specific window interaction may occasionally affect the mode button, although no direct source conflict was found.
+• At a 20 ms threshold, small timing differences may determine whether a press is classified as short or long.
 
-• Main_ModePersistence.swift
-• Main_Screen.swift
-• MainGridButtonMode.next()
-• Mode persistence
-• Speech recognition
-• Other toolbar buttons
-• Shared toggleButton
+WHAT THE EXISTING LOGS ESTABLISH
 
-L. Existing diagnostics
+They establish:
 
-The current diagnostics distinguish:
+• The threshold Task wakes close to the configured threshold relative to T0.
+• The long callback executes after the Task resumes.
+• SwiftUI observes the mode change later than the callback.
+• The mode logic is reached and works.
+• The Task is not obviously adding hundreds of milliseconds after T0.
 
-Press state:
+They do not establish:
 
-🐞 MODE pressing=true
-🐞 MODE pressing=false
+• Physical touch-down time.
+• Physical touch-up time.
+• UIKit hit-test time.
+• The exact first touch event that caused onChanged.
+• Whether SwiftUI coalesced or deferred earlier touch events.
+• Exact pixel-display timing.
 
-Completed short action:
+SHORT-PRESS MEASUREMENT
 
-🐞 MODE gesture=short ...
+The current onEnded already calculates:
 
-Completed long action:
+startedAt.duration(to: ContinuousClock().now)
 
-🐞 MODE gesture=long ...
+A temporary T7 log at the beginning of onEnded could safely report:
 
-Cancelled press:
+T7 = onEnded callback
+T7 minus T0 = callback-level press duration
 
-🐞 MODE gesture=cancelled ...
+That would directly show whether ordinary taps are lasting longer than the configured threshold from SwiftUI’s perspective.
 
-Frame:
+The existing DragGesture.Value also exposes a time property according to Apple’s current SwiftUI documentation. That value is a Date associated with the current drag event.
 
-🐞 MODE frame ...
+It could be recorded for comparison, but it should not replace ContinuousClock for the primary measurement because the current implementation uses a monotonic clock and Date is wall-clock based.
 
-Mode callbacks:
+The most useful minimal measurement would be:
 
-🐞 MODE short before=...
-🐞 MODE short after=...
-🐞 MODE long before=...
-🐞 MODE long after=...
-🐞 MODE state observed=...
+T0: first valid onChanged
+T7: onEnded
+elapsed: ContinuousClock duration from T0 to T7
+value.time: optional secondary event timestamp
 
-Recommended diagnostic adjustment for a future implementation:
+No high-frequency movement logging is needed.
 
-Keep the existing messages and emit gesture=long at threshold-time activation rather than at release.
+DIRECT TOUCH-DOWN OPTIONS
 
-A separate threshold diagnostic could be useful, but it is not required if gesture=long is emitted exactly when the Task fires.
+Option 1: Keep DragGesture
 
-No diagnostics were changed during this probe.
+Benefits:
 
-M. Regression safety
+• Smallest change.
+• Existing working behavior is preserved.
+• Existing movement cancellation and token logic remain.
+• No UIKit bridge or accessibility migration.
+• Same code path on iPhone and iPad.
 
-The recommended approach preserves:
+Limitations:
 
-• The unified zero-distance DragGesture.
-• Reliable short taps on iPad Pro.
-• Four-mode cycling.
-• Repeated short presses.
-• Long presses after short presses.
-• Short presses after long presses.
-• Disabled-mode interaction.
-• Grid-edit blocking.
-• Existing appearance and layout.
+• T0 remains a SwiftUI callback, not a raw touch-down.
+• SwiftUI event arbitration and delivery timing remain opaque.
+• It may not explain the physical-device difference without additional logging.
+
+This is the safest immediate option.
+
+Option 2: UIKit UIControl via UIViewRepresentable
+
+A custom UIControl can receive:
+
+• touchDown
+• touchUpInside
+• touchUpOutside
+• touchCancel
+• touchDragExit
+
+Benefits:
+
+• Explicit press-begin and release/cancellation events.
+• Straightforward movement and inside/outside tracking.
+• A long-press Task can begin at touchDown.
+• Accessibility can be supplied through UIControl properties.
+• Works on iPhone and iPad through one implementation.
+
+Risks and costs:
+
+• Requires a UIViewRepresentable bridge.
+• Requires careful coordination with SwiftUI layout and appearance.
+• Must preserve the current accessibility label, button trait, enabled state, and accessibility activation.
+• Must avoid putting a UIKit control over a SwiftUI control in a way that creates competing hit-test layers.
+• Must handle view updates without resetting an active press.
+• TouchDown is still UIKit event delivery, not a sensor-level timestamp.
+• Pointer, keyboard, VoiceOver, and indirect input behavior require explicit validation.
+
+This is the most maintainable UIKit alternative if SwiftUI timing is proven insufficient.
+
+Option 3: Custom UIView with touchesBegan/touchesMoved/touchesEnded/touchesCancelled
+
+Benefits:
+
+• Maximum control over the entire touch lifecycle.
+• Direct access to begin, move, end, and cancellation callbacks.
+• Precise movement and inside/outside handling.
+
+Risks and costs:
+
+• More code than UIControl.
+• Accessibility must be implemented manually.
+• Must manage responder behavior and event forwarding correctly.
+• Greater risk of changing interaction with neighboring toolbar controls.
+• More lifecycle and hit-testing edge cases.
+• No clear benefit over UIControl for this button.
+
+This should not be the first replacement option.
+
+RECOMMENDED NEXT EXPERIMENT
+
+Keep the current DragGesture unchanged and add only a low-volume T7 diagnostic inside onEnded:
+
+• Use the existing ContinuousClock start timestamp.
+• Report elapsed milliseconds from T0 to onEnded.
+• Include the press identifier.
+• Do not log movement events.
+• Do not change classification or action ordering.
+
+Test repeated presses at 20 ms, 250 ms, and a longer threshold on both devices.
+
+Interpretation:
+
+• If iPad Pro T7 values are consistently above the threshold for quick taps while Air values are below it, the difference is in effective gesture-delivery duration or physical interaction.
+• If T7 values are similar but the visible response differs, investigate state observation/rendering latency.
+• If T7 values are short but long activation still occurs, inspect Task cancellation/race behavior.
+• If T7 is missing or delayed, investigate gesture cancellation or parent/system arbitration.
+
+Only if this measurement shows that SwiftUI callback timing cannot provide a stable distinction should the next experiment be a UIKit UIControl prototype for this one button.
+
+REGRESSION SAFEGUARDS FOR ANY FUTURE CHANGE
+
+Any replacement must preserve:
+
+• The existing visible text, colors, dimensions, and layout.
+• The mode button’s enabled state based on grid-edit mode.
+• Short-press and long-press closures.
+• The three-mode short-press cycle.
+• Long-press Disabled and remembered-mode restoration.
+• Immediate long activation.
+• One action per physical interaction.
+• Movement cancellation.
+• Per-document persistence and speech cleanup.
 • Existing accessibility action.
-• Existing persistence and mode callbacks.
+• Independent behavior of the stop-media and display-mode buttons.
 
-The only intentional behavior change would be when the long callback executes:
-
-Current behavior:
-Long action executes on release after 0.5 seconds.
-
-Recommended behavior:
-Long action executes at approximately 0.5 seconds while the finger remains down.
-
-N. Recommended physical-device tests
-
-On iPad Pro and iPad Air M2:
-
-1. Touch and hold btn active for more than 0.5 seconds.
-2. Confirm the mode changes before release.
-3. Continue holding for another second.
-4. Confirm no second mode change occurs.
-5. Release and confirm no short action occurs.
-6. Tap and release before 0.5 seconds.
-7. Confirm exactly one short cycle.
-8. Repeat short taps rapidly.
-9. Long-press each active mode.
-10. Long-press Disabled to restore the remembered mode.
-11. Move more than the cancellation threshold and release.
-12. Confirm no mode change after cancellation.
-13. Enter grid-edit mode during a pending press.
-14. Confirm the pending long action is cancelled.
-15. Navigate away or background the app while holding.
-16. Confirm no stale action occurs afterward.
-17. Start a new press immediately after a cancelled press.
-18. Confirm the new press behaves independently.
-
-Final assessment
-
-Verified source behavior:
-
-• The current gesture is a single zero-distance DragGesture.
-• Timing starts in onChanged.
-• Classification occurs only in onEnded.
-• Long activation currently occurs on release because only onEnded calls longPressAction().
-• No asynchronous work is currently scheduled.
-• Short taps work because there is no competing tap/Button recognizer.
-• Movement cancellation exists at 10 points.
-• Existing mode logic is separate and functioning.
-
-Recommended change:
-
-Retain the current DragGesture and add one cancellable, press-scoped threshold Task with a per-press token and long-activation state.
-
-Do not reintroduce ExclusiveGesture, TapGesture, Button gesture competition, or a second recognizer.
+No implementation was performed during this probe.

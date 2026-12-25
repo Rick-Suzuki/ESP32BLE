@@ -9,46 +9,166 @@ No Previews JIT entry point found.
 Gave PreviewsInjection a chance to run and it returned, continuing with debug dylib.
 Looking for main entry point.
 Opening debug dylib with '@rpath/ESP32BLE.debug.dylib'
-Debug dylib handle: 0x748e1010
+Debug dylib handle: 0xb197f840
 No entry point found. Checking for alias.
 Calling provided entry point.
-Update the Info.plist: Support for all orientations will soon be required.
+#FactoryInstall Unable to query results, error: 5
+Unable to list voice folder
+Unable to list voice folder
+Unable to list voice folder
+🐞 MODE frame title=btn active x=1118.0 y=967.0 width=110.0 height=40.0 enabled=true
 [BLE-CONNECT-PROBE] 🐞 t=0.000s scan stop requested reason=stop() activePeripheralUUID=nil discoveredDeviceCount=0
-API MISUSE: <CBCentralManager: 0x1161b0200> can only accept this command while in the powered on state
+API MISUSE: <CBCentralManager: 0x3015f6d00> can only accept this command while in the powered on state
 [BLE-CONNECT-PROBE] 🐞 t=0.000s scanning stopped
 [BLE-CONNECT-PROBE] 🐞 t=0.000s state isConnected previous=false new=false activePeripheralUUID=nil attempt=0
-🐞 2026-12-16T05:50:39Z SETTINGS TOOLBAR MAIN TAP mode=files
-🐞 2026-12-16T05:50:39Z SETTINGS TOOLBAR MAIN ACTION INVOKED
-<0x1161cdf40> Touch: System gesture gate timed out.
-(lldb) bt 30
-* thread #1, queue = 'com.apple.main-thread', stop reason = EXC_BAD_ACCESS (code=2, address=0x16f96bfe8)
-	 frame #0: 0x000000018e287d44 libswiftCore.dylib`swift::SubstGenericParametersFromMetadata::buildDescriptorPath(swift::TargetContextDescriptor<swift::InProcess> const*, swift::Demangle::__runtime::Demangler&) const + 224
-	 frame #1: 0x000000018e287e10 libswiftCore.dylib`swift::SubstGenericParametersFromMetadata::buildDescriptorPath(swift::TargetContextDescriptor<swift::InProcess> const*, swift::Demangle::__runtime::Demangler&) const + 428
-	 frame #2: 0x000000018e287b30 libswiftCore.dylib`swift::SubstGenericParametersFromMetadata::setup() const + 272
-	 frame #3: 0x000000018e29983c libswiftCore.dylib`swift::SubstGenericParametersFromMetadata::getMetadata(unsigned int, unsigned int) const + 44
-	 frame #4: 0x000000018e29724c libswiftCore.dylib`(anonymous namespace)::DecodedMetadataBuilder::createGenericTypeParameterType(unsigned int, unsigned int) const + 76
-	 frame #5: 0x000000018e28f390 libswiftCore.dylib`swift::Demangle::__runtime::TypeDecoder<(anonymous namespace)::DecodedMetadataBuilder>::decodeMangledType(swift::Demangle::__runtime::Node*, unsigned int, bool) + 6968
-	 frame #6: 0x000000018e28d6a4 libswiftCore.dylib`swift_getTypeByMangledNodeImpl(swift::MetadataRequest, swift::Demangle::__runtime::Demangler&, swift::Demangle::__runtime::Node*, void const* const*, std::__1::function<void const* (unsigned int, unsigned int)>, std::__1::function<swift::TargetWitnessTable<swift::InProcess> const* (swift::TargetMetadata<swift::InProcess> const*, unsigned int)>) + 784
-	 frame #7: 0x000000018e28d218 libswiftCore.dylib`swift_getTypeByMangledNode + 336
-	 frame #8: 0x000000018e283f7c libswiftCore.dylib`swift_getTypeByMangledNameImpl(swift::MetadataRequest, __swift::__runtime::llvm::StringRef, void const* const*, std::__1::function<void const* (unsigned int, unsigned int)>, std::__1::function<swift::TargetWitnessTable<swift::InProcess> const* (swift::TargetMetadata<swift::InProcess> const*, unsigned int)>) + 1164
-	 frame #9: 0x000000018e283974 libswiftCore.dylib`swift_getTypeByMangledName + 336
-	 frame #10: 0x000000018e2852ac libswiftCore.dylib`swift::_checkGenericRequirements(__swift::__runtime::llvm::ArrayRef<swift::GenericParamDescriptor>, __swift::__runtime::llvm::ArrayRef<swift::TargetGenericRequirementDescriptor<swift::InProcess>>, __swift::__runtime::llvm::SmallVectorImpl<void const*>&, std::__1::function<void const* (unsigned int, unsigned int)>, std::__1::function<void const* (unsigned int, unsigned int)>, std::__1::function<swift::TargetWitnessTable<swift::InProcess> const* (swift::TargetMetadata<swift::InProcess> const*, unsigned int)>, swift::ConformanceExecutionContext*) + 2268
-	 frame #11: 0x000000018e28788c libswiftCore.dylib`checkInvertibleRequirements(swift::TargetMetadata<swift::InProcess> const*, swift::InvertibleProtocolSet) + 1220
-	 frame #12: 0x000000018e287280 libswiftCore.dylib`swift::_checkGenericRequirements(__swift::__runtime::llvm::ArrayRef<swift::GenericParamDescriptor>, __swift::__runtime::llvm::ArrayRef<swift::TargetGenericRequirementDescriptor<swift::InProcess>>, __swift::__runtime::llvm::SmallVectorImpl<void const*>&, std::__1::function<void const* (unsigned int, unsigned int)>, std::__1::function<void const* (unsigned int, unsigned int)>, std::__1::function<swift::TargetWitnessTable<swift::InProcess> const* (swift::TargetMetadata<swift::InProcess> const*, unsigned int)>, swift::ConformanceExecutionContext*) + 10416
-	 frame #13: 0x000000018e28be58 libswiftCore.dylib`_gatherGenericParameters(swift::TargetContextDescriptor<swift::InProcess> const*, __swift::__runtime::llvm::ArrayRef<swift::MetadataPackOrValue>, swift::TargetMetadata<swift::InProcess> const*, __swift::__runtime::llvm::SmallVectorImpl<unsigned int>&, __swift::__runtime::llvm::SmallVectorImpl<void const*>&, swift::Demangle::__runtime::Demangler&) + 2260
-	 frame #14: 0x000000018e28c2a0 libswiftCore.dylib`(anonymous namespace)::DecodedMetadataBuilder::createBoundGenericType(swift::TargetContextDescriptor<swift::InProcess> const*, __swift::__runtime::llvm::ArrayRef<swift::MetadataPackOrValue>, swift::MetadataPackOrValue) const + 264
-	 frame #15: 0x000000018e28fd98 libswiftCore.dylib`swift::Demangle::__runtime::TypeDecoder<(anonymous namespace)::DecodedMetadataBuilder>::decodeMangledType(swift::Demangle::__runtime::Node*, unsigned int, bool) + 9536
-	 frame #16: 0x000000018e2891a0 libswiftCore.dylib`swift::Demangle::__runtime::TypeDecoder<(anonymous namespace)::DecodedMetadataBuilder>::decodeGenericArgs(swift::Demangle::__runtime::Node*, unsigned int, __swift::__runtime::llvm::SmallVectorImpl<swift::MetadataPackOrValue>&) + 360
-	 frame #17: 0x000000018e28dbe8 libswiftCore.dylib`swift::Demangle::__runtime::TypeDecoder<(anonymous namespace)::DecodedMetadataBuilder>::decodeMangledType(swift::Demangle::__runtime::Node*, unsigned int, bool) + 912
-	 frame #18: 0x000000018e2891a0 libswiftCore.dylib`swift::Demangle::__runtime::TypeDecoder<(anonymous namespace)::DecodedMetadataBuilder>::decodeGenericArgs(swift::Demangle::__runtime::Node*, unsigned int, __swift::__runtime::llvm::SmallVectorImpl<swift::MetadataPackOrValue>&) + 360
-	 frame #19: 0x000000018e28dbe8 libswiftCore.dylib`swift::Demangle::__runtime::TypeDecoder<(anonymous namespace)::DecodedMetadataBuilder>::decodeMangledType(swift::Demangle::__runtime::Node*, unsigned int, bool) + 912
-	 frame #20: 0x000000018e2891a0 libswiftCore.dylib`swift::Demangle::__runtime::TypeDecoder<(anonymous namespace)::DecodedMetadataBuilder>::decodeGenericArgs(swift::Demangle::__runtime::Node*, unsigned int, __swift::__runtime::llvm::SmallVectorImpl<swift::MetadataPackOrValue>&) + 360
-	 frame #21: 0x000000018e28dbe8 libswiftCore.dylib`swift::Demangle::__runtime::TypeDecoder<(anonymous namespace)::DecodedMetadataBuilder>::decodeMangledType(swift::Demangle::__runtime::Node*, unsigned int, bool) + 912
-	 frame #22: 0x000000018e2891a0 libswiftCore.dylib`swift::Demangle::__runtime::TypeDecoder<(anonymous namespace)::DecodedMetadataBuilder>::decodeGenericArgs(swift::Demangle::__runtime::Node*, unsigned int, __swift::__runtime::llvm::SmallVectorImpl<swift::MetadataPackOrValue>&) + 360
-	 frame #23: 0x000000018e28dbe8 libswiftCore.dylib`swift::Demangle::__runtime::TypeDecoder<(anonymous namespace)::DecodedMetadataBuilder>::decodeMangledType(swift::Demangle::__runtime::Node*, unsigned int, bool) + 912
-	 frame #24: 0x000000018e2891a0 libswiftCore.dylib`swift::Demangle::__runtime::TypeDecoder<(anonymous namespace)::DecodedMetadataBuilder>::decodeGenericArgs(swift::Demangle::__runtime::Node*, unsigned int, __swift::__runtime::llvm::SmallVectorImpl<swift::MetadataPackOrValue>&) + 360
-	 frame #25: 0x000000018e28dbe8 libswiftCore.dylib`swift::Demangle::__runtime::TypeDecoder<(anonymous namespace)::DecodedMetadataBuilder>::decodeMangledType(swift::Demangle::__runtime::Node*, unsigned int, bool) + 912
-	 frame #26: 0x000000018e2891a0 libswiftCore.dylib`swift::Demangle::__runtime::TypeDecoder<(anonymous namespace)::DecodedMetadataBuilder>::decodeGenericArgs(swift::Demangle::__runtime::Node*, unsigned int, __swift::__runtime::llvm::SmallVectorImpl<swift::MetadataPackOrValue>&) + 360
-	 frame #27: 0x000000018e28dbe8 libswiftCore.dylib`swift::Demangle::__runtime::TypeDecoder<(anonymous namespace)::DecodedMetadataBuilder>::decodeMangledType(swift::Demangle::__runtime::Node*, unsigned int, bool) + 912
-	 frame #28: 0x000000018e2891a0 libswiftCore.dylib`swift::Demangle::__runtime::TypeDecoder<(anonymous namespace)::DecodedMetadataBuilder>::decodeGenericArgs(swift::Demangle::__runtime::Node*, unsigned int, __swift::__runtime::llvm::SmallVectorImpl<swift::MetadataPackOrValue>&) + 360
-	 frame #29: 0x000000018e28dbe8 libswiftCore.dylib`swift::Demangle::__runtime::TypeDecoder<(anonymous namespace)::DecodedMetadataBuilder>::decodeMangledType(swift::Demangle::__runtime::Node*, unsigned int, bool) + 912
+Unable to list voice folder
+Unable to list voice folder
+Unable to list voice folder
+[BLE-CONNECT-PROBE] 🐞 t=0.808s scan stop requested reason=stop() activePeripheralUUID=nil discoveredDeviceCount=0
+API MISUSE: <CBCentralManager: 0x3015f6d00> can only accept this command while in the powered on state
+[BLE-CONNECT-PROBE] 🐞 t=0.809s scanning stopped
+[BLE-CONNECT-PROBE] 🐞 t=0.809s state isConnected previous=false new=false activePeripheralUUID=nil attempt=0
+🐞 2026-12-24T23:42:49Z SETTINGS TOOLBAR MAIN TAP mode=files
+🐞 2026-12-24T23:42:49Z SETTINGS TOOLBAR MAIN ACTION INVOKED
+🐞 MODE TIMING T0 press-start press=53695EF8 elapsed=0.0ms threshold=250.0ms
+🐞 MODE TIMING T1 task-created press=53695EF8 elapsed=0.7ms
+🐞 MODE pressing=true title=btn active
+🐞 MODE TIMING T2 task-sleep press=53695EF8 elapsed=13.3ms
+🐞 MODE TIMING T7 gesture-ended press=53695EF8 elapsed=45.1ms threshold=250.0ms classification=short
+🐞 MODE gesture=short title=btn active enabled=true
+🐞 MODE short before=btn active document=VLC.screen
+🐞 MODE short after=spk/active document=VLC.screen
+🐞 MODE state observed=spk/active document=VLC.screen
+🐞 MODE frame title=spk/active x=1118.0 y=967.0 width=110.0 height=40.0 enabled=true
+🐞 MODE pressing=false title=spk/active
+🐞 MODE TIMING T0 press-start press=F7F38472 elapsed=0.0ms threshold=250.0ms
+🐞 MODE TIMING T1 task-created press=F7F38472 elapsed=0.5ms
+🐞 MODE pressing=true title=spk/active
+🐞 MODE TIMING T2 task-sleep press=F7F38472 elapsed=16.4ms
+🐞 MODE TIMING T7 gesture-ended press=F7F38472 elapsed=73.2ms threshold=250.0ms classification=short
+🐞 MODE gesture=short title=spk/active enabled=true
+🐞 MODE short before=spk/active document=VLC.screen
+🐞 MODE short after=speech document=VLC.screen
+🐞 MODE state observed=speech document=VLC.screen
+🐞 MODE frame title=speech x=1118.0 y=967.0 width=110.0 height=40.0 enabled=true
+🐞 MODE pressing=false title=speech
+🐞 MODE TIMING T0 press-start press=EC40F32B elapsed=0.0ms threshold=250.0ms
+🐞 MODE TIMING T1 task-created press=EC40F32B elapsed=0.5ms
+🐞 MODE pressing=true title=speech
+🐞 MODE TIMING T2 task-sleep press=EC40F32B elapsed=15.8ms
+🐞 MODE TIMING T7 gesture-ended press=EC40F32B elapsed=65.4ms threshold=250.0ms classification=short
+🐞 MODE gesture=short title=speech enabled=true
+🐞 MODE short before=speech document=VLC.screen
+🐞 MODE short after=btn active document=VLC.screen
+🐞 MODE state observed=btn active document=VLC.screen
+🐞 MODE frame title=btn active x=1118.0 y=967.0 width=110.0 height=40.0 enabled=true
+🐞 MODE pressing=false title=btn active
+🐞 MODE TIMING T0 press-start press=57FEC4B4 elapsed=0.0ms threshold=250.0ms
+🐞 MODE TIMING T1 task-created press=57FEC4B4 elapsed=0.3ms
+🐞 MODE pressing=true title=btn active
+🐞 MODE TIMING T2 task-sleep press=57FEC4B4 elapsed=9.7ms
+🐞 MODE TIMING T7 gesture-ended press=57FEC4B4 elapsed=57.0ms threshold=250.0ms classification=short
+🐞 MODE gesture=short title=btn active enabled=true
+🐞 MODE short before=btn active document=VLC.screen
+🐞 MODE short after=spk/active document=VLC.screen
+🐞 MODE state observed=spk/active document=VLC.screen
+🐞 MODE frame title=spk/active x=1118.0 y=967.0 width=110.0 height=40.0 enabled=true
+🐞 MODE pressing=false title=spk/active
+🐞 MODE TIMING T0 press-start press=211A34C9 elapsed=0.0ms threshold=250.0ms
+🐞 MODE TIMING T1 task-created press=211A34C9 elapsed=0.4ms
+🐞 MODE pressing=true title=spk/active
+🐞 MODE TIMING T2 task-sleep press=211A34C9 elapsed=12.1ms
+🐞 MODE TIMING T7 gesture-ended press=211A34C9 elapsed=84.1ms threshold=250.0ms classification=short
+🐞 MODE gesture=short title=spk/active enabled=true
+🐞 MODE short before=spk/active document=VLC.screen
+🐞 MODE short after=speech document=VLC.screen
+🐞 MODE state observed=speech document=VLC.screen
+🐞 MODE frame title=speech x=1118.0 y=967.0 width=110.0 height=40.0 enabled=true
+🐞 MODE pressing=false title=speech
+🐞 MODE TIMING T0 press-start press=5AD44257 elapsed=0.0ms threshold=250.0ms
+🐞 MODE TIMING T1 task-created press=5AD44257 elapsed=0.5ms
+🐞 MODE pressing=true title=speech
+🐞 MODE TIMING T2 task-sleep press=5AD44257 elapsed=12.7ms
+🐞 MODE TIMING T3 task-resumed press=5AD44257 elapsed=253.2ms
+🐞 MODE TIMING T4 long-callback press=5AD44257 elapsed=253.8ms lateness=3.8ms
+🐞 MODE gesture=long title=speech enabled=true
+🐞 MODE long before=speech document=VLC.screen
+🐞 MODE TIMING T5 state-assigned press=5AD44257 elapsed=254.8ms
+🐞 MODE long after=disabled document=VLC.screen
+🐞 MODE state observed=disabled document=VLC.screen
+🐞 MODE TIMING T6 state-observed press=5AD44257 elapsed=386.1ms
+🐞 MODE frame title=disabled x=1118.0 y=967.0 width=110.0 height=40.0 enabled=true
+<0x1170045f0> Gesture: System gesture gate timed out.
+🐞 MODE TIMING T7 gesture-ended press=5AD44257 elapsed=786.5ms threshold=250.0ms classification=long-already-activated
+🐞 MODE pressing=false title=disabled
+🐞 MODE TIMING T0 press-start press=A29C21BF elapsed=0.0ms threshold=250.0ms
+🐞 MODE TIMING T1 task-created press=A29C21BF elapsed=0.5ms
+🐞 MODE pressing=true title=disabled
+🐞 MODE TIMING T2 task-sleep press=A29C21BF elapsed=16.0ms
+🐞 MODE TIMING T7 gesture-ended press=A29C21BF elapsed=75.6ms threshold=250.0ms classification=short
+🐞 MODE gesture=short title=disabled enabled=true
+🐞 MODE short before=disabled document=VLC.screen
+🐞 MODE short after=btn active document=VLC.screen
+🐞 MODE state observed=btn active document=VLC.screen
+🐞 MODE frame title=btn active x=1118.0 y=967.0 width=110.0 height=40.0 enabled=true
+🐞 MODE pressing=false title=btn active
+🐞 MODE TIMING T0 press-start press=532DC1F0 elapsed=0.0ms threshold=250.0ms
+🐞 MODE TIMING T1 task-created press=532DC1F0 elapsed=0.8ms
+🐞 MODE pressing=true title=btn active
+🐞 MODE TIMING T2 task-sleep press=532DC1F0 elapsed=15.0ms
+🐞 MODE TIMING T7 gesture-ended press=532DC1F0 elapsed=102.6ms threshold=250.0ms classification=short
+🐞 MODE gesture=short title=btn active enabled=true
+🐞 MODE short before=btn active document=VLC.screen
+🐞 MODE short after=spk/active document=VLC.screen
+🐞 MODE state observed=spk/active document=VLC.screen
+🐞 MODE frame title=spk/active x=1118.0 y=967.0 width=110.0 height=40.0 enabled=true
+🐞 MODE pressing=false title=spk/active
+🐞 MODE TIMING T0 press-start press=6CE2E431 elapsed=0.0ms threshold=250.0ms
+🐞 MODE TIMING T1 task-created press=6CE2E431 elapsed=0.2ms
+🐞 MODE pressing=true title=spk/active
+🐞 MODE TIMING T2 task-sleep press=6CE2E431 elapsed=7.3ms
+🐞 MODE TIMING T7 gesture-ended press=6CE2E431 elapsed=96.0ms threshold=250.0ms classification=short
+🐞 MODE gesture=short title=spk/active enabled=true
+🐞 MODE short before=spk/active document=VLC.screen
+🐞 MODE short after=speech document=VLC.screen
+🐞 MODE state observed=speech document=VLC.screen
+🐞 MODE frame title=speech x=1118.0 y=967.0 width=110.0 height=40.0 enabled=true
+🐞 MODE pressing=false title=speech
+🐞 MODE TIMING T0 press-start press=B15E9F46 elapsed=0.0ms threshold=250.0ms
+🐞 MODE TIMING T1 task-created press=B15E9F46 elapsed=0.6ms
+🐞 MODE pressing=true title=speech
+🐞 MODE TIMING T2 task-sleep press=B15E9F46 elapsed=9.4ms
+🐞 MODE TIMING T7 gesture-ended press=B15E9F46 elapsed=92.3ms threshold=250.0ms classification=short
+🐞 MODE gesture=short title=speech enabled=true
+🐞 MODE short before=speech document=VLC.screen
+🐞 MODE short after=btn active document=VLC.screen
+🐞 MODE state observed=btn active document=VLC.screen
+🐞 MODE frame title=btn active x=1118.0 y=967.0 width=110.0 height=40.0 enabled=true
+🐞 MODE pressing=false title=btn active
+🐞 MODE TIMING T0 press-start press=8515A0B8 elapsed=0.0ms threshold=250.0ms
+🐞 MODE TIMING T1 task-created press=8515A0B8 elapsed=0.1ms
+🐞 MODE pressing=true title=btn active
+🐞 MODE TIMING T2 task-sleep press=8515A0B8 elapsed=4.0ms
+🐞 MODE TIMING T3 task-resumed press=8515A0B8 elapsed=266.5ms
+🐞 MODE TIMING T4 long-callback press=8515A0B8 elapsed=266.7ms lateness=16.7ms
+🐞 MODE gesture=long title=btn active enabled=true
+🐞 MODE long before=btn active document=VLC.screen
+🐞 MODE TIMING T5 state-assigned press=8515A0B8 elapsed=266.8ms
+🐞 MODE long after=disabled document=VLC.screen
+🐞 MODE state observed=disabled document=VLC.screen
+🐞 MODE TIMING T6 state-observed press=8515A0B8 elapsed=368.7ms
+🐞 MODE frame title=disabled x=1118.0 y=967.0 width=110.0 height=40.0 enabled=true
+🐞 MODE TIMING T7 gesture-ended press=8515A0B8 elapsed=743.8ms threshold=250.0ms classification=long-already-activated
+🐞 MODE pressing=false title=disabled
+<0x1170045f0> Gesture: System gesture gate timed out.
+🐞 MODE TIMING T0 press-start press=76D758A4 elapsed=0.0ms threshold=250.0ms
+🐞 MODE TIMING T1 task-created press=76D758A4 elapsed=0.4ms
+🐞 MODE pressing=true title=disabled
+🐞 MODE TIMING T2 task-sleep press=76D758A4 elapsed=12.2ms
+🐞 MODE TIMING T7 gesture-ended press=76D758A4 elapsed=61.1ms threshold=250.0ms classification=short
+🐞 MODE gesture=short title=disabled enabled=true
+🐞 MODE short before=disabled document=VLC.screen
+🐞 MODE short after=btn active document=VLC.screen
+🐞 MODE state observed=btn active document=VLC.screen
+🐞 MODE frame title=btn active x=1118.0 y=967.0 width=110.0 height=40.0 enabled=true
+🐞 MODE pressing=false title=btn active
