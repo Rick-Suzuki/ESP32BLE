@@ -1149,5 +1149,14 @@ GE 2.2C.1 — Actual document geometry investigation
 ## GE 2.2G — Independent section detection probe
 261226 Sat 1050
 
+V66.76
+GE 2.3B — Grid Editor Section Highlighting
+GE 2.4B — Group Movement and Dual Directional Highlighting
+GE 2.4D — Movement Safety Corrections
+261226 Sat 1618
+
+
+
+
 
 

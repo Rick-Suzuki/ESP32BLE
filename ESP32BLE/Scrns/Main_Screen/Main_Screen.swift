@@ -248,6 +248,18 @@ struct MainScreen: View {
     private let mainGridButtonCornerRadiusMaximum: CGFloat = 20
     private let mainGridButtonCornerRadiusMinimum: CGFloat = 5
     let mainGridButtonBorderWidth: CGFloat = 2
+
+    // MARK: - BM:🅱️ Grid Editor Outline Appearance
+    // These are the single authoritative settings for both directional source-group outlines.
+    // Change gridEditorOutlineColor to customize the outline without changing any Grid Editor controls.
+    private enum GridEditorOutlineAppearance {
+        // Color of both horizontal and vertical source-group outlines.
+        static let gridEditorOutlineColor: Color = .cyan
+        // Thickness of each source-group outline, in points.
+        static let gridEditorOutlineWidth: CGFloat = 4.0
+        // Corner radius of each source-group outline, in points.
+        static let gridEditorOutlineRadius: CGFloat = 5.0
+    }
   
 	// Easy-to-find spacing for the slot editor controls row.
     private let slotEditorButtonSpacing: CGFloat = 5
@@ -1393,6 +1405,9 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 			let maskBottomY = min(containerFrame.maxY, keyboardMinY)
             let maskHeight = max(0, maskBottomY - containerFrame.minY)
             let maskedScreenHeight = maskHeight + geometry.safeAreaInsets.top
+            let mainGridEditorValidation = mainGridActionMenuTarget.map {
+                gridEditorValidation(for: $0)
+            } ?? .unavailable
 
             ZStack(alignment: .top) {
                 VStack(spacing: 0) {
@@ -1522,12 +1537,19 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
                 mainGridOperationMessageOverlay(availableWidth: contentWidth)
 
+                mainGridSectionOutlineOverlay(
+                    target: mainGridActionMenuTarget,
+                    validation: mainGridEditorValidation,
+                    gridTopY: topContentInset + mainTopToolbarHeight + topToolbarToGridSpacing
+                )
+
                 mainGridActionMenuOverlay(
                     availableWidth: contentWidth,
                     availableHeight: geometry.size.height,
                     safeAreaInsets: geometry.safeAreaInsets,
                     gridTopY: topContentInset + mainTopToolbarHeight + topToolbarToGridSpacing,
-                    gridHeight: iPhoneGridHeight
+                    gridHeight: iPhoneGridHeight,
+                    validation: mainGridEditorValidation
                 )
 
             }
@@ -1908,19 +1930,124 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     }
 
     @ViewBuilder
+    private func mainGridSectionOutlineOverlay(
+        target: MainGridActionMenuTarget?,
+        validation: GridEditorValidationResult,
+        gridTopY: CGFloat
+    ) -> some View {
+        if mainGridActionMenuMode == .layout,
+           let target,
+           validation.horizontalOutlineBounds != nil || validation.verticalOutlineBounds != nil,
+           target.index >= 0,
+           target.index < visibleBoxCount,
+           target.gridDimensions.columns == visibleGridDimensions.columns,
+           target.gridDimensions.rows == visibleGridDimensions.rows,
+           let renderedTarget = mainGridRenderedActionMenuTargets[target.index],
+           renderedTarget.buttonFrame == target.buttonFrame,
+           renderedTarget.gridDimensions.columns == target.gridDimensions.columns,
+           renderedTarget.gridDimensions.rows == target.gridDimensions.rows,
+           let gridFrame = mainGridRenderedFrame,
+           gridFrame.width > 0,
+           gridFrame.height > 0 {
+            let columns = max(target.gridDimensions.columns, 1)
+            let rows = max(target.gridDimensions.rows, 1)
+            let spacing = mainGridButtonSpacing
+            let cellWidth = max(0, (gridFrame.width - (spacing * CGFloat(max(columns - 1, 0)))) / CGFloat(columns))
+            let cellHeight = max(0, (gridFrame.height - (spacing * CGFloat(max(rows - 1, 0)))) / CGFloat(rows))
+
+            Group {
+                if let bounds = validation.horizontalOutlineBounds {
+                    mainGridDirectionalOutline(
+                        bounds: bounds,
+                        gridTopY: gridTopY,
+                        cellWidth: cellWidth,
+                        cellHeight: cellHeight,
+                        spacing: spacing,
+                        gridColumns: columns,
+                        gridRows: rows
+                    )
+                }
+                if let bounds = validation.verticalOutlineBounds,
+                   bounds != validation.horizontalOutlineBounds {
+                    mainGridDirectionalOutline(
+                        bounds: bounds,
+                        gridTopY: gridTopY,
+                        cellWidth: cellWidth,
+                        cellHeight: cellHeight,
+                        spacing: spacing,
+                        gridColumns: columns,
+                        gridRows: rows
+                    )
+                }
+            }
+        }
+    }
+
+    private func mainGridDirectionalOutline(
+        bounds: GridEditorLogicalBounds,
+        gridTopY: CGFloat,
+        cellWidth: CGFloat,
+        cellHeight: CGFloat,
+        spacing: CGFloat,
+        gridColumns: Int,
+        gridRows: Int
+    ) -> some View {
+        // The logical rectangle covers every cell between its bounds, including blank cells.
+        let occupiedWidth = (cellWidth * CGFloat(bounds.maxColumn - bounds.minColumn + 1)) +
+            (spacing * CGFloat(max(bounds.maxColumn - bounds.minColumn, 0)))
+        let occupiedHeight = (cellHeight * CGFloat(bounds.maxRow - bounds.minRow + 1)) +
+            (spacing * CGFloat(max(bounds.maxRow - bounds.minRow, 0)))
+
+        // strokeBorder places the visible stroke centreline one half line width inside the frame.
+        // Internal boundaries are moved half a logical gap outward, then compensated for that inset.
+        // Outer grid boundaries remain at their existing positions and are never expanded outward.
+        let strokeInset = GridEditorOutlineAppearance.gridEditorOutlineWidth / 2
+        let horizontalGapOffset = spacing / 2 + strokeInset
+        let verticalGapOffset = spacing / 2 + strokeInset
+        let extendsLeft = bounds.minColumn > 0
+        let extendsRight = bounds.maxColumn < gridColumns - 1
+        let extendsTop = bounds.minRow > 0
+        let extendsBottom = bounds.maxRow < gridRows - 1
+
+        let originX = CGFloat(bounds.minColumn) * (cellWidth + spacing) -
+            (extendsLeft ? horizontalGapOffset : 0)
+        let originY = gridTopY + (CGFloat(bounds.minRow) * (cellHeight + spacing)) -
+            (extendsTop ? verticalGapOffset : 0)
+        let width = occupiedWidth +
+            (extendsLeft ? horizontalGapOffset : 0) +
+            (extendsRight ? horizontalGapOffset : 0)
+        let height = occupiedHeight +
+            (extendsTop ? verticalGapOffset : 0) +
+            (extendsBottom ? verticalGapOffset : 0)
+
+        return RoundedRectangle(cornerRadius: GridEditorOutlineAppearance.gridEditorOutlineRadius)
+            .strokeBorder(
+                GridEditorOutlineAppearance.gridEditorOutlineColor,
+                lineWidth: GridEditorOutlineAppearance.gridEditorOutlineWidth
+            )
+            .frame(width: width, height: height)
+            .position(
+                x: originX + (width / 2),
+                y: originY + (height / 2)
+            )
+            .allowsHitTesting(false)
+    }
+
+    @ViewBuilder
     private func mainGridActionMenuOverlay(
         availableWidth: CGFloat,
         availableHeight: CGFloat,
         safeAreaInsets: EdgeInsets,
         gridTopY: CGFloat,
-        gridHeight: CGFloat
+        gridHeight: CGFloat,
+        validation: GridEditorValidationResult
     ) -> some View {
         if let mainGridActionMenuTarget {
             let menuSize = MainGridEditActionMenu.Metrics.menuSize
             let menuCornerRadius = isPad ? MainGridEditActionMenu.Metrics.cornerRadius : mainGridButtonCornerRadius
             let isButtonOperationAvailable = mainGridActionMenuSelectionContainsButton(mainGridActionMenuTarget)
             let isPasteAvailable = canPasteMainGridActionMenuSelection(to: mainGridActionMenuTarget)
-            let gridEditorAvailability = gridEditorAvailability(for: mainGridActionMenuTarget)
+            let gridEditorAvailability = validation.availability
             let resolvedGridHeight = resolvedMainGridActionMenuBoundaryHeight(
                 gridTopY: gridTopY,
                 fallbackGridHeight: gridHeight
@@ -2130,7 +2257,9 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             gridDimensions: target.gridDimensions,
             selectedAnchorIndex: target.index,
             selectedDisplayName: resolvedDisplayName,
-            displayNames: displayNames
+            displayNames: displayNames,
+            horizontalSpacing: mainGridButtonSpacing,
+            verticalSpacing: mainGridButtonSpacing
         ) else {
             ge22ePrint("SELECTION document=\(selectedDocumentName) index=\(target.index) result=invalid-or-unresolved")
             return
@@ -2146,13 +2275,17 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     }
 
     private func gridEditorAvailability(for target: MainGridActionMenuTarget?) -> GridEditorAvailability {
+        gridEditorValidation(for: target).availability
+    }
+
+    private func gridEditorValidation(for target: MainGridActionMenuTarget?) -> GridEditorValidationResult {
         guard let target,
               target.index >= 0,
               target.index < visibleBoxCount else {
             return .unavailable
         }
 
-        return GridEditorAvailabilityValidator.availability(
+        return GridEditorAvailabilityValidator.validationResult(
             slotLines: currentFunctionKeySlotLines(),
             gridDimensions: target.gridDimensions,
             selectedAnchorIndex: target.index

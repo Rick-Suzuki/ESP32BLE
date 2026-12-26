@@ -1,269 +1,218 @@
-GE 2.3A read-only investigation complete.
+GE 2.4H.2B read-only investigation complete.
 
-No project source files were modified. No backups or Git commits were created.
+No production source files were modified. No backups or Git commits were created. Temporary harnesses were created only under /private/tmp.
 
-Current validator architecture
+Source locations:
 
-Main_GridLayoutValidation.swift:
+• Group representation: Main_GridLayoutValidation.swift:62-78
+• Rectangular component detection: Main_GridLayoutValidation.swift:1542-1615
+• Operation-group recognition: Main_GridLayoutValidation.swift:1012-1108
+• Deletion scope construction: Main_GridLayoutValidation.swift:1823-1990
+• Logical extent calculation: Main_GridLayoutValidation.swift:977-1010
+• Directional outline resolution: Main_GridLayoutValidation.swift:812-816
+• Overlay visibility guards: Main_Screen.swift:1933-1951
+• Outline frame calculation: Main_Screen.swift:1986-2033
+• Appearance constants:
+   • Color: Main_Screen.swift:257
+   • Thickness: Main_Screen.swift:259
+   • Corner radius: Main_Screen.swift:261
 
-• GridEditorAvailability: lines 3-34
-• diagnosticReport: lines 37-193
-• GridEditorAvailabilityValidator.availability: lines 285-404
-• parse: lines 406-476
-• horizontalSections: lines 517-565
-• verticalSections: lines 567-617
-• rectangularSections: lines 619-708
-• sourceScope: lines 852-898
-• footprints: lines 900-921
-• canDelete: lines 923-947
-• canDuplicate: lines 949-981
-• canExchange: lines 983-1066
+Japanese screen result
 
-The validator currently represents:
+The actual Japanese document was not available in the workspace, so I used a clearly identified synthetic 20-by-20 grid containing 400 distinct single-cell buttons.
 
-• Repeated horizontal sections as GridSection row ranges.
-• Repeated vertical sections as GridSection column ranges.
-• Blank-separated groups as RectangularSection bounds plus footprint anchors.
-• Complete-grid fallback as the full logical grid range.
-• Directional operation areas as OperationScope row and column ranges.
+For a center selection:
 
-Rectangular section detection is active
+• Horizontal group: 20 buttons
+• Horizontal bounds: row 10, columns 0...19
+• Vertical group: 20 buttons
+• Vertical bounds: rows 0...19, column 10
 
-availability calls all three detectors:
+Edge selections also produced full-width and full-height groups. No grid-size limit, singleton rejection, or rectangular-section failure prevented recognition.
 
-• horizontalSections
-• verticalSections
-• rectangularSections
+Therefore, the reported Japanese problem is not caused by group recognition.
 
-The rectangular results are passed directly into sourceScope for both row and column operations.
+The renderer should receive valid bounds for both outlines. The outline code also uses valid dimensions:
 
-There is no later filter in availability that discards accepted rectangular sections.
+• 4-point stroke
+• 5-point corner radius
+• Color.cyan
+• No fill
+• No shadow
+• allowsHitTesting(false)
 
-sourceScope selects:
+The stroke width is passed unchanged to strokeBorder at Main_Screen.swift:2026.
 
-• Vertical section columns for row operations, when available.
-• Horizontal section rows for column operations, when available.
-• Otherwise, the selected rectangular section bounds.
-• Otherwise, complete-grid bounds.
+The Japanese outline failure is therefore unresolved without live geometry diagnostics. The likely suppression point is one of the overlay guards at Main_Screen.swift:1933-1951:
 
-Therefore, the current validator can expose the active section geometry, but it does not currently return that geometry in GridEditorAvailability.
+• Grid Editor mode is not .layout
+• Target dimensions differ from visibleGridDimensions
+• Target frame differs from the rendered target frame
+• No rendered target exists for the selected anchor
+• No rendered grid frame exists
+• Rendered grid frame has zero dimensions
 
-Important directional difference
+The current diagnostics do not report which of these guards failed. The required live diagnostic should log:
 
-The selected button can have different directional parent scopes.
+• mainGridActionMenuMode
+• target index
+• target grid dimensions
+• visible grid dimensions
+• target button frame
+• rendered target button frame
+• rendered grid frame
+• horizontal and vertical validation bounds
+• final overlay guard result
 
-AI lower-left section:
+There is no evidence that the 4-point stroke is being scaled down or suppressed by small cell dimensions. The renderer has no conditional stroke-width reduction.
 
-Rows 3...10, columns 0...1.
+Grid-size comparison
 
-Both row and column operations use this same rectangular parent. A single outline is unambiguous.
+Synthetic fully occupied grids were tested at:
 
-AI central Xcode section:
+• 5x5
+• 8x8
+• 10x10
+• 14x6
+• 15x15
+• 19x19
+• 20x20
 
-Rows 3...10, columns 3...5.
+All centre and edge selections produced valid full logical row and column bounds.
 
-Both operation axes also use the same rectangular parent.
+No recognition threshold or grid-size-specific failure was found.
 
-Home upper section:
+Mathematical frame calculations remain finite for all tested sizes. Actual visual rendering was not tested by this harness.
 
-Repeated horizontal section:
-Rows 0...1, full width.
+Test Area result
 
-For column operations, this horizontal section restricts the scope to rows 0...1.
+The supplied Test Area document was not available, so the stated 8x8 geometry was reconstructed synthetically.
 
-For row operations, no matching vertical section exists, so the row scope uses the full grid width.
+For mod 0 at row 2, column 4:
 
-The existing accepted rectangular component is the entire Home grid because the Home grid is fully occupied. Consequently, a full rectangular-parent outline would surround the entire Home grid even though column operations are restricted to the upper horizontal section.
+Horizontal group:
 
-Home lower section behaves equivalently:
+• Members: mod 100 and mod 0
+• Occupied bounds: row 2, columns 3...4
+• Logical bounds: row 2, columns 3...4
 
-• Column operations are restricted to rows 2...5.
-• Row operations use the full grid width.
+Vertical group:
 
-This means a single outline around the complete rectangular component would be potentially misleading for Home.
+• Members: mod 0, sus off, blue C3 127
+• Occupied bounds: rows 2...7, column 4
+• Logical bounds: rows 0...7, column 4
 
-Test Area and fallback layouts
+The vertical result matches the reported appearance.
 
-When no repeated or rectangular section applies:
+The horizontal result does not reach columns 0...7.
 
-• sourceScope uses complete-grid fallback.
-• Row scope is the selected row band across the full grid width.
-• Column scope is the selected column band across the full grid height.
+Confirmed cause
 
-A fallback outline around the entire logical grid would accurately communicate that no independent section restriction exists, but it would not visually distinguish a subsection.
+The accepted 2x2 rectangular component containing:
 
-Recommended visual policy
+• mod 100
+• mod 0
+• sus on
+• sus off
 
-The cleanest policy is:
+is detected as:
 
-1. If one stable rectangular section governs both axes, outline that section.
+• Rows 2...3
+• Columns 3...4
 
-2. If a repeated horizontal section governs column operations but row operations use a wider scope, outline the repeated horizontal section and document that row operations may use the full row width.
+During horizontal deletion/source-group resolution, resolveDeletion starts with the selected rectangular section’s column range:
 
-3. If a repeated vertical section governs row operations but column operations use a wider scope, outline the repeated vertical section.
+Main_GridLayoutValidation.swift:1834-1845
 
-4. If horizontal and vertical parent sections conflict materially, do not silently imply a single common restriction. Either:
-   • use an axis-specific outline when the relevant operation direction is selected, or
-   • use a conservative full-grid outline.
+That produces a horizontal scope limited to columns 3...4. The resulting deletion plan is then converted directly into the horizontal operation group:
 
-This requires user approval because the proposed appearance currently specifies one outline, while the validator can have different row and column scopes.
+Main_GridLayoutValidation.swift:764-780 and 946-969
 
-Main-screen geometry
+Because operationGroup(from:) uses plan.bounds as logicalBounds, completeLogicalBounds cannot expand the horizontal outline beyond columns 3...4.
 
-Main_GridSection.swift calculates the logical-to-screen geometry.
+This is why the horizontal outline stops around mod 100 and mod 0.
 
-Relevant locations:
+The blue button at column 7 is not the direct obstruction. It is outside the selected rectangular component. The restriction is caused by the protected rectangular component boundary.
 
-• Grid dimensions and base cell sizes: lines 145-152
-• Button origin calculation: lines 348-362
-• Multi-width and multi-height frame calculation: lines 338-346
-• Rendered button frames: lines 186-203
-• Rendered grid frame callback: lines 242-251
+The vertical path differs. Its initial row range falls back to the complete grid because no applicable horizontal repeated section restricts it. Consequently, its logical extent expands to rows 0...7.
 
-The existing geometry is:
+Transposed symmetry test
 
-• Base cell width derived from available width and column spacing.
-• Base cell height derived from available height and row spacing.
-• Button origin derived from logical row and column.
-• Multi-cell button frame includes the internal spacing between cells.
+A transposed version of the synthetic Test Area geometry was executed.
 
-The main grid reports:
+The same pattern occurred:
 
-• Individual rendered button frames to MainScreen.
-• The rendered grid frame to MainScreen.
+• Horizontal operation group remained restricted by the selected rectangular component.
+• Vertical operation group expanded to the full grid height.
 
-Main_Screen.swift stores:
+This confirms an orientation-specific source-scope asymmetry, not an outline-frame asymmetry.
 
-• mainGridRenderedActionMenuTargets: line 1046
-• mainGridRenderedFrame: line 1048
+The asymmetry comes from deletion scope construction:
 
-The grid frame is captured by rememberRenderedMainGridFrame around lines 2226-2237.
+• Horizontal scopes can inherit rectangular-section columns.
+• Vertical scopes use horizontal repeated sections or the complete grid, without equivalent rectangular-row restriction.
 
-The existing geometry is sufficient for an outline. Individual button rendering does not need to change.
+Independent-section protection is therefore being applied more strongly to horizontal logical extent than vertical logical extent.
 
-Recommended outline placement
+Keypad regression
 
-The outline should be a sibling overlay of the main grid, not an overlay inside each button.
+The previously approved synthetic keypad test still passes:
 
-The most appropriate location is the main-screen layout surrounding mainGridSection, near the existing mainGridActionMenuOverlay call around lines 1525-1531.
+• Grid: 14 columns by 6 rows
+• Horizontal bounds: row 2, columns 0...13
+• Vertical bounds: rows 0...5, column 6
 
-The outline should:
+No regression was found.
 
-• Use the logical section bounds returned by the validator.
-• Convert those bounds using the same cell width, cell height and spacing values used by MainGridSection.
-• Be drawn above the grid and below the Grid Editor menu.
-• Use allowsHitTesting(false).
-• Avoid changing button frames or button rendering.
+Outline positioning
 
-The existing MainGridSection frame callback provides the grid dimensions needed for coordinate conversion.
+The GE 2.4H.2A positioning remains mathematically correct:
 
-Recommended exposed data
+• Internal boundaries expand by half the spacing.
+• StrokeBorder’s 2-point inset is compensated.
+• Outer grid edges are not expanded.
+• Horizontal and vertical adjustments are calculated independently in the renderer.
 
-The current private types cannot be consumed directly by MainScreen.
+The relevant calculations are Main_Screen.swift:2001-2021.
 
-A small read-only result should eventually expose:
+The current application uses one shared mainGridButtonSpacing value for both axes, so horizontal and vertical spacing are equal in the current layout implementation. No clipping or stroke-thickness defect was found in source inspection.
 
-• Section kind:
-   • rectangular
-   • repeated horizontal
-   • repeated vertical
-   • complete-grid fallback
-• Minimum and maximum logical rows.
-• Minimum and maximum logical columns.
-• Row operation scope.
-• Column operation scope.
-• Whether the scope is fallback or independently recognized.
+AI and Home implications
 
-The safest architecture is a combined validation result containing:
+The Test Area issue should not be fixed by removing rectangular-section protection globally.
 
-• Existing GridEditorAvailability.
-• Optional GridEditorSectionGeometry.
+That could regress:
 
-This avoids running a separate parser or section detector for the outline.
+• AI lower-left section protection
+• AI Xcode two-column deletion geometry
+• AI right-hand group boundaries
+• Home upper/lower section separation
+• Calculator’s restricted vertical group
 
-The existing availability call path is:
+The smallest safe correction would be to separate:
 
-Main_Screen.swift:2148-2159
-gridEditorAvailability(for:) calls GridEditorAvailabilityValidator.availability.
+• The protected parent section used for operation validation
+• The complete logical source-group extent used for highlighting
 
-The Grid Editor overlay receives the result around Main_Screen.swift:1923 and passes it to MainGridLayoutActionMenu.
+The horizontal source group could retain its two members and operation protection while its logical outline extent expands only when no complete footprint or independent-section boundary blocks that expansion.
 
-The outline should use the same combined result rather than independently reparsing the document.
+That correction requires explicit policy approval because expanding the Test Area outline across the protected rectangular component would make the displayed logical extent larger than the current operation source scope.
 
-Outline lifecycle
+Conclusions
 
-The outline should be rendered only when:
+A. Japanese missing outlines
 
-• mainGridActionMenuTarget is non-nil.
-• mainGridActionMenuMode is .layout.
+• Group recognition succeeds in the equivalent 20x20 geometry.
+• Valid full-row and full-column bounds are returned.
+• Stroke configuration is correct.
+• No confirmed rendering-size threshold exists.
+• Exact cause requires live overlay-guard diagnostics.
 
-It should be removed automatically when:
+B. Test Area restricted horizontal extent
 
-• The Grid Editor closes and mode returns to .actions.
-• mainGridActionMenuTarget becomes nil.
-• Edit mode ends.
-• The selected document changes.
-• The selected target changes.
-• The Grid Editor is dismissed.
+• Reproduced with synthetic geometry.
+• Confirmed cause is rectangular-section inheritance in horizontal deletion/source scope construction.
+• The horizontal logical bounds remain columns 3...4 because operationGroup(from:) preserves the deletion plan bounds.
+• The vertical path reaches rows 0...7 because it falls back to full-grid rows.
 
-The existing target and document lifecycle already provides the necessary invalidation points:
-
-• Grid Editor close is handled by the layout menu onClose closure.
-• Main action-menu dismissal clears mainGridActionMenuTarget.
-• Document changes clear rendered action-menu targets around Main_Screen.swift:1250-1260.
-• Geometry changes refresh rendered button and grid frames.
-
-No persistent outline state should be introduced.
-
-Recommended appearance
-
-• Stroke: cyan.
-• Thickness: approximately 1.5 to 2 points.
-• No fill.
-• No dimming.
-• No shadow required.
-• Rounded corners matching the existing grid corner-radius convention, or a small radius independent of button corners.
-• allowsHitTesting(false).
-
-A 2-point stroke should remain visible on both phones and iPads without obscuring button content. The outline should be inset by half the stroke width or drawn with strokeBorder.
-
-Potential implementation risks
-
-1. Home’s full occupied rectangle can be larger than the repeated section governing column operations.
-
-2. A single outline cannot perfectly describe different row and column scopes.
-
-3. The grid frame is local to MainGridSection and must be aligned with the root overlay using the existing gridTopY conversion.
-
-4. The outline must account for spacing between logical cells and multi-width or multi-height footprints.
-
-5. Repeated SwiftUI body evaluation should not repeatedly parse the document. The combined validation result should be calculated at the same refresh points as availability.
-
-6. Complete-grid fallback should not be mistaken for an independent section.
-
-Unresolved decisions requiring user approval
-
-1. For Home-like directional differences, should the outline represent:
-   • the recognized parent section,
-   • the current operation scope,
-   • or use axis-specific outlines?
-
-2. When complete-grid fallback is active, should the outline:
-   • surround the entire grid,
-   • or be omitted because no independent section exists?
-
-3. Should the outline include the internal spacing between logical cells, or tightly enclose the outer button frames?
-
-Recommended smallest implementation
-
-Modify only the availability-result exposure and MainScreen overlay placement:
-
-• Expose section geometry alongside the existing availability result.
-• Reuse the current validator section and scope resolution.
-• Add one non-interactive outline sibling overlay around the grid.
-• Gate it on Grid Editor presentation state.
-• Use existing grid frame, spacing and dimension data.
-• Leave MainGridSection button rendering unchanged.
-• Leave all operation validation and callbacks unchanged.
-
-No project source files were modified during this investigation. No Git commits were created.
+No operation availability was changed or investigated beyond the existing validation output. All eight Grid Editor operation handlers remain unchanged and nonfunctional.

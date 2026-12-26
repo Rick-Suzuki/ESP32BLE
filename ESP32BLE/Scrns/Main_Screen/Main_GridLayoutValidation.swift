@@ -33,13 +33,153 @@ struct GridEditorAvailability: Equatable {
     )
 }
 
+enum GridEditorSectionType: Equatable {
+    case rectangular
+    case repeatedHorizontal
+    case repeatedVertical
+    case completeGrid
+}
+
+struct GridEditorLogicalBounds: Equatable {
+    let minRow: Int
+    let maxRow: Int
+    let minColumn: Int
+    let maxColumn: Int
+}
+
+struct GridEditorSectionGeometry: Equatable {
+    let bounds: GridEditorLogicalBounds
+    let rowOperationScope: GridEditorLogicalBounds
+    let columnOperationScope: GridEditorLogicalBounds
+    let type: GridEditorSectionType
+}
+
+enum GridEditorOperationGroupOrientation: String, Equatable {
+    case horizontal
+    case vertical
+}
+
+struct GridEditorOperationGroup: Equatable {
+    let orientation: GridEditorOperationGroupOrientation
+    let selectedAnchor: Int
+    let memberFootprints: [GridEditorFootprintGeometry]
+    let occupiedBounds: GridEditorLogicalBounds
+    let logicalBounds: GridEditorLogicalBounds
+    let occupiedIndexes: [Int]
+    let logicalIndexes: [Int]
+    let parentSectionBounds: GridEditorLogicalBounds?
+
+    var bounds: GridEditorLogicalBounds {
+        logicalBounds
+    }
+
+    var memberAnchors: [Int] {
+        memberFootprints.map(\.anchor)
+    }
+}
+
+struct GridEditorDeletionPlan: Equatable {
+    let orientation: GridEditorOperationGroupOrientation
+    let selectedAnchor: Int
+    let bounds: GridEditorLogicalBounds
+    let memberFootprints: [GridEditorFootprintGeometry]
+    let affectedIndexes: [Int]
+    let parentSectionBounds: GridEditorLogicalBounds?
+    let obstructionFootprints: [GridEditorFootprintGeometry]
+
+    var memberAnchors: [Int] {
+        memberFootprints.map(\.anchor)
+    }
+}
+
+enum GridEditorMovementDirection: Equatable {
+    case up
+    case down
+    case left
+    case right
+}
+
+enum GridEditorMovementType: Equatable {
+    case translation
+    case exchange
+}
+
+struct GridEditorFootprintGeometry: Equatable {
+    let anchor: Int
+    let minRow: Int
+    let maxRow: Int
+    let minColumn: Int
+    let maxColumn: Int
+    let width: Int
+    let height: Int
+    let occupiedIndexes: [Int]
+}
+
+struct GridEditorMovementPlan: Equatable {
+    let direction: GridEditorMovementDirection
+    let type: GridEditorMovementType
+    let sourceFootprints: [GridEditorFootprintGeometry]
+    let translatedFootprints: [GridEditorFootprintGeometry]
+    let reverseTranslatedFootprints: [GridEditorFootprintGeometry]
+    let occupiedExchangeDestinationFootprints: [GridEditorFootprintGeometry]
+    let sourceBounds: GridEditorLogicalBounds
+    let destinationBounds: GridEditorLogicalBounds
+    let rowDelta: Int
+    let columnDelta: Int
+    let newlyOccupiedIndexes: [Int]
+}
+
+struct GridEditorOperationEffectGeometry: Equatable {
+    let moveUp: GridEditorMovementPlan?
+    let moveDown: GridEditorMovementPlan?
+    let moveLeft: GridEditorMovementPlan?
+    let moveRight: GridEditorMovementPlan?
+}
+
+struct GridEditorValidationResult: Equatable {
+    let availability: GridEditorAvailability
+    let sectionGeometry: GridEditorSectionGeometry?
+    let horizontalOperationGroup: GridEditorOperationGroup?
+    let verticalOperationGroup: GridEditorOperationGroup?
+    let deleteRowPlan: GridEditorDeletionPlan?
+    let deleteColumnPlan: GridEditorDeletionPlan?
+    let deleteRowReason: String
+    let deleteColumnReason: String
+    let operationEffects: GridEditorOperationEffectGeometry
+    let horizontalOutlineBounds: GridEditorLogicalBounds?
+    let verticalOutlineBounds: GridEditorLogicalBounds?
+    let outlineBounds: GridEditorLogicalBounds?
+
+    static let unavailable = GridEditorValidationResult(
+        availability: .unavailable,
+        sectionGeometry: nil,
+        horizontalOperationGroup: nil,
+        verticalOperationGroup: nil,
+        deleteRowPlan: nil,
+        deleteColumnPlan: nil,
+        deleteRowReason: "invalid selection or grid data",
+        deleteColumnReason: "invalid selection or grid data",
+        operationEffects: GridEditorOperationEffectGeometry(
+            moveUp: nil,
+            moveDown: nil,
+            moveLeft: nil,
+            moveRight: nil
+        ),
+        horizontalOutlineBounds: nil,
+        verticalOutlineBounds: nil,
+        outlineBounds: nil
+    )
+}
+
 extension GridEditorAvailabilityValidator {
     static func diagnosticReport(
         slotLines: [String],
         gridDimensions: GridDimensions,
         selectedAnchorIndex: Int,
         selectedDisplayName: String?,
-        displayNames: [Int: String]
+        displayNames: [Int: String],
+        horizontalSpacing: CGFloat? = nil,
+        verticalSpacing: CGFloat? = nil
     ) -> String? {
         guard let parsedGrid = parse(
             slotLines: slotLines,
@@ -52,11 +192,19 @@ extension GridEditorAvailabilityValidator {
         let horizontalSections = horizontalSections(in: parsedGrid, gridDimensions: gridDimensions)
         let verticalSections = verticalSections(in: parsedGrid, gridDimensions: gridDimensions)
         let rectangularSections = rectangularSections(in: parsedGrid, gridDimensions: gridDimensions)
-        let selectedRectangularSection = rectangularSections.first {
-            $0.minRow <= selected.minRow &&
-            $0.maxRow >= selected.maxRow &&
-            $0.minColumn <= selected.minColumn &&
-            $0.maxColumn >= selected.maxColumn
+        let selectedRectangularSection = protectedRectangularSection(
+            containing: selected,
+            rectangularSections: rectangularSections,
+            parsedGrid: parsedGrid,
+            gridDimensions: gridDimensions
+        )
+        let selectedParentSection = selectedRectangularSection.map {
+            GridEditorLogicalBounds(
+                minRow: $0.minRow,
+                maxRow: $0.maxRow,
+                minColumn: $0.minColumn,
+                maxColumn: $0.maxColumn
+            )
         }
         let rowSection = verticalSections
             .filter { $0.start <= selected.minColumn && $0.end >= selected.maxColumn }
@@ -82,11 +230,12 @@ extension GridEditorAvailabilityValidator {
             verticalSections: verticalSections,
             rectangularSections: rectangularSections
         )
-        let result = availability(
+        let validation = validationResult(
             slotLines: slotLines,
             gridDimensions: gridDimensions,
             selectedAnchorIndex: selectedAnchorIndex
         )
+        let result = validation.availability
 
         func name(for footprint: Footprint) -> String {
             displayNames[footprint.anchor] ?? "anchor \(footprint.anchor)"
@@ -119,51 +268,160 @@ extension GridEditorAvailabilityValidator {
             return "rows=\(scope.rows.lowerBound)...\(scope.rows.upperBound) columns=\(scope.columns.lowerBound)...\(scope.columns.upperBound)"
         }
 
-        func scopeFootprints(_ scope: OperationScope?) -> (included: [Footprint], crossing: [Footprint]) {
-            guard let scope else { return ([], []) }
-            let intersecting = parsedGrid.footprints.filter {
-                $0.minRow <= scope.rows.upperBound &&
-                $0.maxRow >= scope.rows.lowerBound &&
-                $0.minColumn <= scope.columns.upperBound &&
-                $0.maxColumn >= scope.columns.lowerBound
-            }
-            let crossing = intersecting.filter {
-                $0.minRow < scope.rows.lowerBound ||
-                $0.maxRow > scope.rows.upperBound ||
-                $0.minColumn < scope.columns.lowerBound ||
-                $0.maxColumn > scope.columns.upperBound
-            }
-            return (intersecting.filter { !crossing.contains($0) }, crossing)
+        func movementPlanText(_ plan: GridEditorMovementPlan) -> String {
+            let sourceAnchors = plan.sourceFootprints.map(\.anchor)
+            let translatedAnchors = plan.translatedFootprints.map(\.anchor)
+            let destinationAnchors = plan.occupiedExchangeDestinationFootprints.map(\.anchor)
+            let reverseAnchors = plan.reverseTranslatedFootprints.map(\.anchor)
+            return "direction=\(plan.direction) type=\(plan.type) source=\(sourceAnchors) destination=\(translatedAnchors) reverse=\(reverseAnchors) occupiedDestination=\(destinationAnchors) sourceBounds=rows=\(plan.sourceBounds.minRow)...\(plan.sourceBounds.maxRow) cols=\(plan.sourceBounds.minColumn)...\(plan.sourceBounds.maxColumn) destinationBounds=rows=\(plan.destinationBounds.minRow)...\(plan.destinationBounds.maxRow) cols=\(plan.destinationBounds.minColumn)...\(plan.destinationBounds.maxColumn) delta=(\(plan.rowDelta),\(plan.columnDelta)) newIndexes=\(plan.newlyOccupiedIndexes)"
         }
 
-        func anchorsText(_ footprints: [Footprint]) -> String {
-            footprints.map(footprintText).joined(separator: " | ")
+        func operationGroupText(_ group: GridEditorOperationGroup?) -> String {
+            guard let group else { return "none" }
+            let members = group.memberFootprints.map {
+                let name = displayNames[$0.anchor] ?? "anchor \($0.anchor)"
+                return "\($0.anchor):\(name) \($0.width)x\($0.height)"
+            }.joined(separator: " | ")
+            let parent = group.parentSectionBounds.map {
+                "rows=\($0.minRow)...\($0.maxRow) cols=\($0.minColumn)...\($0.maxColumn)"
+            } ?? "none"
+            let logicalBlanks = Set(group.logicalIndexes)
+                .subtracting(group.occupiedIndexes)
+                .sorted()
+            let leadingBlanks: [Int]
+            let trailingBlanks: [Int]
+            let internalBlanks: [Int]
+            switch group.orientation {
+            case .horizontal:
+                leadingBlanks = logicalBlanks.filter {
+                    ($0 % gridDimensions.columns) < group.occupiedBounds.minColumn
+                }
+                trailingBlanks = logicalBlanks.filter {
+                    ($0 % gridDimensions.columns) > group.occupiedBounds.maxColumn
+                }
+                internalBlanks = logicalBlanks.filter {
+                    let column = $0 % gridDimensions.columns
+                    return column >= group.occupiedBounds.minColumn &&
+                        column <= group.occupiedBounds.maxColumn
+                }
+            case .vertical:
+                leadingBlanks = logicalBlanks.filter {
+                    ($0 / gridDimensions.columns) < group.occupiedBounds.minRow
+                }
+                trailingBlanks = logicalBlanks.filter {
+                    ($0 / gridDimensions.columns) > group.occupiedBounds.maxRow
+                }
+                internalBlanks = logicalBlanks.filter {
+                    let row = $0 / gridDimensions.columns
+                    return row >= group.occupiedBounds.minRow &&
+                        row <= group.occupiedBounds.maxRow
+                }
+            }
+            return "orientation=\(group.orientation.rawValue) selected=\(group.selectedAnchor) members=\(members) occupiedBounds=rows=\(group.occupiedBounds.minRow)...\(group.occupiedBounds.maxRow) cols=\(group.occupiedBounds.minColumn)...\(group.occupiedBounds.maxColumn) logicalBounds=rows=\(group.logicalBounds.minRow)...\(group.logicalBounds.maxRow) cols=\(group.logicalBounds.minColumn)...\(group.logicalBounds.maxColumn) occupied=\(group.occupiedIndexes) logical=\(group.logicalIndexes) leadingBlanks=\(leadingBlanks) trailingBlanks=\(trailingBlanks) internalBlanks=\(internalBlanks) parent=\(parent)"
         }
 
-        func deletionReason(axis: OperationAxis, scope: OperationScope?, value: Bool) -> String {
-            let values = scopeFootprints(scope)
-            if !values.crossing.isEmpty {
-                return "rejected: crossing footprints=\(anchorsText(values.crossing))"
+        func deletionPlanText(_ plan: GridEditorDeletionPlan?) -> String {
+            guard let plan else { return "none" }
+            let members = plan.memberFootprints.map {
+                let name = displayNames[$0.anchor] ?? "anchor \($0.anchor)"
+                return "\($0.anchor):\(name) \($0.width)x\($0.height)"
+            }.joined(separator: " | ")
+            let obstructions = plan.obstructionFootprints.map(\.anchor)
+            return "orientation=\(plan.orientation.rawValue) selected=\(plan.selectedAnchor) members=\(members) bounds=rows=\(plan.bounds.minRow)...\(plan.bounds.maxRow) cols=\(plan.bounds.minColumn)...\(plan.bounds.maxColumn) affected=\(plan.affectedIndexes) obstructions=\(obstructions)"
+        }
+
+        func movementCandidateReason(
+            direction: GridEditorMovementDirection
+        ) -> String {
+            let rowDelta = direction == .up ? -1 : direction == .down ? 1 : 0
+            let columnDelta = direction == .left ? -1 : direction == .right ? 1 : 0
+            let primaryOrientation: GridEditorOperationGroupOrientation =
+                direction == .left || direction == .right ? .horizontal : .vertical
+            let secondaryOrientation: GridEditorOperationGroupOrientation =
+                primaryOrientation == .horizontal ? .vertical : .horizontal
+
+            func translationReason(
+                _ orientation: GridEditorOperationGroupOrientation
+            ) -> String {
+                guard let group = operationGroupFootprints(
+                    containing: selected,
+                    orientation: orientation,
+                    parsedGrid: parsedGrid
+                ) else {
+                    return "\(orientation.rawValue)=none(requires-two-footprints)"
+                }
+
+                guard let translated = translatedFootprints(
+                    group,
+                    rowDelta: rowDelta,
+                    columnDelta: columnDelta,
+                    columns: gridDimensions.columns,
+                    gridDimensions: gridDimensions
+                ) else {
+                    return "\(orientation.rawValue)=rejected(boundary-or-footprint-overflow)"
+                }
+
+                let sourceAnchors = Set(group.map(\.anchor))
+                let translatedIndexes = translated.flatMap {
+                    $0.indexes(columns: gridDimensions.columns)
+                }
+                var blockingAnchor: Int?
+                for index in translatedIndexes {
+                    if let occupiedAnchor = parsedGrid.occupancy[index],
+                       !sourceAnchors.contains(occupiedAnchor) {
+                        blockingAnchor = occupiedAnchor
+                        break
+                    }
+                }
+                if let blockingAnchor {
+                    return "\(orientation.rawValue)=rejected(blocked-by-anchor-\(blockingAnchor))"
+                }
+
+                return "\(orientation.rawValue)=valid"
             }
-            guard !values.included.isEmpty else {
-                return "rejected: no occupied footprints in scope"
+
+            guard let exchangeScope = (direction == .left || direction == .right
+                ? columnScope
+                : rowScope) else {
+                return "exchange=rejected(unresolved-scope)"
             }
-            let aligned: Bool
-            let compatibleSize: Bool
-            switch axis {
-            case .row:
-                aligned = Set(values.included.map { "\($0.minRow)...\($0.maxRow)" }).count == 1
-                compatibleSize = Set(values.included.map(\.shape.height)).count == 1
-            case .column:
-                aligned = Set(values.included.map { "\($0.minColumn)...\($0.maxColumn)" }).count == 1
-                compatibleSize = Set(values.included.map(\.shape.width)).count == 1
+            let exchangeReason: String
+            if let source = footprints(in: exchangeScope, parsedGrid: parsedGrid),
+               !source.isEmpty {
+                let destinationDeltaRows = rowDelta == 0 ? 0 : exchangeScope.rows.count * (rowDelta < 0 ? -1 : 1)
+                let destinationDeltaColumns = columnDelta == 0 ? 0 : exchangeScope.columns.count * (columnDelta < 0 ? -1 : 1)
+                if let destinationScope = translatedScope(
+                    exchangeScope,
+                    rowDelta: destinationDeltaRows,
+                    columnDelta: destinationDeltaColumns,
+                    gridDimensions: gridDimensions
+                ) {
+                    if let destination = footprints(in: destinationScope, parsedGrid: parsedGrid) {
+                        if destination.isEmpty {
+                            exchangeReason = "exchange=valid(blank-destination)"
+                        } else if compatibleExchange(
+                            source: source,
+                            destination: destination,
+                            sourceScope: exchangeScope,
+                            destinationScope: destinationScope,
+                            parsedGrid: parsedGrid,
+                            columns: gridDimensions.columns
+                        ) {
+                            exchangeReason = "exchange=valid(occupied-band)"
+                        } else {
+                            exchangeReason = "exchange=rejected(occupancy-or-footprint-compatibility)"
+                        }
+                    } else {
+                        exchangeReason = "exchange=rejected(crossing-footprint)"
+                    }
+                } else {
+                    exchangeReason = "exchange=rejected(grid-boundary)"
+                }
+            } else {
+                exchangeReason = "exchange=rejected(empty-or-crossing-source)"
             }
-            if value {
-                return "accepted: aligned boundaries and compatible perpendicular size"
-            }
-            if !aligned { return "rejected: operation boundaries do not align" }
-            if !compatibleSize { return "rejected: incompatible perpendicular footprint size" }
-            return "rejected by validator geometry checks"
+
+            return "\(translationReason(primaryOrientation)); \(translationReason(secondaryOrientation)); \(exchangeReason)"
         }
 
         var lines: [String] = []
@@ -176,20 +434,68 @@ extension GridEditorAvailabilityValidator {
         lines.append("verticalSections \(verticalSections.map { sectionText($0, axis: .column) })")
         lines.append("rectangularComponents \(rectangularComponentDiagnostics(in: parsedGrid, gridDimensions: gridDimensions, acceptedSections: rectangularSections).joined(separator: " | "))")
         lines.append("rectangularSections \(rectangularSections.map { "rows=\($0.minRow)...\($0.maxRow) columns=\($0.minColumn)...\($0.maxColumn) anchors=\($0.footprintAnchors)" })")
+        lines.append("horizontalOperationGroup \(operationGroupText(validation.horizontalOperationGroup))")
+        lines.append("verticalOperationGroup \(operationGroupText(validation.verticalOperationGroup))")
+        let movementHorizontalGroup = operationGroup(
+            containing: selected,
+            orientation: .horizontal,
+            parsedGrid: parsedGrid,
+            gridDimensions: gridDimensions,
+            parentSectionBounds: selectedParentSection
+        )
+        let movementVerticalGroup = operationGroup(
+            containing: selected,
+            orientation: .vertical,
+            parsedGrid: parsedGrid,
+            gridDimensions: gridDimensions,
+            parentSectionBounds: selectedParentSection
+        )
+        lines.append("GE-2.4H.2 SOURCE_GROUPS horizontal=\(operationGroupText(validation.horizontalOperationGroup)) vertical=\(operationGroupText(validation.verticalOperationGroup)) color=cyan")
+        lines.append("GE-2.4H.2A SOURCE_GROUPS horizontal=\(operationGroupText(validation.horizontalOperationGroup)) vertical=\(operationGroupText(validation.verticalOperationGroup))")
+        lines.append("GE-2.4H.2 MOVEMENT_GROUPS horizontal=\(operationGroupText(movementHorizontalGroup)) vertical=\(operationGroupText(movementVerticalGroup))")
+        lines.append("GE-2.4H.2 DELETION_GROUPS row=\(deletionPlanText(validation.deleteRowPlan)) column=\(deletionPlanText(validation.deleteColumnPlan))")
         let rowScopeSection = rowSection.map { sectionText($0, axis: .column) }
             ?? selectedRectangularSection.map { "rectangular rows=\($0.minRow)...\($0.maxRow) columns=\($0.minColumn)...\($0.maxColumn) anchors=\($0.footprintAnchors)" }
             ?? "complete-grid fallback"
         lines.append("rowScope \(scopeText(rowScope)) section=\(rowScopeSection)")
-        let rowValues = scopeFootprints(rowScope)
-        lines.append("DELETE_ROW included=\(anchorsText(rowValues.included)) crossing=\(anchorsText(rowValues.crossing)) result=\(result.canDeleteRow) reason=\(deletionReason(axis: .row, scope: rowScope, value: result.canDeleteRow))")
+        lines.append("GE-2.4H DELETE_ROW plan=\(deletionPlanText(validation.deleteRowPlan)) result=\(result.canDeleteRow) reason=\(validation.deleteRowReason)")
         let columnScopeSection = columnSection.map { sectionText($0, axis: .row) }
             ?? selectedRectangularSection.map { "rectangular rows=\($0.minRow)...\($0.maxRow) columns=\($0.minColumn)...\($0.maxColumn) anchors=\($0.footprintAnchors)" }
             ?? "complete-grid fallback"
         lines.append("columnScope \(scopeText(columnScope)) section=\(columnScopeSection)")
-        let columnValues = scopeFootprints(columnScope)
-        lines.append("DELETE_COLUMN included=\(anchorsText(columnValues.included)) crossing=\(anchorsText(columnValues.crossing)) result=\(result.canDeleteColumn) reason=\(deletionReason(axis: .column, scope: columnScope, value: result.canDeleteColumn))")
+        lines.append("GE-2.4H DELETE_COLUMN plan=\(deletionPlanText(validation.deleteColumnPlan)) result=\(result.canDeleteColumn) reason=\(validation.deleteColumnReason)")
+        let movementPlans: [(String, GridEditorMovementPlan?)] = [
+            ("MOVE_UP", validation.operationEffects.moveUp),
+            ("MOVE_DOWN", validation.operationEffects.moveDown),
+            ("MOVE_LEFT", validation.operationEffects.moveLeft),
+            ("MOVE_RIGHT", validation.operationEffects.moveRight)
+        ]
+        for (operation, plan) in movementPlans {
+            let planText = plan.map(movementPlanText) ?? "unavailable"
+            let direction: GridEditorMovementDirection = switch operation {
+            case "MOVE_UP": .up
+            case "MOVE_DOWN": .down
+            case "MOVE_LEFT": .left
+            default: .right
+            }
+            lines.append("\(operation) candidates=\(movementCandidateReason(direction: direction)) plan=\(planText)")
+        }
+        func outlineText(_ bounds: GridEditorLogicalBounds?) -> String {
+            guard let bounds else { return "none" }
+            return "rows=\(bounds.minRow)...\(bounds.maxRow) cols=\(bounds.minColumn)...\(bounds.maxColumn)"
+        }
+        lines.append("HORIZONTAL_OUTLINE bounds=\(outlineText(validation.horizontalOutlineBounds))")
+        lines.append("VERTICAL_OUTLINE bounds=\(outlineText(validation.verticalOutlineBounds))")
+        lines.append("GE-2.4H.2 OUTLINE horizontal=\(outlineText(validation.horizontalOutlineBounds)) vertical=\(outlineText(validation.verticalOutlineBounds)) color=cyan visible=\(validation.horizontalOutlineBounds != nil || validation.verticalOutlineBounds != nil)")
+        let horizontalGap = horizontalSpacing.map(String.init) ?? "unprovided"
+        let verticalGap = verticalSpacing.map(String.init) ?? "unprovided"
+        let protectedParentText = selectedParentSection.map {
+            "rows=\($0.minRow)...\($0.maxRow) cols=\($0.minColumn)...\($0.maxColumn)"
+        } ?? "none"
+        lines.append("GE-2.4H.2A SPACING horizontal=\(horizontalGap) vertical=\(verticalGap) internalOffsetHorizontal=\(horizontalSpacing.map { $0 / 2 } ?? 0) internalOffsetVertical=\(verticalSpacing.map { $0 / 2 } ?? 0) outerEdges=logical-grid-boundaries")
+        lines.append("GE-2.4H.2C GROUP_BOUNDARIES horizontal=\(operationGroupText(validation.horizontalOperationGroup)) vertical=\(operationGroupText(validation.verticalOperationGroup)) rowScope=\(scopeText(rowScope)) columnScope=\(scopeText(columnScope)) protectedParent=\(protectedParentText)")
         lines.append("VALIDATOR_RESULT anchor=\(selectedAnchorIndex) canMoveUp=\(result.canMoveUp) canMoveDown=\(result.canMoveDown) canMoveLeft=\(result.canMoveLeft) canMoveRight=\(result.canMoveRight) canDuplicateRow=\(result.canDuplicateRow) canDuplicateColumn=\(result.canDuplicateColumn) canDeleteRow=\(result.canDeleteRow) canDeleteColumn=\(result.canDeleteColumn) hasAvailableOperations=\(result.hasAvailableOperations)")
-        return lines.joined(separator: "\n")
+        return lines.map { "[GE-2.4G] \($0)" }.joined(separator: "\n")
     }
 }
 
@@ -266,6 +572,11 @@ struct GridEditorAvailabilityValidator {
         let columns: ClosedRange<Int>
     }
 
+    private struct DeletionResolution {
+        let plan: GridEditorDeletionPlan?
+        let reason: String
+    }
+
     private enum OperationAxis {
         case row
         case column
@@ -287,6 +598,18 @@ struct GridEditorAvailabilityValidator {
         gridDimensions: GridDimensions,
         selectedAnchorIndex: Int?
     ) -> GridEditorAvailability {
+        validationResult(
+            slotLines: slotLines,
+            gridDimensions: gridDimensions,
+            selectedAnchorIndex: selectedAnchorIndex
+        ).availability
+    }
+
+    static func validationResult(
+        slotLines: [String],
+        gridDimensions: GridDimensions,
+        selectedAnchorIndex: Int?
+    ) -> GridEditorValidationResult {
         guard let parsedGrid = parse(
             slotLines: slotLines,
             gridDimensions: gridDimensions
@@ -308,6 +631,19 @@ struct GridEditorAvailabilityValidator {
             in: parsedGrid,
             gridDimensions: gridDimensions
         )
+        let selectedParentSection = protectedRectangularSection(
+            containing: selectedFootprint,
+            rectangularSections: rectangularSections,
+            parsedGrid: parsedGrid,
+            gridDimensions: gridDimensions
+        ).map {
+            GridEditorLogicalBounds(
+                minRow: $0.minRow,
+                maxRow: $0.maxRow,
+                minColumn: $0.minColumn,
+                maxColumn: $0.maxColumn
+            )
+        }
 
         guard let rowScope = sourceScope(
             for: selectedFootprint,
@@ -330,16 +666,26 @@ struct GridEditorAvailabilityValidator {
             return .unavailable
         }
 
-        let canDeleteRow = canDelete(
-            scope: rowScope,
+        let deleteRowResolution = resolveDeletion(
+            selected: selectedFootprint,
+            axis: .row,
             parsedGrid: parsedGrid,
-            axis: .row
+            gridDimensions: gridDimensions,
+            horizontalSections: horizontalSections,
+            verticalSections: verticalSections,
+            parentSectionBounds: selectedParentSection
         )
-        let canDeleteColumn = canDelete(
-            scope: columnScope,
+        let deleteColumnResolution = resolveDeletion(
+            selected: selectedFootprint,
+            axis: .column,
             parsedGrid: parsedGrid,
-            axis: .column
+            gridDimensions: gridDimensions,
+            horizontalSections: horizontalSections,
+            verticalSections: verticalSections,
+            parentSectionBounds: selectedParentSection
         )
+        let canDeleteRow = canDelete(deleteRowResolution.plan)
+        let canDeleteColumn = canDelete(deleteColumnResolution.plan)
 
         let canDuplicateRow = canDuplicate(
             scope: rowScope,
@@ -358,48 +704,629 @@ struct GridEditorAvailabilityValidator {
             gridDimensions: gridDimensions
         )
 
-        let canMoveUp = canExchange(
-            scope: rowScope,
-            rowDelta: -rowScope.rows.count,
-            columnDelta: 0,
+        let moveUpPlan = resolvedMovementPlan(
+            direction: .up,
+            selected: selectedFootprint,
+            rowScope: rowScope,
+            columnScope: columnScope,
             parsedGrid: parsedGrid,
-            columns: gridDimensions.columns,
             gridDimensions: gridDimensions
         )
-        let canMoveDown = canExchange(
-            scope: rowScope,
-            rowDelta: rowScope.rows.count,
-            columnDelta: 0,
+        let moveDownPlan = resolvedMovementPlan(
+            direction: .down,
+            selected: selectedFootprint,
+            rowScope: rowScope,
+            columnScope: columnScope,
             parsedGrid: parsedGrid,
-            columns: gridDimensions.columns,
             gridDimensions: gridDimensions
         )
-        let canMoveLeft = canExchange(
-            scope: columnScope,
-            rowDelta: 0,
-            columnDelta: -columnScope.columns.count,
+        let moveLeftPlan = resolvedMovementPlan(
+            direction: .left,
+            selected: selectedFootprint,
+            rowScope: rowScope,
+            columnScope: columnScope,
             parsedGrid: parsedGrid,
-            columns: gridDimensions.columns,
             gridDimensions: gridDimensions
         )
-        let canMoveRight = canExchange(
-            scope: columnScope,
-            rowDelta: 0,
-            columnDelta: columnScope.columns.count,
+        let moveRightPlan = resolvedMovementPlan(
+            direction: .right,
+            selected: selectedFootprint,
+            rowScope: rowScope,
+            columnScope: columnScope,
             parsedGrid: parsedGrid,
-            columns: gridDimensions.columns,
             gridDimensions: gridDimensions
         )
 
-        return GridEditorAvailability(
-            canMoveUp: canMoveUp,
-            canMoveDown: canMoveDown,
-            canMoveLeft: canMoveLeft,
-            canMoveRight: canMoveRight,
-            canDuplicateRow: canDuplicateRow,
-            canDuplicateColumn: canDuplicateColumn,
-            canDeleteRow: canDeleteRow,
-            canDeleteColumn: canDeleteColumn
+        let canMoveUp = moveUpPlan != nil
+        let canMoveDown = moveDownPlan != nil
+        let canMoveLeft = moveLeftPlan != nil
+        let canMoveRight = moveRightPlan != nil
+
+        let operationAvailability = GridEditorAvailability(
+                canMoveUp: canMoveUp,
+                canMoveDown: canMoveDown,
+                canMoveLeft: canMoveLeft,
+                canMoveRight: canMoveRight,
+                canDuplicateRow: canDuplicateRow,
+                canDuplicateColumn: canDuplicateColumn,
+                canDeleteRow: canDeleteRow,
+                canDeleteColumn: canDeleteColumn
+        )
+
+        let operationEffects = GridEditorOperationEffectGeometry(
+            moveUp: moveUpPlan,
+            moveDown: moveDownPlan,
+            moveLeft: moveLeftPlan,
+            moveRight: moveRightPlan
+        )
+
+        let resolvedSectionGeometry = sectionGeometry(
+            selected: selectedFootprint,
+            rowScope: rowScope,
+            columnScope: columnScope,
+            horizontalSections: horizontalSections,
+            verticalSections: verticalSections,
+            rectangularSections: rectangularSections,
+            gridDimensions: gridDimensions
+        )
+        let horizontalOperationGroup = deleteRowResolution.plan.map {
+            operationGroup(from: $0, gridDimensions: gridDimensions)
+        } ?? operationGroup(
+            containing: selectedFootprint,
+            orientation: .horizontal,
+            parsedGrid: parsedGrid,
+            gridDimensions: gridDimensions,
+            parentSectionBounds: selectedParentSection
+        )
+        let verticalOperationGroup = deleteColumnResolution.plan.map {
+            operationGroup(from: $0, gridDimensions: gridDimensions)
+        } ?? operationGroup(
+            containing: selectedFootprint,
+            orientation: .vertical,
+            parsedGrid: parsedGrid,
+            gridDimensions: gridDimensions,
+            parentSectionBounds: selectedParentSection
+        )
+
+        let horizontalOutlineBounds = directionalOutlineBounds(
+            group: horizontalOperationGroup
+        )
+        let verticalOutlineBounds = directionalOutlineBounds(
+            group: verticalOperationGroup
+        )
+
+        return GridEditorValidationResult(
+            availability: operationAvailability,
+            sectionGeometry: resolvedSectionGeometry,
+            horizontalOperationGroup: horizontalOperationGroup,
+            verticalOperationGroup: verticalOperationGroup,
+            deleteRowPlan: deleteRowResolution.plan,
+            deleteColumnPlan: deleteColumnResolution.plan,
+            deleteRowReason: deleteRowResolution.reason,
+            deleteColumnReason: deleteColumnResolution.reason,
+            operationEffects: operationEffects,
+            horizontalOutlineBounds: horizontalOutlineBounds,
+            verticalOutlineBounds: verticalOutlineBounds,
+            outlineBounds: horizontalOutlineBounds == verticalOutlineBounds
+                ? horizontalOutlineBounds
+                : nil
+        )
+    }
+
+    private static func directionalOutlineBounds(
+        group: GridEditorOperationGroup?
+    ) -> GridEditorLogicalBounds? {
+        group?.bounds
+    }
+
+    private static func operationScopeBounds(
+        scope: OperationScope,
+        parsedGrid: ParsedGrid,
+        gridDimensions: GridDimensions
+    ) -> [GridEditorLogicalBounds] {
+        guard let source = footprints(in: scope, parsedGrid: parsedGrid),
+              !source.isEmpty else {
+            return [logicalBounds(scope)]
+        }
+
+        return [footprintBounds(source, gridDimensions: gridDimensions) ?? logicalBounds(scope)]
+    }
+
+    private static func resolvedMovementPlan(
+        direction: GridEditorMovementDirection,
+        selected: Footprint,
+        rowScope: OperationScope,
+        columnScope: OperationScope,
+        parsedGrid: ParsedGrid,
+        gridDimensions: GridDimensions
+    ) -> GridEditorMovementPlan? {
+        let rowDelta = direction == .up ? -1 : direction == .down ? 1 : 0
+        let columnDelta = direction == .left ? -1 : direction == .right ? 1 : 0
+
+        let primaryGroup: [Footprint]?
+        let secondaryGroup: [Footprint]?
+        let exchangeScope: OperationScope
+
+        switch direction {
+        case .left, .right:
+            primaryGroup = horizontalMovementGroup(
+                containing: selected,
+                parsedGrid: parsedGrid
+            )
+            secondaryGroup = verticalMovementGroup(
+                containing: selected,
+                parsedGrid: parsedGrid
+            )
+            exchangeScope = columnScope
+        case .up, .down:
+            primaryGroup = verticalMovementGroup(
+                containing: selected,
+                parsedGrid: parsedGrid
+            )
+            secondaryGroup = horizontalMovementGroup(
+                containing: selected,
+                parsedGrid: parsedGrid
+            )
+            exchangeScope = rowScope
+        }
+
+        if let primaryGroup,
+           let plan = translationMovementPlan(
+               direction: direction,
+               group: primaryGroup,
+               rowDelta: rowDelta,
+               columnDelta: columnDelta,
+               parsedGrid: parsedGrid,
+               gridDimensions: gridDimensions
+           ) {
+            return plan
+        }
+
+        if let secondaryGroup,
+           let plan = translationMovementPlan(
+               direction: direction,
+               group: secondaryGroup,
+               rowDelta: rowDelta,
+               columnDelta: columnDelta,
+               parsedGrid: parsedGrid,
+               gridDimensions: gridDimensions
+           ) {
+            return plan
+        }
+
+        return exchangeMovementPlan(
+            direction: direction,
+            scope: exchangeScope,
+            parsedGrid: parsedGrid,
+            columns: gridDimensions.columns,
+            gridDimensions: gridDimensions
+        )
+    }
+
+    private static func operationGroup(
+        containing selected: Footprint,
+        orientation: GridEditorOperationGroupOrientation,
+        parsedGrid: ParsedGrid,
+        gridDimensions: GridDimensions,
+        parentSectionBounds: GridEditorLogicalBounds?
+    ) -> GridEditorOperationGroup? {
+        guard let members = operationGroupFootprints(
+            containing: selected,
+            orientation: orientation,
+            parsedGrid: parsedGrid
+        ),
+        let bounds = footprintBounds(members, gridDimensions: gridDimensions) else {
+            return nil
+        }
+
+        let memberGeometry = members.map {
+            footprintGeometry($0, columns: gridDimensions.columns)
+        }
+        let occupiedBounds = bounds
+        let logicalBounds = completeLogicalBounds(
+            occupiedBounds: occupiedBounds,
+            orientation: orientation,
+            parentSectionBounds: parentSectionBounds,
+            gridDimensions: gridDimensions
+        )
+
+        return GridEditorOperationGroup(
+            orientation: orientation,
+            selectedAnchor: selected.anchor,
+            memberFootprints: memberGeometry,
+            occupiedBounds: occupiedBounds,
+            logicalBounds: logicalBounds,
+            occupiedIndexes: memberGeometry
+                .flatMap(\.occupiedIndexes)
+                .sorted(),
+            logicalIndexes: logicalIndexes(
+                in: logicalBounds,
+                columns: gridDimensions.columns
+            ),
+            parentSectionBounds: parentSectionBounds
+        )
+    }
+
+    private static func operationGroup(
+        from plan: GridEditorDeletionPlan,
+        gridDimensions: GridDimensions
+    ) -> GridEditorOperationGroup {
+        let occupiedBounds = GridEditorLogicalBounds(
+            minRow: plan.memberFootprints.map(\.minRow).min() ?? plan.bounds.minRow,
+            maxRow: plan.memberFootprints.map(\.maxRow).max() ?? plan.bounds.maxRow,
+            minColumn: plan.memberFootprints.map(\.minColumn).min() ?? plan.bounds.minColumn,
+            maxColumn: plan.memberFootprints.map(\.maxColumn).max() ?? plan.bounds.maxColumn
+        )
+        let logicalBounds = plan.bounds
+        return GridEditorOperationGroup(
+            orientation: plan.orientation,
+            selectedAnchor: plan.selectedAnchor,
+            memberFootprints: plan.memberFootprints,
+            occupiedBounds: occupiedBounds,
+            logicalBounds: logicalBounds,
+            occupiedIndexes: plan.affectedIndexes,
+            logicalIndexes: logicalIndexes(
+                in: logicalBounds,
+                columns: gridDimensions.columns
+            ),
+            parentSectionBounds: plan.parentSectionBounds
+        )
+    }
+
+    // MARK: - BM:🅱️ GE 2.4H.2A Logical Group Extent
+    // Occupied bounds describe only complete button footprints. Logical bounds additionally
+    // retain blank cells so a future operation preserves the group's relative layout.
+    // The movement axis reaches its grid or protected section boundary; the perpendicular
+    // axis remains the selected footprint span, so unrelated groups cannot be absorbed.
+    private static func completeLogicalBounds(
+        occupiedBounds: GridEditorLogicalBounds,
+        orientation: GridEditorOperationGroupOrientation,
+        parentSectionBounds: GridEditorLogicalBounds?,
+        gridDimensions: GridDimensions
+    ) -> GridEditorLogicalBounds {
+        switch orientation {
+        case .horizontal:
+            return GridEditorLogicalBounds(
+                minRow: occupiedBounds.minRow,
+                maxRow: occupiedBounds.maxRow,
+                minColumn: parentSectionBounds?.minColumn ?? 0,
+                maxColumn: parentSectionBounds?.maxColumn ?? gridDimensions.columns - 1
+            )
+        case .vertical:
+            return GridEditorLogicalBounds(
+                minRow: parentSectionBounds?.minRow ?? 0,
+                maxRow: parentSectionBounds?.maxRow ?? gridDimensions.rows - 1,
+                minColumn: occupiedBounds.minColumn,
+                maxColumn: occupiedBounds.maxColumn
+            )
+        }
+    }
+
+    private static func logicalIndexes(
+        in bounds: GridEditorLogicalBounds,
+        columns: Int
+    ) -> [Int] {
+        (bounds.minRow...bounds.maxRow)
+            .flatMap { row in
+                (bounds.minColumn...bounds.maxColumn)
+                    .map { column in (row * columns) + column }
+            }
+    }
+
+    private static func operationGroupFootprints(
+        containing selected: Footprint,
+        orientation: GridEditorOperationGroupOrientation,
+        parsedGrid: ParsedGrid
+    ) -> [Footprint]? {
+        switch orientation {
+        case .horizontal:
+            let candidates = parsedGrid.footprints.filter {
+                $0.minRow == selected.minRow &&
+                $0.maxRow == selected.maxRow
+            }
+            return contiguousHorizontalGroup(
+                containing: selected,
+                candidates: candidates
+            )
+        case .vertical:
+            let candidates = parsedGrid.footprints.filter {
+                $0.minColumn == selected.minColumn &&
+                $0.maxColumn == selected.maxColumn
+            }
+            return contiguousVerticalGroup(
+                containing: selected,
+                candidates: candidates
+            )
+        }
+    }
+
+    private static func horizontalMovementGroup(
+        containing selected: Footprint,
+        parsedGrid: ParsedGrid
+    ) -> [Footprint]? {
+        operationGroupFootprints(
+            containing: selected,
+            orientation: .horizontal,
+            parsedGrid: parsedGrid
+        )
+    }
+
+    private static func verticalMovementGroup(
+        containing selected: Footprint,
+        parsedGrid: ParsedGrid
+    ) -> [Footprint]? {
+        operationGroupFootprints(
+            containing: selected,
+            orientation: .vertical,
+            parsedGrid: parsedGrid
+        )
+    }
+
+    private static func contiguousHorizontalGroup(
+        containing selected: Footprint,
+        candidates: [Footprint]
+    ) -> [Footprint]? {
+        var group = [selected]
+        var minColumn = selected.minColumn
+        var maxColumn = selected.maxColumn
+
+        while true {
+            let neighbors = candidates.filter {
+                !group.contains($0) &&
+                ($0.maxColumn == minColumn - 1 || $0.minColumn == maxColumn + 1)
+            }
+
+            guard !neighbors.isEmpty else {
+                break
+            }
+
+            group.append(contentsOf: neighbors)
+            minColumn = min(minColumn, neighbors.map(\.minColumn).min() ?? minColumn)
+            maxColumn = max(maxColumn, neighbors.map(\.maxColumn).max() ?? maxColumn)
+        }
+
+        guard group.count > 1 else {
+            return nil
+        }
+
+        return group.sorted { $0.anchor < $1.anchor }
+    }
+
+    private static func contiguousVerticalGroup(
+        containing selected: Footprint,
+        candidates: [Footprint]
+    ) -> [Footprint]? {
+        var group = [selected]
+        var minRow = selected.minRow
+        var maxRow = selected.maxRow
+
+        while true {
+            let neighbors = candidates.filter {
+                !group.contains($0) &&
+                ($0.maxRow == minRow - 1 || $0.minRow == maxRow + 1)
+            }
+
+            guard !neighbors.isEmpty else {
+                break
+            }
+
+            group.append(contentsOf: neighbors)
+            minRow = min(minRow, neighbors.map(\.minRow).min() ?? minRow)
+            maxRow = max(maxRow, neighbors.map(\.maxRow).max() ?? maxRow)
+        }
+
+        guard group.count > 1 else {
+            return nil
+        }
+
+        return group.sorted { $0.anchor < $1.anchor }
+    }
+
+    private static func translationMovementPlan(
+        direction: GridEditorMovementDirection,
+        group: [Footprint],
+        rowDelta: Int,
+        columnDelta: Int,
+        parsedGrid: ParsedGrid,
+        gridDimensions: GridDimensions
+    ) -> GridEditorMovementPlan? {
+        guard group.count > 1 else {
+            return nil
+        }
+
+        guard let translated = translatedFootprints(
+            group,
+            rowDelta: rowDelta,
+            columnDelta: columnDelta,
+            columns: gridDimensions.columns,
+            gridDimensions: gridDimensions
+        ) else {
+            return nil
+        }
+
+        let sourceIndexes = Set(group.flatMap { $0.indexes(columns: gridDimensions.columns) })
+        let translatedIndexes = Set(translated.flatMap { $0.indexes(columns: gridDimensions.columns) })
+        let sourceAnchors = Set(group.map(\.anchor))
+
+        guard translatedIndexes.allSatisfy({ index in
+            guard let occupiedAnchor = parsedGrid.occupancy[index] else {
+                return true
+            }
+
+            return sourceAnchors.contains(occupiedAnchor)
+        }) else {
+            return nil
+        }
+
+        guard let sourceBounds = footprintBounds(group, gridDimensions: gridDimensions),
+              let destinationBounds = footprintBounds(translated, gridDimensions: gridDimensions) else {
+            return nil
+        }
+
+        return GridEditorMovementPlan(
+            direction: direction,
+            type: .translation,
+            sourceFootprints: group.map {
+                footprintGeometry($0, columns: gridDimensions.columns)
+            },
+            translatedFootprints: translated.map {
+                footprintGeometry($0, columns: gridDimensions.columns)
+            },
+            reverseTranslatedFootprints: [],
+            occupiedExchangeDestinationFootprints: [],
+            sourceBounds: sourceBounds,
+            destinationBounds: destinationBounds,
+            rowDelta: rowDelta,
+            columnDelta: columnDelta,
+            newlyOccupiedIndexes: translatedIndexes.subtracting(sourceIndexes).sorted()
+        )
+    }
+
+    private static func exchangeMovementPlan(
+        direction: GridEditorMovementDirection,
+        scope: OperationScope,
+        parsedGrid: ParsedGrid,
+        columns: Int,
+        gridDimensions: GridDimensions
+    ) -> GridEditorMovementPlan? {
+        let rowDelta: Int
+        let columnDelta: Int
+
+        switch direction {
+        case .up:
+            rowDelta = -scope.rows.count
+            columnDelta = 0
+        case .down:
+            rowDelta = scope.rows.count
+            columnDelta = 0
+        case .left:
+            rowDelta = 0
+            columnDelta = -scope.columns.count
+        case .right:
+            rowDelta = 0
+            columnDelta = scope.columns.count
+        }
+
+        guard let source = footprints(in: scope, parsedGrid: parsedGrid),
+              !source.isEmpty,
+              let destinationScope = translatedScope(
+                  scope,
+                  rowDelta: rowDelta,
+                  columnDelta: columnDelta,
+                  gridDimensions: gridDimensions
+              ),
+              let destination = footprints(in: destinationScope, parsedGrid: parsedGrid),
+              scopesAreDisjoint(scope, destinationScope),
+              destination.isEmpty || compatibleExchange(
+                  source: source,
+                  destination: destination,
+                  sourceScope: scope,
+                  destinationScope: destinationScope,
+                  parsedGrid: parsedGrid,
+                  columns: columns
+              ),
+              let sourceBounds = footprintBounds(source, gridDimensions: gridDimensions) else {
+            return nil
+        }
+
+        guard let translated = translatedFootprints(
+            source,
+            rowDelta: rowDelta,
+            columnDelta: columnDelta,
+            columns: columns,
+            gridDimensions: gridDimensions
+        ) else {
+            return nil
+        }
+
+        guard let reverseTranslated = translatedFootprints(
+            destination,
+            rowDelta: -rowDelta,
+            columnDelta: -columnDelta,
+            columns: columns,
+            gridDimensions: gridDimensions
+        ) else {
+            return nil
+        }
+
+        return GridEditorMovementPlan(
+            direction: direction,
+            type: .exchange,
+            sourceFootprints: source.map {
+                footprintGeometry($0, columns: columns)
+            },
+            translatedFootprints: translated.map {
+                footprintGeometry($0, columns: columns)
+            },
+            reverseTranslatedFootprints: reverseTranslated.map {
+                footprintGeometry($0, columns: columns)
+            },
+            occupiedExchangeDestinationFootprints: destination.map {
+                footprintGeometry($0, columns: columns)
+            },
+            sourceBounds: sourceBounds,
+            destinationBounds: logicalBounds(destinationScope),
+            rowDelta: rowDelta,
+            columnDelta: columnDelta,
+            newlyOccupiedIndexes: []
+        )
+    }
+
+    private static func footprintGeometry(
+        _ footprint: Footprint,
+        columns: Int
+    ) -> GridEditorFootprintGeometry {
+        GridEditorFootprintGeometry(
+            anchor: footprint.anchor,
+            minRow: footprint.minRow,
+            maxRow: footprint.maxRow,
+            minColumn: footprint.minColumn,
+            maxColumn: footprint.maxColumn,
+            width: footprint.shape.width,
+            height: footprint.shape.height,
+            occupiedIndexes: footprint.indexes(columns: columns).sorted()
+        )
+    }
+
+    private static func footprintBounds(
+        _ footprints: [Footprint],
+        gridDimensions: GridDimensions
+    ) -> GridEditorLogicalBounds? {
+        guard !footprints.isEmpty else {
+            return nil
+        }
+
+        return GridEditorLogicalBounds(
+            minRow: max(0, footprints.map(\.minRow).min() ?? 0),
+            maxRow: min(gridDimensions.rows - 1, footprints.map(\.maxRow).max() ?? 0),
+            minColumn: max(0, footprints.map(\.minColumn).min() ?? 0),
+            maxColumn: min(gridDimensions.columns - 1, footprints.map(\.maxColumn).max() ?? 0)
+        )
+    }
+
+    private static func contains(
+        _ container: GridEditorLogicalBounds,
+        _ contained: GridEditorLogicalBounds
+    ) -> Bool {
+        container.minRow <= contained.minRow &&
+        container.maxRow >= contained.maxRow &&
+        container.minColumn <= contained.minColumn &&
+        container.maxColumn >= contained.maxColumn
+    }
+
+    private static func boundingBounds(
+        _ bounds: [GridEditorLogicalBounds],
+        gridDimensions: GridDimensions
+    ) -> GridEditorLogicalBounds? {
+        guard !bounds.isEmpty else {
+            return nil
+        }
+
+        return GridEditorLogicalBounds(
+            minRow: max(0, bounds.map(\.minRow).min() ?? 0),
+            maxRow: min(gridDimensions.rows - 1, bounds.map(\.maxRow).max() ?? 0),
+            minColumn: max(0, bounds.map(\.minColumn).min() ?? 0),
+            maxColumn: min(gridDimensions.columns - 1, bounds.map(\.maxColumn).max() ?? 0)
         )
     }
 
@@ -614,6 +1541,154 @@ struct GridEditorAvailabilityValidator {
         }
 
         return sections
+    }
+
+    // MARK: - BM:🅱️ Protected rectangular section boundaries
+    // A local occupied rectangle is not automatically an independent section. It becomes
+    // protected only when a blank separator leads to an aligned occupied band on the other
+    // side for every row or column in the rectangle. This keeps AI's separated sections
+    // isolated while allowing Test Area's locally separated buttons to form one logical row.
+    private static func protectedRectangularSection(
+        containing selected: Footprint,
+        rectangularSections: [RectangularSection],
+        parsedGrid: ParsedGrid,
+        gridDimensions: GridDimensions
+    ) -> RectangularSection? {
+        rectangularSections
+            .filter {
+                $0.minRow <= selected.minRow &&
+                $0.maxRow >= selected.maxRow &&
+                $0.minColumn <= selected.minColumn &&
+                $0.maxColumn >= selected.maxColumn
+            }
+            .first {
+                isProtectedRectangularSection(
+                    $0,
+                    orientation: .horizontal,
+                    parsedGrid: parsedGrid,
+                    gridDimensions: gridDimensions
+                ) || isProtectedRectangularSection(
+                    $0,
+                    orientation: .vertical,
+                    parsedGrid: parsedGrid,
+                    gridDimensions: gridDimensions
+                )
+            }
+    }
+
+    private static func isProtectedRectangularSection(
+        _ section: RectangularSection,
+        orientation: GridEditorOperationGroupOrientation,
+        parsedGrid: ParsedGrid,
+        gridDimensions: GridDimensions
+    ) -> Bool {
+        switch orientation {
+        case .horizontal:
+            return hasProtectedColumnBoundary(
+                section,
+                side: .left,
+                parsedGrid: parsedGrid,
+                gridDimensions: gridDimensions
+            ) || hasProtectedColumnBoundary(
+                section,
+                side: .right,
+                parsedGrid: parsedGrid,
+                gridDimensions: gridDimensions
+            )
+        case .vertical:
+            return hasProtectedRowBoundary(
+                section,
+                side: .top,
+                parsedGrid: parsedGrid,
+                gridDimensions: gridDimensions
+            ) || hasProtectedRowBoundary(
+                section,
+                side: .bottom,
+                parsedGrid: parsedGrid,
+                gridDimensions: gridDimensions
+            )
+        }
+    }
+
+    private enum RectangularBoundarySide {
+        case left
+        case right
+        case top
+        case bottom
+    }
+
+    private static func hasProtectedColumnBoundary(
+        _ section: RectangularSection,
+        side: RectangularBoundarySide,
+        parsedGrid: ParsedGrid,
+        gridDimensions: GridDimensions
+    ) -> Bool {
+        guard side == .left || side == .right else {
+            return false
+        }
+
+        let rows = section.minRow...section.maxRow
+        let step = side == .left ? -1 : 1
+        var column = side == .left ? section.minColumn - 1 : section.maxColumn + 1
+        var foundSeparator = false
+
+        while column >= 0 && column < gridDimensions.columns {
+            let isBlankSeparator = rows.allSatisfy { row in
+                parsedGrid.occupancy[(row * gridDimensions.columns) + column] == nil
+            }
+            guard isBlankSeparator else {
+                break
+            }
+            foundSeparator = true
+            column += step
+        }
+
+        guard foundSeparator,
+              column >= 0,
+              column < gridDimensions.columns else {
+            return false
+        }
+
+        return rows.allSatisfy { row in
+            parsedGrid.occupancy[(row * gridDimensions.columns) + column] != nil
+        }
+    }
+
+    private static func hasProtectedRowBoundary(
+        _ section: RectangularSection,
+        side: RectangularBoundarySide,
+        parsedGrid: ParsedGrid,
+        gridDimensions: GridDimensions
+    ) -> Bool {
+        guard side == .top || side == .bottom else {
+            return false
+        }
+
+        let columns = section.minColumn...section.maxColumn
+        let step = side == .top ? -1 : 1
+        var row = side == .top ? section.minRow - 1 : section.maxRow + 1
+        var foundSeparator = false
+
+        while row >= 0 && row < gridDimensions.rows {
+            let isBlankSeparator = columns.allSatisfy { column in
+                parsedGrid.occupancy[(row * gridDimensions.columns) + column] == nil
+            }
+            guard isBlankSeparator else {
+                break
+            }
+            foundSeparator = true
+            row += step
+        }
+
+        guard foundSeparator,
+              row >= 0,
+              row < gridDimensions.rows else {
+            return false
+        }
+
+        return columns.allSatisfy { column in
+            parsedGrid.occupancy[(row * gridDimensions.columns) + column] != nil
+        }
     }
 
     private static func rectangularSections(
@@ -862,7 +1937,13 @@ struct GridEditorAvailabilityValidator {
             $0.minRow <= selected.minRow &&
             $0.maxRow >= selected.maxRow &&
             $0.minColumn <= selected.minColumn &&
-            $0.maxColumn >= selected.maxColumn
+            $0.maxColumn >= selected.maxColumn &&
+            (axis == .column || isProtectedRectangularSection(
+                $0,
+                orientation: .horizontal,
+                parsedGrid: parsedGrid,
+                gridDimensions: gridDimensions
+            ))
         }
 
         switch axis {
@@ -897,6 +1978,313 @@ struct GridEditorAvailabilityValidator {
         }
     }
 
+    private static func resolveDeletion(
+        selected: Footprint,
+        axis: OperationAxis,
+        parsedGrid: ParsedGrid,
+        gridDimensions: GridDimensions,
+        horizontalSections: [GridSection],
+        verticalSections: [GridSection],
+        parentSectionBounds: GridEditorLogicalBounds?
+    ) -> DeletionResolution {
+        let initialScope: OperationScope
+
+        switch axis {
+        case .row:
+            let columns = verticalSections
+                .filter {
+                    $0.start <= selected.minColumn &&
+                    $0.end >= selected.maxColumn
+                }
+                .max { $0.end - $0.start < $1.end - $1.start }
+                .map(\.range)
+                ?? parentSectionBounds.map { $0.minColumn...$0.maxColumn }
+                ?? (0...(gridDimensions.columns - 1))
+
+            initialScope = OperationScope(
+                rows: selected.minRow...selected.maxRow,
+                columns: columns
+            )
+        case .column:
+            let rows = horizontalSections
+                .filter {
+                    $0.start <= selected.minRow &&
+                    $0.end >= selected.maxRow
+                }
+                .max { $0.end - $0.start < $1.end - $1.start }
+                .map(\.range)
+                ?? (0...(gridDimensions.rows - 1))
+
+            initialScope = OperationScope(
+                rows: rows,
+                columns: selected.minColumn...selected.maxColumn
+            )
+        }
+
+        var lowerRow = initialScope.rows.lowerBound
+        var upperRow = initialScope.rows.upperBound
+        var lowerColumn = initialScope.columns.lowerBound
+        var upperColumn = initialScope.columns.upperBound
+        var obstructions: [Footprint] = []
+
+        let intersecting = parsedGrid.footprints.filter {
+            $0.minRow <= upperRow &&
+            $0.maxRow >= lowerRow &&
+            $0.minColumn <= upperColumn &&
+            $0.maxColumn >= lowerColumn
+        }
+
+        for footprint in intersecting where footprint.anchor != selected.anchor {
+            let contained = footprint.minRow >= lowerRow &&
+                footprint.maxRow <= upperRow &&
+                footprint.minColumn >= lowerColumn &&
+                footprint.maxColumn <= upperColumn
+            if contained {
+                continue
+            }
+
+            obstructions.append(footprint)
+
+            switch axis {
+            case .row:
+                if footprint.minRow < lowerRow || footprint.maxRow > upperRow {
+                    if footprint.maxColumn < selected.minColumn {
+                        lowerColumn = max(lowerColumn, footprint.maxColumn + 1)
+                    } else if footprint.minColumn > selected.maxColumn {
+                        upperColumn = min(upperColumn, footprint.minColumn - 1)
+                    } else {
+                        return DeletionResolution(
+                            plan: nil,
+                            reason: "rejected: footprint " + String(footprint.anchor) + " crosses the selected row band"
+                        )
+                    }
+                } else if footprint.maxColumn < lowerColumn {
+                    lowerColumn = max(lowerColumn, footprint.maxColumn + 1)
+                } else if footprint.minColumn > upperColumn {
+                    upperColumn = min(upperColumn, footprint.minColumn - 1)
+                } else {
+                    return DeletionResolution(
+                        plan: nil,
+                        reason: "rejected: footprint " + String(footprint.anchor) + " crosses the row deletion boundary"
+                    )
+                }
+            case .column:
+                if footprint.minColumn < lowerColumn || footprint.maxColumn > upperColumn {
+                    if footprint.maxRow < selected.minRow {
+                        lowerRow = max(lowerRow, footprint.maxRow + 1)
+                    } else if footprint.minRow > selected.maxRow {
+                        upperRow = min(upperRow, footprint.minRow - 1)
+                    } else {
+                        return DeletionResolution(
+                            plan: nil,
+                            reason: "rejected: footprint " + String(footprint.anchor) + " crosses the selected column band"
+                        )
+                    }
+                } else if footprint.maxRow < lowerRow {
+                    lowerRow = max(lowerRow, footprint.maxRow + 1)
+                } else if footprint.minRow > upperRow {
+                    upperRow = min(upperRow, footprint.minRow - 1)
+                } else {
+                    return DeletionResolution(
+                        plan: nil,
+                        reason: "rejected: footprint " + String(footprint.anchor) + " crosses the column deletion boundary"
+                    )
+                }
+            }
+        }
+
+        guard lowerRow <= upperRow,
+              lowerColumn <= upperColumn,
+              selected.minRow >= lowerRow,
+              selected.maxRow <= upperRow,
+              selected.minColumn >= lowerColumn,
+              selected.maxColumn <= upperColumn else {
+            return DeletionResolution(
+                plan: nil,
+                reason: "rejected: deletion band became empty or excluded the selected footprint"
+            )
+        }
+
+        let finalScope = OperationScope(
+            rows: lowerRow...upperRow,
+            columns: lowerColumn...upperColumn
+        )
+        let members = parsedGrid.footprints
+            .filter {
+                $0.minRow >= finalScope.rows.lowerBound &&
+                $0.maxRow <= finalScope.rows.upperBound &&
+                $0.minColumn >= finalScope.columns.lowerBound &&
+                $0.maxColumn <= finalScope.columns.upperBound
+            }
+            .sorted { $0.anchor < $1.anchor }
+
+        guard members.contains(where: { $0.anchor == selected.anchor }) else {
+            return DeletionResolution(
+                plan: nil,
+                reason: "rejected: selected footprint is not completely contained"
+            )
+        }
+        guard members.count >= 2 else {
+            return DeletionResolution(
+                plan: nil,
+                reason: "rejected: fewer than two complete buttons"
+            )
+        }
+
+        let geometry = members.map {
+            footprintGeometry($0, columns: gridDimensions.columns)
+        }
+        let plan = GridEditorDeletionPlan(
+            orientation: axis == .row ? .horizontal : .vertical,
+            selectedAnchor: selected.anchor,
+            bounds: GridEditorLogicalBounds(
+                minRow: lowerRow,
+                maxRow: upperRow,
+                minColumn: lowerColumn,
+                maxColumn: upperColumn
+            ),
+            memberFootprints: geometry,
+            affectedIndexes: members
+                .flatMap { Array($0.indexes(columns: gridDimensions.columns)) }
+                .sorted(),
+            parentSectionBounds: parentSectionBounds,
+            obstructionFootprints: obstructions
+                .sorted { $0.anchor < $1.anchor }
+                .map { footprintGeometry($0, columns: gridDimensions.columns) }
+        )
+
+        let axisName = axis == .row ? "row" : "column"
+        return DeletionResolution(
+            plan: plan,
+            reason: "accepted: \(members.count) complete buttons in \(axisName) deletion band"
+        )
+    }
+
+    private static func sectionGeometry(
+        selected: Footprint,
+        rowScope: OperationScope,
+        columnScope: OperationScope,
+        horizontalSections: [GridSection],
+        verticalSections: [GridSection],
+        rectangularSections: [RectangularSection],
+        gridDimensions: GridDimensions
+    ) -> GridEditorSectionGeometry {
+        let fullGridBounds = GridEditorLogicalBounds(
+            minRow: 0,
+            maxRow: gridDimensions.rows - 1,
+            minColumn: 0,
+            maxColumn: gridDimensions.columns - 1
+        )
+
+        func contains(_ bounds: GridEditorLogicalBounds, _ scope: OperationScope) -> Bool {
+            bounds.minRow <= scope.rows.lowerBound &&
+            bounds.maxRow >= scope.rows.upperBound &&
+            bounds.minColumn <= scope.columns.lowerBound &&
+            bounds.maxColumn >= scope.columns.upperBound
+        }
+
+        func horizontalBounds(_ section: GridSection) -> GridEditorLogicalBounds {
+            GridEditorLogicalBounds(
+                minRow: section.start,
+                maxRow: section.end,
+                minColumn: 0,
+                maxColumn: gridDimensions.columns - 1
+            )
+        }
+
+        func verticalBounds(_ section: GridSection) -> GridEditorLogicalBounds {
+            GridEditorLogicalBounds(
+                minRow: 0,
+                maxRow: gridDimensions.rows - 1,
+                minColumn: section.start,
+                maxColumn: section.end
+            )
+        }
+
+        let applicableHorizontal = horizontalSections
+            .map(horizontalBounds)
+            .filter { contains($0, rowScope) && contains($0, columnScope) }
+        let applicableVertical = verticalSections
+            .map(verticalBounds)
+            .filter { contains($0, rowScope) && contains($0, columnScope) }
+
+        if applicableHorizontal.count == 1,
+           applicableVertical.isEmpty {
+            return GridEditorSectionGeometry(
+                bounds: applicableHorizontal[0],
+                rowOperationScope: logicalBounds(rowScope),
+                columnOperationScope: logicalBounds(columnScope),
+                type: .repeatedHorizontal
+            )
+        }
+
+        if applicableVertical.count == 1,
+           applicableHorizontal.isEmpty {
+            return GridEditorSectionGeometry(
+                bounds: applicableVertical[0],
+                rowOperationScope: logicalBounds(rowScope),
+                columnOperationScope: logicalBounds(columnScope),
+                type: .repeatedVertical
+            )
+        }
+
+        if applicableHorizontal.count == 1,
+           applicableVertical.count == 1,
+           applicableHorizontal[0] == applicableVertical[0] {
+            return GridEditorSectionGeometry(
+                bounds: applicableHorizontal[0],
+                rowOperationScope: logicalBounds(rowScope),
+                columnOperationScope: logicalBounds(columnScope),
+                type: .repeatedHorizontal
+            )
+        }
+
+        if applicableHorizontal.isEmpty,
+           applicableVertical.isEmpty,
+           let rectangularSection = rectangularSections.first(where: {
+               let bounds = GridEditorLogicalBounds(
+                   minRow: $0.minRow,
+                   maxRow: $0.maxRow,
+                   minColumn: $0.minColumn,
+                   maxColumn: $0.maxColumn
+               )
+               return contains(bounds, rowScope) && contains(bounds, columnScope) &&
+                   bounds.minRow <= selected.minRow &&
+                   bounds.maxRow >= selected.maxRow &&
+                   bounds.minColumn <= selected.minColumn &&
+                   bounds.maxColumn >= selected.maxColumn
+           }) {
+            let bounds = GridEditorLogicalBounds(
+                minRow: rectangularSection.minRow,
+                maxRow: rectangularSection.maxRow,
+                minColumn: rectangularSection.minColumn,
+                maxColumn: rectangularSection.maxColumn
+            )
+            return GridEditorSectionGeometry(
+                bounds: bounds,
+                rowOperationScope: logicalBounds(rowScope),
+                columnOperationScope: logicalBounds(columnScope),
+                type: .rectangular
+            )
+        }
+
+        return GridEditorSectionGeometry(
+            bounds: fullGridBounds,
+            rowOperationScope: logicalBounds(rowScope),
+            columnOperationScope: logicalBounds(columnScope),
+            type: .completeGrid
+        )
+    }
+
+    private static func logicalBounds(_ scope: OperationScope) -> GridEditorLogicalBounds {
+        GridEditorLogicalBounds(
+            minRow: scope.rows.lowerBound,
+            maxRow: scope.rows.upperBound,
+            minColumn: scope.columns.lowerBound,
+            maxColumn: scope.columns.upperBound
+        )
+    }
+
     private static func footprints(
         in scope: OperationScope,
         parsedGrid: ParsedGrid
@@ -920,30 +2308,8 @@ struct GridEditorAvailabilityValidator {
         return intersecting
     }
 
-    private static func canDelete(
-        scope: OperationScope,
-        parsedGrid: ParsedGrid,
-        axis: OperationAxis
-    ) -> Bool {
-        guard let source = footprints(in: scope, parsedGrid: parsedGrid),
-              let first = source.first else {
-            return false
-        }
-
-        switch axis {
-        case .row:
-            return source.allSatisfy {
-                $0.minRow == first.minRow &&
-                $0.maxRow == first.maxRow &&
-                $0.shape.height == first.shape.height
-            }
-        case .column:
-            return source.allSatisfy {
-                $0.minColumn == first.minColumn &&
-                $0.maxColumn == first.maxColumn &&
-                $0.shape.width == first.shape.width
-            }
-        }
+    private static func canDelete(_ plan: GridEditorDeletionPlan?) -> Bool {
+        plan != nil
     }
 
     private static func canDuplicate(
@@ -987,37 +2353,30 @@ struct GridEditorAvailabilityValidator {
         columns: Int,
         gridDimensions: GridDimensions
     ) -> Bool {
-        guard let source = footprints(in: scope, parsedGrid: parsedGrid),
-              !source.isEmpty,
-              let destinationScope = translatedScope(
-                  scope,
-                  rowDelta: rowDelta,
-                  columnDelta: columnDelta,
-                  gridDimensions: gridDimensions
-              ),
-              let destination = footprints(
-                  in: destinationScope,
-                  parsedGrid: parsedGrid
-              ) else {
+        let direction: GridEditorMovementDirection?
+        if rowDelta < 0, columnDelta == 0 {
+            direction = .up
+        } else if rowDelta > 0, columnDelta == 0 {
+            direction = .down
+        } else if columnDelta < 0, rowDelta == 0 {
+            direction = .left
+        } else if columnDelta > 0, rowDelta == 0 {
+            direction = .right
+        } else {
+            direction = nil
+        }
+
+        guard let direction else {
             return false
         }
 
-        guard scopesAreDisjoint(scope, destinationScope) else {
-            return false
-        }
-
-        guard !destination.isEmpty else {
-            return true
-        }
-
-        return compatibleExchange(
-            source: source,
-            destination: destination,
-            sourceScope: scope,
-            destinationScope: destinationScope,
+        return exchangeMovementPlan(
+            direction: direction,
+            scope: scope,
             parsedGrid: parsedGrid,
-            columns: columns
-        )
+            columns: columns,
+            gridDimensions: gridDimensions
+        ) != nil
     }
 
     private static func translatedScope(
@@ -1095,17 +2454,16 @@ struct GridEditorAvailabilityValidator {
                 let destinationIndex = ((destinationScope.rows.lowerBound + rowOffset) * columns) +
                     destinationScope.columns.lowerBound + columnOffset
 
-                guard let sourceFootprint = sourceByIndex[sourceIndex],
-                      let destinationFootprint = destinationByIndex[destinationIndex] else {
-                    continue
+                let sourceFootprint = sourceByIndex[sourceIndex]
+                let destinationFootprint = destinationByIndex[destinationIndex]
+
+                guard (sourceFootprint == nil) == (destinationFootprint == nil) else {
+                    return false
                 }
 
-                guard sourceFootprint.shape == destinationFootprint.shape,
-                      sourceFootprint.minRow - sourceScope.rows.lowerBound ==
-                      destinationFootprint.minRow - destinationScope.rows.lowerBound,
-                      sourceFootprint.minColumn - sourceScope.columns.lowerBound ==
-                      destinationFootprint.minColumn - destinationScope.columns.lowerBound else {
-                    return false
+                guard sourceFootprint != nil,
+                      destinationFootprint != nil else {
+                    continue
                 }
             }
         }
@@ -1117,19 +2475,31 @@ struct GridEditorAvailabilityValidator {
         _ section: [Footprint],
         rowDelta: Int,
         columnDelta: Int,
-        columns: Int
-    ) -> [Footprint] {
-        section.map { footprint in
+        columns: Int,
+        gridDimensions: GridDimensions
+    ) -> [Footprint]? {
+        var translated: [Footprint] = []
+
+        for footprint in section {
             let row = footprint.row + rowDelta
             let column = footprint.column + columnDelta
 
-            return Footprint(
+            guard row >= 0,
+                  column >= 0,
+                  row + footprint.shape.height <= gridDimensions.rows,
+                  column + footprint.shape.width <= gridDimensions.columns else {
+                return nil
+            }
+
+            translated.append(Footprint(
                 anchor: (row * columns) + column,
                 row: row,
                 column: column,
                 shape: footprint.shape
-            )
+            ))
         }
+
+        return translated
     }
 
     private static func horizontalSectionHeight(_ section: [Footprint]) -> Int {
