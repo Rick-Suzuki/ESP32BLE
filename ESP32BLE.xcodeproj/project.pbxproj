@@ -63,6 +63,7 @@
 		1D9E1D1F2FC92DD900DB3621 /* BLE_KB_Manager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D9E1D1B2FC92DD900DB3621 /* BLE_KB_Manager.swift */; };
 		1DDFB8112F87C64500776ED6 /* debug.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DDFB8102F87C64000776ED6 /* debug.swift */; };
 		1DF165EA3086EACE003DFD80 /* TemplateDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DF165E93086EACE003DFD80 /* TemplateDocument.swift */; };
+		3D206D3D30DE5B450079A26D /* Main_GridLayoutValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D206D3C30DE5B450079A26D /* Main_GridLayoutValidation.swift */; };
 		3DC3EBDF30B939F0006B139D /* SR_Substitutions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DC3EBDE30B939F0006B139D /* SR_Substitutions.swift */; };
 		3DE8499430D4E63B002F4F34 /* KeypressSoundManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DE8499330D4E63B002F4F34 /* KeypressSoundManager.swift */; };
 /* End PBXBuildFile section */
@@ -137,6 +138,7 @@
 		1DDFB8102F87C64000776ED6 /* debug.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = debug.swift; sourceTree = "<group>"; };
 		1DF165E93086EACE003DFD80 /* TemplateDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemplateDocument.swift; sourceTree = "<group>"; };
 		1DF5EE0330933A62003E5ACF /* codex 1.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "codex 1.txt"; sourceTree = "<group>"; };
+		3D206D3C30DE5B450079A26D /* Main_GridLayoutValidation.swift */ = {isa = PBXFileReference; path = Main_GridLayoutValidation.swift; sourceTree = "<group>"; };
 		3DC3EBDE30B939F0006B139D /* SR_Substitutions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SR_Substitutions.swift; sourceTree = "<group>"; };
 		3DE8499330D4E63B002F4F34 /* KeypressSoundManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeypressSoundManager.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -326,6 +328,7 @@
 				1D2A22D0307E4419003CCFCF /* Main_EditorShellViews.swift */,
 				1D2A22D2307E4D24003CCFCF /* Main_SmartScriptEditingModel.swift */,
 				1D2A22D4307EF4E0003CCFCF /* Main_ModePersistence.swift */,
+				3D206D3C30DE5B450079A26D /* Main_GridLayoutValidation.swift */,
 			);
 			path = Main_Screen;
 			sourceTree = "<group>";
@@ -500,6 +503,7 @@
 				1D0CCE4A308F1B80006622D6 /* SR_Homophones.swift in Sources */,
 				1D9E1CFD2FC92DC600DB3621 /* Main_BtmRightTxt.swift in Sources */,
 				1D77C6DD3087545A004396AF /* MIDICommandParser.swift in Sources */,
+				3D206D3D30DE5B450079A26D /* Main_GridLayoutValidation.swift in Sources */,
 				1D9E1CFE2FC92DC600DB3621 /* KB_Navigation.swift in Sources */,
 				1D9E1CFF2FC92DC600DB3621 /* Set_ImgPanel.swift in Sources */,
 				1D9E1D002FC92DC600DB3621 /* Set_Table.swift in Sources */,
@@ -687,7 +691,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 66.74;
+				MARKETING_VERSION = 66.75;
 				PRODUCT_BUNDLE_IDENTIFIER = com.mindtn.ESP32BLE;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -729,7 +733,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 66.74;
+				MARKETING_VERSION = 66.75;
 				PRODUCT_BUNDLE_IDENTIFIER = com.mindtn.ESP32BLE;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;

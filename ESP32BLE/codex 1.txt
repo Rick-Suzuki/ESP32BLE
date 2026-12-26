@@ -1,436 +1,269 @@
-READ-ONLY REPORT
+GE 2.3A read-only investigation complete.
 
-No files were edited. No diagnostics were added. No build was run.
+No project source files were modified. No backups or Git commits were created.
 
-IMPORTANT CURRENT-SOURCE FINDING
+Current validator architecture
 
-The current source does not contain a 500 ms threshold.
+Main_GridLayoutValidation.swift:
 
-Main_BtmToolbar.swift line 654 currently contains:
+• GridEditorAvailability: lines 3-34
+• diagnosticReport: lines 37-193
+• GridEditorAvailabilityValidator.availability: lines 285-404
+• parse: lines 406-476
+• horizontalSections: lines 517-565
+• verticalSections: lines 567-617
+• rectangularSections: lines 619-708
+• sourceScope: lines 852-898
+• footprints: lines 900-921
+• canDelete: lines 923-947
+• canDuplicate: lines 949-981
+• canExchange: lines 983-1066
 
-modeButtonLongPressThreshold = .milliseconds(250)
+The validator currently represents:
 
-This is the only current threshold definition in the mode-button gesture. The earlier 500 ms value has already been changed in the working tree and was preserved.
+• Repeated horizontal sections as GridSection row ranges.
+• Repeated vertical sections as GridSection column ranges.
+• Blank-separated groups as RectangularSection bounds plus footprint anchors.
+• Complete-grid fallback as the full logical grid range.
+• Directional operation areas as OperationScope row and column ranges.
 
-CONFIRMED SOURCE FACTS
+Rectangular section detection is active
 
-1. Existing event flow
+availability calls all three detectors:
 
-Main_Screen.swift:
+• horizontalSections
+• verticalSections
+• rectangularSections
 
-• iPad toolbar placement: lines 1453–1467
-• iPhone toolbar placement: lines 1482–1494
-• Bottom-bar construction: lines 3548–3584
+The rectangular results are passed directly into sourceScope for both row and column operations.
 
-Main_BtmToolbar.swift:
+There is no later filter in availability that discards accepted rectangular sections.
 
-• MainScreenBottomBar: line 278
-• Bottom-bar ViewThatFits candidates: lines 329–352
-• Mode button call site: lines 541–554
-• modeToggleButton(): lines 641–800
+sourceScope selects:
 
-The mode button is a Text view, not a native SwiftUI Button.
+• Vertical section columns for row operations, when available.
+• Horizontal section rows for column operations, when available.
+• Otherwise, the selected rectangular section bounds.
+• Otherwise, complete-grid bounds.
 
-It uses:
+Therefore, the current validator can expose the active section geometry, but it does not currently return that geometry in GridEditorAvailability.
 
-DragGesture(minimumDistance: 0, coordinateSpace: .local)
+Important directional difference
 
-attached at line 765 with:
+The selected button can have different directional parent scopes.
 
-.gesture(pressGesture, including: .all)
+AI lower-left section:
 
-2. Initial press detection
+Rows 3...10, columns 0...1.
 
-The first valid DragGesture.onChanged callback is at lines 659–718.
+Both row and column operations use this same rectangular parent. A single outline is unambiguous.
 
-The press is initialized once when:
+AI central Xcode section:
 
-modeButtonPressStartedAt == nil
+Rows 3...10, columns 3...5.
 
-At that point the code:
+Both operation axes also use the same rectangular parent.
 
-• Creates a ContinuousClock.
-• Records clock.now.
-• Creates a UUID press token.
-• Marks the press valid.
-• Clears the long-activation flag.
-• Starts the threshold Task.
+Home upper section:
 
-The timestamp is therefore the first delivered SwiftUI onChanged event, not the physical touch-down event.
+Repeated horizontal section:
+Rows 0...1, full width.
 
-3. Release detection
+For column operations, this horizontal section restricts the scope to rows 0...1.
 
-DragGesture.onEnded is at lines 719–757.
+For row operations, no matching vertical section exists, so the row scope uses the full grid width.
 
-It:
+The existing accepted rectangular component is the entire Home grid because the Home grid is fully occupied. Consequently, a full rectangular-parent outline would surround the entire Home grid even though column operations are restricted to the upper horizontal section.
 
-• Cancels the threshold Task.
-• Rejects invalid presses.
-• Suppresses release actions after long activation.
-• Measures elapsed time from the first onChanged timestamp.
-• Uses the release-time fallback if the Task did not already activate.
+Home lower section behaves equivalently:
 
-4. Movement cancellation
+• Column operations are restricted to rows 2...5.
+• Row operations use the full grid width.
 
-Movement is calculated at lines 711–716.
+This means a single outline around the complete rectangular component would be potentially misleading for Home.
 
-Movement greater than 10 points:
+Test Area and fallback layouts
 
-• Marks the press invalid.
-• Cancels the Task.
-• Clears the Task reference.
-• Replaces the press UUID.
+When no repeated or rectangular section applies:
 
-5. Threshold Task
+• sourceScope uses complete-grid fallback.
+• Row scope is the selected row band across the full grid width.
+• Column scope is the selected column band across the full grid height.
 
-The Task is created at line 678.
+A fallback outline around the entire logical grid would accurately communicate that no independent section restriction exists, but it would not visually distinguish a subsection.
 
-It sleeps until an absolute deadline:
+Recommended visual policy
 
-pressStart + modeButtonLongPressThreshold
+The cleanest policy is:
 
-The current guards verify:
+1. If one stable rectangular section governs both axes, outline that section.
 
-• The Task is not cancelled.
-• The press token is current.
-• GestureState still reports pressing.
-• The press is valid.
-• The control remains enabled.
-• Long activation has not already happened.
+2. If a repeated horizontal section governs column operations but row operations use a wider scope, outline the repeated horizontal section and document that row operations may use the full row width.
 
-The long action is invoked at line 704.
+3. If a repeated vertical section governs row operations but column operations use a wider scope, outline the repeated vertical section.
 
-6. Press-state tracking and cancellation
+4. If horizontal and vertical parent sections conflict materially, do not silently imply a single common restriction. Either:
+   • use an axis-specific outline when the relevant operation direction is selected, or
+   • use a conservative full-grid outline.
 
-GestureState is updated at lines 322 and 656–658.
+This requires user approval because the proposed appearance currently specifies one outline, while the validator can have different row and column scopes.
 
-Additional cancellation paths are:
+Main-screen geometry
 
-• Scene becoming inactive: lines 366–370.
-• Control becoming disabled: lines 792–795.
-• View disappearance: lines 797–799.
-• Movement beyond 10 points.
-• Finger release.
+Main_GridSection.swift calculates the logical-to-screen geometry.
 
-7. Enabled state
+Relevant locations:
 
-The mode button receives:
+• Grid dimensions and base cell sizes: lines 145-152
+• Button origin calculation: lines 348-362
+• Multi-width and multi-height frame calculation: lines 338-346
+• Rendered button frames: lines 186-203
+• Rendered grid frame callback: lines 242-251
 
-isEnabled: !isGridEditModeEnabled
+The existing geometry is:
 
-at line 545.
+• Base cell width derived from available width and column spacing.
+• Base cell height derived from available height and row spacing.
+• Button origin derived from logical row and column.
+• Multi-cell button frame includes the internal spacing between cells.
 
-The title “disabled” is only a mode value. It does not disable the control.
+The main grid reports:
 
-The SwiftUI .disabled modifier at line 771 is based on isEnabled, so grid-edit mode disables the control, but the Disabled mode remains interactive.
+• Individual rendered button frames to MainScreen.
+• The rendered grid frame to MainScreen.
 
-8. Gesture conflicts in the immediate hierarchy
+Main_Screen.swift stores:
 
-The relevant path is:
+• mainGridRenderedActionMenuTargets: line 1046
+• mainGridRenderedFrame: line 1048
 
-MainScreen
-ZStack
-VStack
+The grid frame is captured by rememberRenderedMainGridFrame around lines 2226-2237.
 
-  MainScreenToolbarContent
+The existing geometry is sufficient for an outline. Individual button rendering does not need to change.
 
-  mainGridSection
+Recommended outline placement
 
-  displayModeButtonSection
+The outline should be a sibling overlay of the main grid, not an overlay inside each button.
 
-    MainScreenBottomBar
+The most appropriate location is the main-screen layout surrounding mainGridSection, near the existing mainGridActionMenuOverlay call around lines 1525-1531.
 
-      GeometryReader
+The outline should:
 
-        ViewThatFits
+• Use the logical section bounds returned by the validator.
+• Convert those bounds using the same cell width, cell height and spacing values used by MainGridSection.
+• Be drawn above the grid and below the Grid Editor menu.
+• Use allowsHitTesting(false).
+• Avoid changing button frames or button rendering.
 
-          HStack
+The existing MainGridSection frame callback provides the grid dimensions needed for coordinate conversion.
 
-            stopMediaButton
+Recommended exposed data
 
-            modeToggleButton
+The current private types cannot be consumed directly by MainScreen.
 
-            display-mode Button
+A small read-only result should eventually expose:
 
+• Section kind:
+   • rectangular
+   • repeated horizontal
+   • repeated vertical
+   • complete-grid fallback
+• Minimum and maximum logical rows.
+• Minimum and maximum logical columns.
+• Row operation scope.
+• Column operation scope.
+• Whether the scope is fallback or independently recognized.
 
-The mode button itself has:
+The safest architecture is a combined validation result containing:
 
-• One DragGesture.
-• One contentShape.
-• One accessibility action.
-• No TapGesture.
-• No LongPressGesture.
-• No simultaneousGesture.
-• No highPriorityGesture.
-• No native Button action.
+• Existing GridEditorAvailability.
+• Optional GridEditorSectionGeometry.
 
-The surrounding bottom-toolbar code has Buttons for the stop-media and display-mode controls, but no gesture modifier was found on the relevant parent HStack, GeometryReader, ViewThatFits, or toolbar layout functions.
+This avoids running a separate parser or section detector for the outline.
 
-No ScrollView is in this toolbar path.
+The existing availability call path is:
 
-The mode button’s gesture is attached to the Text view itself.
+Main_Screen.swift:2148-2159
+gridEditorAvailability(for:) calls GridEditorAvailabilityValidator.availability.
 
-9. Hit testing and overlays
+The Grid Editor overlay receives the result around Main_Screen.swift:1923 and passes it to MainGridLayoutActionMenu.
 
-The mode button uses:
+The outline should use the same combined result rather than independently reparsing the document.
 
-• .contentShape(.rect) at line 764.
-• .gesture(..., including: .all) at line 765.
-• .disabled(!isEnabled) at line 771.
+Outline lifecycle
 
-The visible frame is set by the surrounding toolbar and the mode-button width passed from ViewThatFits.
+The outline should be rendered only when:
 
-Relevant overlays in Main_Screen.swift include several conditional popup/editor layers. The diagnostic mask overlay explicitly uses .allowsHitTesting(false) at line 1506. Toast and operation-message overlays also use .allowsHitTesting(false).
+• mainGridActionMenuTarget is non-nil.
+• mainGridActionMenuMode is .layout.
 
-The editor itself can be present while editing, but grid-edit mode disables this control.
+It should be removed automatically when:
 
-No source evidence proves that an overlay is intercepting ordinary mode-button taps during normal operation.
+• The Grid Editor closes and mode returns to .actions.
+• mainGridActionMenuTarget becomes nil.
+• Edit mode ends.
+• The selected document changes.
+• The selected target changes.
+• The Grid Editor is dismissed.
 
-10. Layout branches
+The existing target and document lifecycle already provides the necessary invalidation points:
 
-MainScreen has separate iPad and iPhone placement branches:
+• Grid Editor close is handled by the layout menu onClose closure.
+• Main action-menu dismissal clears mainGridActionMenuTarget.
+• Document changes clear rendered action-menu targets around Main_Screen.swift:1250-1260.
+• Geometry changes refresh rendered button and grid frames.
 
-• iPad: lines 1453–1467.
-• iPhone: lines 1482–1494.
+No persistent outline state should be introduced.
 
-MainScreenBottomBar uses ViewThatFits candidates:
+Recommended appearance
 
-• Normal: toggle width 110, lines 332–337.
-• Compact: iPad width 92, iPhone width 104, lines 339–344.
-• Narrow fallback: width 76, lines 346–351.
+• Stroke: cyan.
+• Thickness: approximately 1.5 to 2 points.
+• No fill.
+• No dimming.
+• No shadow required.
+• Rounded corners matching the existing grid corner-radius convention, or a small radius independent of button corners.
+• allowsHitTesting(false).
 
-Both iPads use the same iPad source branch. The actual ViewThatFits candidate can still vary with available width, orientation, split view, Stage Manager, or display configuration. The source does not identify which candidate each physical device selected.
+A 2-point stroke should remain visible on both phones and iPads without obscuring button content. The outline should be inset by half the stroke width or drawn with strokeBorder.
 
-11. Device and deployment conditions
+Potential implementation risks
 
-The active target is ESP32BLE.
+1. Home’s full occupied rectangle can be larger than the repeated section governing column operations.
 
-Confirmed build settings:
+2. A single outline cannot perfectly describe different row and column scopes.
 
-• iOS deployment target: 17.6.
-• Targeted device family: iPhone and iPad.
-• Supported platforms: iPhoneOS and iPhoneSimulator.
+3. The grid frame is local to MainGridSection and must be aligned with the root overlay using the existing gridTopY conversion.
 
-No device-model-specific branch or mode-button-specific OS condition was found.
+4. The outline must account for spacing between logical cells and multi-width or multi-height footprints.
 
-The mode button does not use an iOS-version conditional gesture implementation.
+5. Repeated SwiftUI body evaluation should not repeatedly parse the document. The combined validation result should be calculated at the same refresh points as availability.
 
-12. Current accessibility
+6. Complete-grid fallback should not be mistaken for an independent section.
 
-The mode button:
+Unresolved decisions requiring user approval
 
-• Adds the .isButton accessibility trait at line 766.
-• Provides an accessibilityAction at lines 767–770.
-• Accessibility activation invokes shortPressAction().
-• Does not invoke the long-press path through accessibility.
+1. For Home-like directional differences, should the outline represent:
+   • the recognized parent section,
+   • the current operation scope,
+   • or use axis-specific outlines?
 
-PLAUSIBLE EXPLANATIONS
+2. When complete-grid fallback is active, should the outline:
+   • surround the entire grid,
+   • or be omitted because no independent section exists?
 
-1. The 20 ms threshold is too close to ordinary tap duration
+3. Should the outline include the internal spacing between logical cells, or tightly enclose the outer button frames?
 
-At 20 ms, almost any real finger contact may exceed the threshold. The relevant comparison is the elapsed interval from SwiftUI’s first onChanged callback until onEnded or Task activation.
+Recommended smallest implementation
 
-A device can appear to distinguish taps differently because:
+Modify only the availability-result exposure and MainScreen overlay placement:
 
-• The finger contact duration differs.
-• Touch event delivery differs.
-• SwiftUI’s first onChanged is delivered at a different point in the touch sequence.
-• Main-thread scheduling differs around the release.
+• Expose section geometry alongside the existing availability result.
+• Reuse the current validator section and scope resolution.
+• Add one non-interactive outline sibling overlay around the grid.
+• Gate it on Grid Editor presentation state.
+• Use existing grid frame, spacing and dimension data.
+• Leave MainGridSection button rendering unchanged.
+• Leave all operation validation and callbacks unchanged.
 
-This is more plausible than the Task itself being inaccurate, because the existing measurements show Task callbacks approximately 21 ms after T0 on both devices.
-
-2. T0 is not physical touch-down
-
-The current code records T0 with ContinuousClock.now inside the first onChanged callback.
-
-Therefore, the existing measurements exclude:
-
-• Physical touch-down to SwiftUI gesture recognition.
-• UIKit hit testing.
-• Any recognizer arbitration before SwiftUI delivers onChanged.
-• Any event coalescing before the first callback.
-
-The two devices may have different physical-to-callback timing even when Task timing after T0 is identical.
-
-3. The visible response includes state/rendering latency
-
-The prior logs show mode observation around 70 ms on iPad Air M2 and 109–119 ms on the older iPad Pro.
-
-That measures SwiftUI state observation, not actual pixels being displayed. It does not establish that the Task fired late.
-
-The perceived response can therefore be:
-
-physical touch or gesture delivery delay
-plus threshold timing
-plus main-actor state work
-plus SwiftUI observation/rendering delay.
-
-4. Gesture arbitration remains possible but unconfirmed
-
-SwiftUI documents DragGesture’s minimumDistance as the movement threshold before the drag gesture succeeds. A value of zero removes the intended movement requirement.
-
-It does not document that onChanged is a synchronous raw touch-down callback.
-
-The gesture modifier has lower precedence than gestures defined by the view. The inspected mode-button hierarchy does not show a competing gesture, but UIKit/system recognizers or conditional overlays may still affect event delivery at runtime.
-
-UNVERIFIED HYPOTHESES
-
-• The older iPad Pro may deliver the first DragGesture.onChanged earlier or later relative to physical touch-down.
-• The older iPad Pro may deliver onEnded at a different point relative to physical finger release.
-• Touch sampling, event coalescing, or OS-level gesture arbitration may differ.
-• The perceived 250 ms response may be dominated by state observation or visual update latency rather than threshold-task latency.
-• A conditional overlay or device-specific window interaction may occasionally affect the mode button, although no direct source conflict was found.
-• At a 20 ms threshold, small timing differences may determine whether a press is classified as short or long.
-
-WHAT THE EXISTING LOGS ESTABLISH
-
-They establish:
-
-• The threshold Task wakes close to the configured threshold relative to T0.
-• The long callback executes after the Task resumes.
-• SwiftUI observes the mode change later than the callback.
-• The mode logic is reached and works.
-• The Task is not obviously adding hundreds of milliseconds after T0.
-
-They do not establish:
-
-• Physical touch-down time.
-• Physical touch-up time.
-• UIKit hit-test time.
-• The exact first touch event that caused onChanged.
-• Whether SwiftUI coalesced or deferred earlier touch events.
-• Exact pixel-display timing.
-
-SHORT-PRESS MEASUREMENT
-
-The current onEnded already calculates:
-
-startedAt.duration(to: ContinuousClock().now)
-
-A temporary T7 log at the beginning of onEnded could safely report:
-
-T7 = onEnded callback
-T7 minus T0 = callback-level press duration
-
-That would directly show whether ordinary taps are lasting longer than the configured threshold from SwiftUI’s perspective.
-
-The existing DragGesture.Value also exposes a time property according to Apple’s current SwiftUI documentation. That value is a Date associated with the current drag event.
-
-It could be recorded for comparison, but it should not replace ContinuousClock for the primary measurement because the current implementation uses a monotonic clock and Date is wall-clock based.
-
-The most useful minimal measurement would be:
-
-T0: first valid onChanged
-T7: onEnded
-elapsed: ContinuousClock duration from T0 to T7
-value.time: optional secondary event timestamp
-
-No high-frequency movement logging is needed.
-
-DIRECT TOUCH-DOWN OPTIONS
-
-Option 1: Keep DragGesture
-
-Benefits:
-
-• Smallest change.
-• Existing working behavior is preserved.
-• Existing movement cancellation and token logic remain.
-• No UIKit bridge or accessibility migration.
-• Same code path on iPhone and iPad.
-
-Limitations:
-
-• T0 remains a SwiftUI callback, not a raw touch-down.
-• SwiftUI event arbitration and delivery timing remain opaque.
-• It may not explain the physical-device difference without additional logging.
-
-This is the safest immediate option.
-
-Option 2: UIKit UIControl via UIViewRepresentable
-
-A custom UIControl can receive:
-
-• touchDown
-• touchUpInside
-• touchUpOutside
-• touchCancel
-• touchDragExit
-
-Benefits:
-
-• Explicit press-begin and release/cancellation events.
-• Straightforward movement and inside/outside tracking.
-• A long-press Task can begin at touchDown.
-• Accessibility can be supplied through UIControl properties.
-• Works on iPhone and iPad through one implementation.
-
-Risks and costs:
-
-• Requires a UIViewRepresentable bridge.
-• Requires careful coordination with SwiftUI layout and appearance.
-• Must preserve the current accessibility label, button trait, enabled state, and accessibility activation.
-• Must avoid putting a UIKit control over a SwiftUI control in a way that creates competing hit-test layers.
-• Must handle view updates without resetting an active press.
-• TouchDown is still UIKit event delivery, not a sensor-level timestamp.
-• Pointer, keyboard, VoiceOver, and indirect input behavior require explicit validation.
-
-This is the most maintainable UIKit alternative if SwiftUI timing is proven insufficient.
-
-Option 3: Custom UIView with touchesBegan/touchesMoved/touchesEnded/touchesCancelled
-
-Benefits:
-
-• Maximum control over the entire touch lifecycle.
-• Direct access to begin, move, end, and cancellation callbacks.
-• Precise movement and inside/outside handling.
-
-Risks and costs:
-
-• More code than UIControl.
-• Accessibility must be implemented manually.
-• Must manage responder behavior and event forwarding correctly.
-• Greater risk of changing interaction with neighboring toolbar controls.
-• More lifecycle and hit-testing edge cases.
-• No clear benefit over UIControl for this button.
-
-This should not be the first replacement option.
-
-RECOMMENDED NEXT EXPERIMENT
-
-Keep the current DragGesture unchanged and add only a low-volume T7 diagnostic inside onEnded:
-
-• Use the existing ContinuousClock start timestamp.
-• Report elapsed milliseconds from T0 to onEnded.
-• Include the press identifier.
-• Do not log movement events.
-• Do not change classification or action ordering.
-
-Test repeated presses at 20 ms, 250 ms, and a longer threshold on both devices.
-
-Interpretation:
-
-• If iPad Pro T7 values are consistently above the threshold for quick taps while Air values are below it, the difference is in effective gesture-delivery duration or physical interaction.
-• If T7 values are similar but the visible response differs, investigate state observation/rendering latency.
-• If T7 values are short but long activation still occurs, inspect Task cancellation/race behavior.
-• If T7 is missing or delayed, investigate gesture cancellation or parent/system arbitration.
-
-Only if this measurement shows that SwiftUI callback timing cannot provide a stable distinction should the next experiment be a UIKit UIControl prototype for this one button.
-
-REGRESSION SAFEGUARDS FOR ANY FUTURE CHANGE
-
-Any replacement must preserve:
-
-• The existing visible text, colors, dimensions, and layout.
-• The mode button’s enabled state based on grid-edit mode.
-• Short-press and long-press closures.
-• The three-mode short-press cycle.
-• Long-press Disabled and remembered-mode restoration.
-• Immediate long activation.
-• One action per physical interaction.
-• Movement cancellation.
-• Per-document persistence and speech cleanup.
-• Existing accessibility action.
-• Independent behavior of the stop-media and display-mode buttons.
-
-No implementation was performed during this probe.
+No project source files were modified during this investigation. No Git commits were created.

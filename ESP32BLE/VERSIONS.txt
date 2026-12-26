@@ -1141,8 +1141,13 @@ removed diagnostics
 261225 Fri 1642
 
 
-
-
+V66.75 - ESP — Grid Editor
+GE 2.1 — Read-only operation validation investigation
+GE 2.2	Initial dynamic availability — implemented
+GE 2.2A — Read-only section validation investigation
+GE 2.2C.1 — Actual document geometry investigation
+## GE 2.2G — Independent section detection probe
+261226 Sat 1050
 
 
 
