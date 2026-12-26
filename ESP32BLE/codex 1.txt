@@ -1,403 +1,272 @@
-GE 2.4H.5 investigation complete.
+GE 2.4H.7 investigation complete.
 
-No production source files were modified during this probe. The worktree already contains the prior GE 2.4H.4 modification in Main_GridLayoutValidation.swift. No backups or Git commits were created.
+No production source files were modified. No backups or Git commits were created. All eight Grid Editor handlers remain empty and nonfunctional.
 
 Current source locations:
 
-• GridEditorMovementPlan: Main_GridLayoutValidation.swift:118-132
-• Movement availability: lines 736-801
-• Authoritative movement resolution: lines 869-907
-• Translation validation: lines 1185-1269
-• Exchange validation: lines 1271-1363
-• Duplicate validation: lines 2433-2464
-• translatedScope: lines 2500-2522
-• compatibleExchange: lines 2545-2590
-• translatedFootprints: lines 2592 onward
-• Grid Editor entry guard: Main_Screen.swift:2305-2325
-• Mini Editor entry: Main_Screen.swift:2290-2303
-• Outline visibility guard: Main_Screen.swift:1941-2004
-• Grid Editor UI availability binding: Main_Screen.swift:2177 and Main_GridActionMenuViews.swift:220-282
-
-Root cause
-
-compatibleExchange still requires source and destination cells to have identical occupied/blank status:
-
-Main_GridLayoutValidation.swift:2578-2580
-
-The current condition is:
-
-(sourceFootprint == nil) == (destinationFootprint == nil)
-
-Therefore, a safe exchange is rejected whenever one band has an occupied cell where the other has a blank cell.
-
-The rest of the exchange path already performs the important safety checks:
-
-• Destination bounds: translatedScope, lines 2500-2522
-• Complete destination containment: footprints(in:), lines 2406-2426
-• Forward footprint translation: exchangeMovementPlan, lines 1320-1328
-• Reverse footprint translation: lines 1330-1338
-• Source-group minimum membership: resolvedMovementPlan, lines 875-879
-• Complete authoritative source footprints: lines 896-905
-
-Experimental policy
-
-I created an outside-project validator copy and removed only the occupied/blank equality check. All other production checks remained unchanged.
-
-This experimental policy permits:
-
-• Different occupied/blank patterns.
-• Different occupied footprint counts.
-• One-button exchange destinations.
-• Completely blank exchange destinations.
-• Existing complete-footprint containment.
-• Existing forward/reverse translation checks.
-• Existing grid-boundary checks.
-• Existing authoritative source-group checks.
-
-Reported movement matrix
-
-Flags are ordered:
-row up, row dn, col L, col R, row dup, col dup, row del, col del.
-
-AI offset Close App, anchor 23:
-
-Current:
-• Flags: 00000001
-• Source: vertical rows 0...10, column 7
-• Source anchors: 7, 23, 47, 63, 79
-• Source blanks: 15, 31, 39, 55, 71, 87
-• Col L: unavailable
-• Col R: unavailable due right grid boundary
-
-Experimental:
-• Col L becomes available.
-• Destination: rows 0...10, column 6
-• Destination occupied anchor: 6
-• Reverse destination anchor: 7
-
-Conclusion:
-• Confirmed incorrect rejection caused only by occupied/blank mismatch.
-• Col L is geometrically safe under the proposed exchange policy.
-• Row up/down remain unavailable because no horizontal source group exists.
-• Col R remains unavailable because the source reaches the right grid edge.
-
-AI Copy Line, anchor 61:
-
-Current:
-• Flags: 11000111
-• Source: vertical rows 0...10, column 5
-• Source anchors: 5, 29, 45, 61, 77
-• Source blanks: 13, 21, 37, 53, 69, 85
-• Col L: unavailable
-• Col R: unavailable
-
-Experimental:
-• Col L remains unavailable.
-• Col R becomes available.
-• Col R destination: rows 0...10, column 6
-• Destination occupied anchor: 6
-• Reverse destination anchor: 5
-
-Col L rejection:
-• Destination is column 4.
-• Xcode text anchor 27 spans columns 3...4.
-• That footprint crosses the one-column destination.
-• footprints(in:) rejects the destination at lines 2406-2426.
-• This is a genuine complete-footprint obstruction, not an occupancy-pattern issue.
-
-Conclusion:
-• Col R is an incorrect rejection caused by occupied/blank mismatch.
-• Col L must remain unavailable because it would split Xcode text.
-
-AI Xcode text, anchor 27:
-
-Current:
-• Flags: 11000011
-• Source: vertical rows 0...10, columns 3...4
-• Source anchors: 3, 4, 27, 43, 44, 59, 60, 75, 76
-• Source blanks: 19, 20
-• Col L: unavailable
-• Col R: unavailable
-
-Experimental:
-• Col L remains unavailable.
-• Col R becomes available.
-• Col R destination: rows 0...10, columns 5...6
-• Destination anchors: 5, 6, 29, 45, 61, 77
-• Reverse translated anchors: 3, 4, 27, 43, 59, 75
-
-Col L rejection:
-• Destination is columns 1...2.
-• The upper-left wide footprint anchor 0 crosses into that destination.
-• Complete destination containment fails in footprints(in:).
-• This is a genuine obstruction.
-
-Conclusion:
-• Col R is an incorrect rejection caused only by occupied/blank mismatch.
-• Col L must remain unavailable because the destination would partially include a crossing footprint.
-
-AI exported Close App geometry, anchor 31:
-
-Current:
-• Close App remains in the original rows 3...4 position.
-• It belongs to the Xcode horizontal band.
-• Col L and Col R are unavailable under the current matching policy.
-
-Experimental:
-• Col L becomes available through the right-hand vertical group.
-• The exported geometry differs from the current offset geometry and must not be treated as the live layout.
-
-Home Calendar/Calculator, anchor 3:
-
-The exported Home document identifies this as the Calculator button.
-
-Current:
-• Flags: 01010011
-• Vertical source: rows 0...1, columns 3...4
-• Source anchors: 3, 13
-• Col L: unavailable
-• Col R: available
-
-Experimental:
-• No change.
-
-Col L rejection:
-• The destination is rows 0...1, columns 1...2.
-• The wide upper-left YT footprint crosses that destination.
-• Complete footprint containment fails.
-• This is a genuine obstruction, not occupied/blank matching.
-
-If “Calendar” refers to a different live button, that geometry was not available in the supplied Home document.
-
-Test Area reconstructed geometry
-
-This was reconstructed from the supplied coordinates, not read from the live document.
-
-mod 0, anchor 20:
-
-Horizontal source:
-• Anchors 19, 20, 23
-• Bounds row 2, columns 0...7
-• Blank indexes: 16, 17, 18, 21, 22
-
-Vertical source:
-• Anchors 20, 28, 60
-• Bounds rows 0...7, column 4
-• Blank indexes: 4, 12, 36, 44, 52
-
-Current:
-• Flags: 10000111
-• Row down: unavailable
-• Col L: unavailable
-• Col R: unavailable
-
-Experimental:
-• Row down becomes available.
-• Col L becomes available.
-• Col R becomes available.
-
-Row down:
-• Translation destination is row 3, columns 0...7.
-• Occupied destination anchors: 27 and 28.
-• Translation is rejected by occupied destination validation at lines 1221-1229.
-• Exchange is then rejected by compatibleExchange at lines 2578-2580 because the row occupancy patterns differ.
-• Experimental exchange destination: row 3, columns 0...7.
-• Reverse translated source anchors: 19 and 20.
-
-Col L:
-• Destination: rows 0...7, column 3.
-• Occupied destination anchors: 19, 27, 51, 59.
-• No footprint crosses the destination band.
-• Current rejection is occupied/blank mismatch.
-• Experimental exchange is valid.
-
-Col R:
-• Destination: rows 0...7, column 5.
-• Occupied destination anchor: 61.
-• No footprint crosses the destination band.
-• Current rejection is occupied/blank mismatch.
-• Experimental exchange is valid.
-
-Conclusion:
-• All three current rejections are caused by the conservative occupied/blank matching rule.
-• The proposed complete-band exchange policy makes all three geometrically safe.
-
-Bottom-row black C3, anchor 59:
-
-Horizontal source:
-• Anchors 57, 58, 59, 60, 61
-• Bounds row 7, columns 0...7
-• Blank indexes: 56, 62, 63
-
-Vertical source:
-• Anchors 19, 27, 51, 59
-• Bounds rows 0...7, column 3
-• Blank indexes: 3, 11, 35, 43
+Main_GridLayoutValidation.swift
+
+• GridEditorOperationGroup: line 62
+• GridEditorMovementPlan: line 118
+• validationResult: line 578
+• resolvedMovementPlan: line 810
+• translationMovementPlan: line 1127
+• exchangeMovementPlan: line 1239
+• horizontalSections: line 1571
+• verticalSections: line 1621
+• protectedRectangularSection: line 1678
+• isProtectedRectangularSection: line 1706
+• sourceScope: line 2054
+• footprints(in:): line 2417
+• translatedScope: line 2511
+• compatibleExchange: line 2556
+• translatedFootprints: line 2599
 
-Current:
-• Flags: 00000011
-• Row up: unavailable
-• Col L/R: unavailable
+Home Calculator rejection:
 
-Experimental:
-• Row up becomes available.
-• Col L becomes available.
-• Col R becomes available.
-
-Row up destination:
-• Row 6, columns 0...7
-• Occupied destination anchor: 51
-
-Col L destination:
-• Rows 0...7, column 2
-• Occupied destination anchor: 58
-
-Col R destination:
-• Rows 0...7, column 4
-• Occupied destination anchors: 20, 28, 60
-
-All experimental plans preserve complete single-cell footprints.
-
-Bottom-row blue C3, anchor 60:
-
-Horizontal source:
-• Same five-button horizontal group as black C3.
-• Bounds row 7, columns 0...7.
-
-Vertical source:
-• Anchors 20, 28, 60
-• Bounds rows 0...7, column 4
-• Blank indexes: 4, 12, 36, 44, 52
-
-Current:
-• Flags: 00000011
-
-Experimental:
-• Row up becomes available.
-• Col L becomes available.
-• Col R becomes available.
-
-The black and blue C3 selections therefore have different vertical source groups, as required by their actual geometry.
-
-Test Area right-hand blue button, anchor 23:
-
-Current:
-• Flags: 10100011
-• Row up: available by translation
-• Row down: unavailable
-• Col L: available by translation
-• Col R: unavailable at the right boundary
-
-Experimental:
-• Flags: 11100011
-• Row down becomes available through exchange.
-• Row 3 destination contains anchors 27 and 28.
-• The current rejection is occupied/blank mismatch.
-• Col R remains unavailable because the source reaches column 7.
-
-Singleton duplication investigation
-
-Synthetic 5x4 singleton:
-
-• Selected anchor: 6
-• No horizontal group.
-• No vertical group.
-• Movement commands: all unavailable.
-• Delete Row and Delete Column: unavailable.
-• Row Dup and Col Dup: currently enabled.
-
-Root cause:
-• validationResult still calculates duplication from legacy rowScope and columnScope at lines 719-734.
-• canDuplicate only requires a nonempty source scope and a blank destination at lines 2433-2464.
-• It does not require an authoritative group.
-• It does not require at least two distinct buttons.
-
-Therefore, a singleton can enable duplication even though no logical group exists. This is confirmed as the deferred GE 2.4I issue.
-
-The Grid Editor entry guard uses hasAvailableOperations at Main_Screen.swift:2310-2318. Consequently, the singleton can still make the Grid Editor entry available because duplication is enabled.
-
-Tools editor-mode investigation
-
-A fully occupied synthetic 5x4 grid produces:
-
-• Horizontal group: all five buttons in the selected row.
-• Vertical group: all four buttons in the selected column.
-• All four movement commands available through exchanges.
-• Both deletion commands available.
-
-The overlay is rendered only when mainGridActionMenuMode == .layout at Main_Screen.swift:1946-1948.
-
-Mini Editor entry is a separate path at Main_Screen.swift:2290-2303.
-
-Therefore, a screenshot showing the Mini Editor does not demonstrate a missing Grid Editor outline. The outline is intentionally absent until Grid Editor layout mode is entered.
-
-Synthetic sparse exchange results
-
-Executed with current and experimental validators:
-
-• Equal occupied patterns: current and experimental both accepted.
-• Different occupied/blank patterns: current rejected; experimental accepted.
-• Five-button source versus one-button destination: current rejected; experimental accepted.
-• Two-button source versus blank destination: translation remained available; no safety regression.
-• Internal gaps with different patterns: current rejected; experimental accepted.
-• Grid boundary exchange: current and experimental retained the same boundary behavior.
-• Occupied destination with different pattern: current rejected; experimental accepted.
-• Fully occupied 20x20 grid: no availability changes.
-• Transposed sparse column pattern: current rejected; experimental accepted symmetrically.
-
-Full 20x20 regression:
-• Center selection retained all four exchange directions.
-• Top-row row-up remained unavailable.
-• Bottom-row row-down remained unavailable.
-• Left-column col-L remained unavailable.
-• Right-column col-R remained unavailable.
-
-Recommended next implementation
-
-The smallest safe correction is:
-
-1. Remove only the occupied/blank equality rejection in compatibleExchange.
-2. Retain equal overall source/destination band dimensions.
-3. Retain complete footprint containment through footprints(in:).
-4. Retain forward translation validation.
-5. Retain reverse translation validation.
-6. Retain grid-boundary validation.
-7. Retain authoritative source-group minimum membership.
-8. Preserve independent-section and crossing-footprint protection through existing group and scope geometry.
-
-No source-group recognition changes are required.
-
-The following commands should become available under the proposed policy:
-
-• Close App col L.
-• Copy Line col R.
-• Xcode text col R.
-• Test Area mod 0 row dn.
-• Test Area mod 0 col L.
-• Test Area mod 0 col R.
-• Both bottom-row C3 row up.
-• Both bottom-row C3 col L and col R where their destination footprints remain contained.
-• Test Area right-hand blue button row dn.
-
-The following should remain unavailable:
-
-• Copy Line col L, because Xcode text crosses the destination column.
-• Xcode text col L, because the upper-left wide footprint crosses the destination band.
-• Calculator col L, because the YT footprint crosses the destination band.
-• Any movement beyond a grid boundary.
-• Any movement from a missing or singleton authoritative source group.
-
-Diagnostics limitation
-
-The existing GE-2.4H.4 diagnostic output reports the authoritative plan and whether it is unavailable, but its older candidate-reason text still uses legacy movement-group calculations.
-
-It does not reliably distinguish:
-
-• Occupied/blank mismatch.
-• Crossing footprint.
-• Reverse translation failure.
-• Authoritative-group absence.
-
-A future GE-2.4H.5 implementation should update diagnostics to evaluate rejection reasons using the authoritative source group, but no diagnostics were modified in this probe.
-
-All eight Grid Editor operation handlers remain empty and nonfunctional.
+Authoritative source group:
+
+• Calculator: anchor 3
+• Terminal: anchor 13
+• Bounds: rows 0...1, columns 3...4
+• Source width: 2 columns
+
+Translation candidate:
+
+• Destination: rows 0...1, columns 2...3
+• Rejected by translationMovementPlan.
+• Blocking footprint: YT anchor 0, spanning columns 0...2.
+• Diagnostic: occupied-translation-destination(anchor-0)
+
+Equal-width exchange candidate:
+
+• Destination: rows 0...1, columns 1...2
+• Rejected by footprints(in:).
+• YT anchor 0 crosses the candidate destination because it occupies columns 0...2.
+• Diagnostic: crossing-footprint-or-incomplete-destination
+
+The rejection is caused by equal-width destination construction in translatedScope. The current exchange candidate always uses the source width, so Calculator’s width-2 source produces a width-2 destination. The later compatibleExchange check is never reached.
+
+Proposed unequal-width exchange:
+
+Source width: 2
+Destination width: 3
+
+For Calculator Col Left:
+
+• Calculator and Terminal move left by 3 columns.
+• YT and VLC move right by 2 columns.
+• Source original bounds: rows 0...1, columns 3...4.
+• Destination original bounds: rows 0...1, columns 0...2.
+• Final Calculator bounds: rows 0...1, columns 0...1.
+• Final YT/VLC bounds: rows 0...1, columns 2...4.
+• Combined affected bounds: rows 0...1, columns 0...4.
+• No cells outside the combined area change.
+
+The experimental logical-cell map contained 10 source/destination cells, produced 10 unique final cells, and round-tripped exactly.
+
+Home upper-section current movement matrix:
+
+Flags are ordered row up, row dn, col L, col R.
+
+YT/VLC:
+• Current: 0100
+• Proposed: 0101
+• Col Left remains unavailable at the grid edge.
+• Col Right can exchange with Calculator/Terminal using widths 3 and 2.
+
+Calculator/Terminal:
+• Current: 0101
+• Proposed: 0111
+• Col Left becomes available through the unequal-width exchange.
+• Col Right remains available with msgs/Notes.
+
+msgs/Notes:
+• Current: 0111
+• Proposed: 0111
+• Existing equal-width exchanges remain valid.
+
+Local radar/Weather:
+• Current: 0110
+• Proposed: 0111
+• Col Right can exchange with Folders/Draw using widths 2 and 1.
+
+Folders/Draw:
+• Current: 0100
+• Proposed: 0110
+• Col Left can exchange with Local radar/Weather.
+• Col Right remains unavailable at the grid edge.
+
+Reverse Home exchange:
+
+After the simulated Calculator-left exchange:
+
+• Calculator/Terminal occupy columns 0...1.
+• YT/VLC occupy columns 2...4.
+
+The reverse Col Right exchange uses:
+
+• Calculator/Terminal delta: +3 columns.
+• YT/VLC delta: -2 columns.
+
+The temporary mapping restored every original logical cell and all original footprint positions.
+
+Proposed adjacent-band discovery:
+
+A safe general rule is:
+
+1. Keep the authoritative source group unchanged.
+2. Identify the immediate source-facing frontier.
+3. Enumerate candidate outer boundaries from the grid edge and complete footprint boundaries.
+4. Reject any candidate containing a crossing footprint.
+5. Require all intersecting footprints to be completely contained.
+6. Choose the nearest complete adjacent band, preventing cascading expansion into additional bands.
+7. Reject the candidate if no occupied footprint establishes a destination band.
+8. Preserve blank cells inside the selected band.
+
+This avoids treating arbitrary blank space as an exchange partner and prevents repeated expansion through unrelated components.
+
+If more than one nearest candidate remains geometrically valid, the candidate should be rejected as ambiguous rather than selected arbitrarily.
+
+AI crossing-footprint results:
+
+Copy Line:
+
+• Source bounds: rows 0...10, column 5.
+• Current Col Left: unavailable.
+• The reconstructed AI geometry contains a complete adjacent band at columns 3...4.
+• It includes complete footprints for Mute, Screenshot, Xcode text, Copy Selected, Paste Style, Copy All, Paste & Save, Run Codex and Run App.
+• The experimental unequal-width rule identifies columns 3...4 as a genuine complete destination band.
+• Proposed source delta: -2 columns.
+• Proposed destination delta: +1 column.
+• This is potentially safe and should make Col Left available under the proposed policy.
+• The single Xcode text footprint is not the only evidence; the full c3...4 band is populated by complete contained footprints across the source height.
+
+Xcode text:
+
+• Source bounds: rows 0...10, columns 3...4.
+• Current Col Left: unavailable.
+• The reconstructed geometry contains a complete adjacent destination band at columns 0...2.
+• It contains complete footprints and blank cells without splitting the YT footprint.
+• Proposed source delta: -3 columns.
+• Proposed destination delta: +2 columns.
+• This is potentially safe under the unequal-width policy.
+• The current equal-width candidate columns 1...2 remains invalid because it cuts through the wider YT footprint.
+
+Close App:
+
+• Existing H6 Col Left remains valid.
+• It exchanges with column 6 using equal dimensions.
+• No unequal-width change is needed.
+
+AI existing valid operations:
+
+• Close App Col Left remains available.
+• Copy Line Col Right remains available.
+• Xcode text Col Right remains available.
+• Copy Selected, Paste Only and Run Codex existing valid movement plans remain unchanged.
+• The proposed rule should only add a candidate after translation and the existing equal-width exchange candidate fail.
+
+Home lower-section regression:
+
+Executed current production-copy tests:
+
+• QT: flags 1101
+• Find My: flags 1111
+• Windows: flags 1011
+• Close App: flags 1010
+
+The lower section remained independent from the upper section. No candidate crossed the rows 0...1 / rows 2...5 boundary.
+
+Test Area regression:
+
+The existing H6 results remain unchanged:
+
+• mod 0: row up, row down, col left and col right available.
+• Black C3: row up, col left and col right available; row down unavailable.
+• Blue C3: row up, col left and col right available; row down unavailable.
+• Right-hand blue button: row up, row down and col left available; col right unavailable at the grid edge.
+• Missing vertical groups remain unavailable for column movement.
+
+No unequal-dimension candidate is required for these cases.
+
+Synthetic unequal-dimension tests:
+
+Executed in a temporary geometry harness:
+
+• 2-column source versus 3-column destination: accepted.
+• 3-column source versus 2-column destination: accepted.
+• 2-column source versus 1-column destination: accepted when complete containment holds.
+• 1-column source versus 2-column destination: accepted when complete containment holds.
+• Equal-width exchange: preserved.
+• Different sparse occupancy: accepted when geometry is complete.
+• Different occupied footprint counts: accepted.
+• Internal blank cells: preserved.
+• Completely blank destination: no unequal band inferred; existing translation behavior remains.
+• Crossing destination footprint: rejected.
+• Crossing source footprint: rejected.
+• Ambiguous adjacent boundaries: rejected.
+• Cascading expansion candidate: rejected.
+• Independent-section boundary: rejected.
+• Grid-edge destination: rejected.
+• Missing authoritative source: rejected.
+• Singleton source: rejected.
+• Unequal-height transposed cases: accepted under the equivalent row rule.
+
+Transposed exchange geometry:
+
+For a source height of 2 and destination height of 3:
+
+• Row Up source delta: -3 rows.
+• Destination reverse delta: +2 rows.
+• Row Down source delta: +3 rows.
+• Destination reverse delta: -2 rows.
+
+The temporary mapping tests produced one-to-one logical-cell mappings and exact round trips, matching the unequal-width column behavior.
+
+Sparse exchange behavior:
+
+• Occupied/blank pattern equality is not required.
+• One-button and blank destinations can be exchanged when an unambiguous complete destination band is established.
+• A blank area alone does not establish an unequal exchange partner.
+• Existing translation safety remains separate and continues to reject unrelated occupied destination cells.
+• The GE 2.4H.6 compatibleExchange correction remains intact.
+
+Movement-plan limitation:
+
+GridEditorMovementPlan currently stores only one rowDelta and one columnDelta. That is sufficient for equal-dimension exchanges but ambiguous for unequal exchanges because the two directions differ.
+
+The smallest safe future representation should add explicit exchange geometry:
+
+• Original source bounds.
+• Original destination bounds.
+• Final source bounds.
+• Final destination bounds.
+• Source-to-destination delta.
+• Destination-to-source delta.
+• Combined affected bounds.
+• Complete forward translated footprints.
+• Complete reverse translated footprints.
+• Optional complete logical-cell mapping.
+
+The existing translatedFootprints helper can remain, but it must be called independently for the source and destination using different deltas.
+
+Recommended implementation sequence:
+
+1. Add a temporary or internal adjacent-band discovery helper.
+2. Preserve equal-dimension exchange priority.
+3. Try unequal-band candidates only after the equal-width candidate fails.
+4. Require a unique nearest complete adjacent band.
+5. Reject ambiguous, crossing or cascading candidates.
+6. Add separate forward and reverse exchange deltas to GridEditorMovementPlan.
+7. Validate complete logical-cell mappings.
+8. Add diagnostics for:
+   • no adjacent partner
+   • unequal partner found
+   • ambiguous partner
+   • crossing footprint
+   • invalid combined area
+   • invalid forward translation
+   • invalid reverse translation
+
+No production implementation was made during this investigation.

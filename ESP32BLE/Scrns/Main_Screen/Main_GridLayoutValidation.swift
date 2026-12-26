@@ -115,6 +115,11 @@ struct GridEditorFootprintGeometry: Equatable {
     let occupiedIndexes: [Int]
 }
 
+struct GridEditorLogicalCellMapping: Equatable {
+    let originalIndex: Int
+    let finalIndex: Int
+}
+
 struct GridEditorMovementPlan: Equatable {
     let direction: GridEditorMovementDirection
     let type: GridEditorMovementType
@@ -129,6 +134,15 @@ struct GridEditorMovementPlan: Equatable {
     let rowDelta: Int
     let columnDelta: Int
     let newlyOccupiedIndexes: [Int]
+    let exchangePartnerFootprints: [GridEditorFootprintGeometry]
+    let translatedExchangePartnerFootprints: [GridEditorFootprintGeometry]
+    let exchangePartnerBounds: GridEditorLogicalBounds?
+    let finalSourceBounds: GridEditorLogicalBounds?
+    let finalPartnerBounds: GridEditorLogicalBounds?
+    let combinedAffectedBounds: GridEditorLogicalBounds?
+    let partnerRowDelta: Int
+    let partnerColumnDelta: Int
+    let logicalCellMapping: [GridEditorLogicalCellMapping]
 }
 
 struct GridEditorOperationEffectGeometry: Equatable {
@@ -375,10 +389,26 @@ extension GridEditorAvailabilityValidator {
                 guard let plan else { return "none" }
                 let destination = "rows=\(plan.destinationLogicalBounds.minRow)...\(plan.destinationLogicalBounds.maxRow) cols=\(plan.destinationLogicalBounds.minColumn)...\(plan.destinationLogicalBounds.maxColumn)"
                 let occupied = plan.occupiedExchangeDestinationFootprints.map(\.anchor)
-                return "\(plan.type) destination=\(destination) occupiedDestination=\(occupied)"
+                let partner = plan.exchangePartnerBounds.map {
+                    "rows=\($0.minRow)...\($0.maxRow) cols=\($0.minColumn)...\($0.maxColumn)"
+                } ?? "none"
+                let finalSource = plan.finalSourceBounds.map {
+                    "rows=\($0.minRow)...\($0.maxRow) cols=\($0.minColumn)...\($0.maxColumn)"
+                } ?? "none"
+                let finalPartner = plan.finalPartnerBounds.map {
+                    "rows=\($0.minRow)...\($0.maxRow) cols=\($0.minColumn)...\($0.maxColumn)"
+                } ?? "none"
+                return "\(plan.type) destination=\(destination) occupiedDestination=\(occupied) partnerBounds=\(partner) finalSource=\(finalSource) finalPartner=\(finalPartner) sourceDelta=(\(plan.rowDelta),\(plan.columnDelta)) partnerDelta=(\(plan.partnerRowDelta),\(plan.partnerColumnDelta)) mapping=\(plan.logicalCellMapping.count)"
             }
 
-            return "authoritativeOrientation=\(orientation.rawValue) sourceAnchors=\(source.map(\.anchor)) sourceBounds=rows=\(group.logicalBounds.minRow)...\(group.logicalBounds.maxRow) cols=\(group.logicalBounds.minColumn)...\(group.logicalBounds.maxColumn) translation=\(translation.rejectionReason) plan=\(planText(translation.plan)) exchange=\(exchange.rejectionReason) plan=\(planText(exchange.plan))"
+            let adjacentCandidates = adjacentExchangeScopes(
+                sourceScope: scope,
+                direction: direction,
+                parsedGrid: parsedGrid,
+                gridDimensions: gridDimensions
+            ).map(scopeText)
+
+            return "authoritativeOrientation=\(orientation.rawValue) sourceAnchors=\(source.map(\.anchor)) sourceBounds=rows=\(group.logicalBounds.minRow)...\(group.logicalBounds.maxRow) cols=\(group.logicalBounds.minColumn)...\(group.logicalBounds.maxColumn) adjacentCandidates=\(adjacentCandidates) translation=\(translation.rejectionReason) plan=\(planText(translation.plan)) exchange=\(exchange.rejectionReason) plan=\(planText(exchange.plan))"
         }
 
         var lines: [String] = []
@@ -444,6 +474,11 @@ extension GridEditorAvailabilityValidator {
         lines.append("command=row dn availability=\(result.canMoveDown) \(movementCandidateReason(direction: .down))")
         lines.append("command=col L availability=\(result.canMoveLeft) \(movementCandidateReason(direction: .left))")
         lines.append("command=col R availability=\(result.canMoveRight) \(movementCandidateReason(direction: .right))")
+        lines.append("[GE-2.4H.8]")
+        lines.append("command=row up \(movementCandidateReason(direction: .up))")
+        lines.append("command=row dn \(movementCandidateReason(direction: .down))")
+        lines.append("command=col L \(movementCandidateReason(direction: .left))")
+        lines.append("command=col R \(movementCandidateReason(direction: .right))")
         func outlineText(_ bounds: GridEditorLogicalBounds?) -> String {
             guard let bounds else { return "none" }
             return "rows=\(bounds.minRow)...\(bounds.maxRow) cols=\(bounds.minColumn)...\(bounds.maxColumn)"
@@ -1230,7 +1265,16 @@ struct GridEditorAvailabilityValidator {
             destinationLogicalBounds: logicalDestinationBounds,
             rowDelta: rowDelta,
             columnDelta: columnDelta,
-            newlyOccupiedIndexes: translatedIndexes.subtracting(sourceIndexes).sorted()
+            newlyOccupiedIndexes: translatedIndexes.subtracting(sourceIndexes).sorted(),
+            exchangePartnerFootprints: [],
+            translatedExchangePartnerFootprints: [],
+            exchangePartnerBounds: nil,
+            finalSourceBounds: logicalDestinationBounds,
+            finalPartnerBounds: nil,
+            combinedAffectedBounds: nil,
+            partnerRowDelta: 0,
+            partnerColumnDelta: 0,
+            logicalCellMapping: []
             ),
             rejectionReason: "valid"
         )
@@ -1244,24 +1288,6 @@ struct GridEditorAvailabilityValidator {
         columns: Int,
         gridDimensions: GridDimensions
     ) -> GridEditorMovementCandidate {
-        let rowDelta: Int
-        let columnDelta: Int
-
-        switch direction {
-        case .up:
-            rowDelta = -scope.rows.count
-            columnDelta = 0
-        case .down:
-            rowDelta = scope.rows.count
-            columnDelta = 0
-        case .left:
-            rowDelta = 0
-            columnDelta = -scope.columns.count
-        case .right:
-            rowDelta = 0
-            columnDelta = scope.columns.count
-        }
-
         let source = sourceGroup ?? footprints(in: scope, parsedGrid: parsedGrid)
         guard let source else {
             return GridEditorMovementCandidate(
@@ -1275,34 +1301,119 @@ struct GridEditorAvailabilityValidator {
                 rejectionReason: "missing-source-footprints"
             )
         }
-        guard let destinationScope = translatedScope(
-            scope,
-            rowDelta: rowDelta,
-            columnDelta: columnDelta,
-            gridDimensions: gridDimensions
-        ) else {
+        guard source.count > 1 else {
             return GridEditorMovementCandidate(
                 plan: nil,
-                rejectionReason: "grid-boundary"
+                rejectionReason: "insufficient-source-membership"
             )
         }
-        guard let destination = footprints(in: destinationScope, parsedGrid: parsedGrid) else {
+        let equalDelta = exchangeDelta(
+            direction: direction,
+            sourceScope: scope,
+            partnerScope: scope
+        )
+
+        if let equalDestinationScope = translatedScope(
+            scope,
+            rowDelta: equalDelta.sourceRowDelta,
+            columnDelta: equalDelta.sourceColumnDelta,
+            gridDimensions: gridDimensions
+        ) {
+            let equalCandidate = makeExchangeMovementPlan(
+                direction: direction,
+                sourceScope: scope,
+                destinationScope: equalDestinationScope,
+                source: source,
+                parsedGrid: parsedGrid,
+                columns: columns,
+                gridDimensions: gridDimensions,
+                sourceRowDelta: equalDelta.sourceRowDelta,
+                sourceColumnDelta: equalDelta.sourceColumnDelta,
+                partnerRowDelta: equalDelta.partnerRowDelta,
+                partnerColumnDelta: equalDelta.partnerColumnDelta,
+                rejectionLabel: "equal-band"
+            )
+            if equalCandidate.plan != nil {
+                return equalCandidate
+            }
+        }
+
+        let unequalCandidates = adjacentExchangeScopes(
+            sourceScope: scope,
+            direction: direction,
+            parsedGrid: parsedGrid,
+            gridDimensions: gridDimensions
+        )
+
+        guard let unequalDestinationScope = unequalCandidates.first else {
+            return GridEditorMovementCandidate(
+                plan: nil,
+                rejectionReason: "no-adjacent-exchange-partner"
+            )
+        }
+
+        let unequalDelta = exchangeDelta(
+            direction: direction,
+            sourceScope: scope,
+            partnerScope: unequalDestinationScope
+        )
+        return makeExchangeMovementPlan(
+            direction: direction,
+            sourceScope: scope,
+            destinationScope: unequalDestinationScope,
+            source: source,
+            parsedGrid: parsedGrid,
+            columns: columns,
+            gridDimensions: gridDimensions,
+            sourceRowDelta: unequalDelta.sourceRowDelta,
+            sourceColumnDelta: unequalDelta.sourceColumnDelta,
+            partnerRowDelta: unequalDelta.partnerRowDelta,
+            partnerColumnDelta: unequalDelta.partnerColumnDelta,
+            rejectionLabel: "unequal-band"
+        )
+    }
+
+    private static func makeExchangeMovementPlan(
+        direction: GridEditorMovementDirection,
+        sourceScope: OperationScope,
+        destinationScope: OperationScope,
+        source: [Footprint],
+        parsedGrid: ParsedGrid,
+        columns: Int,
+        gridDimensions: GridDimensions,
+        sourceRowDelta: Int,
+        sourceColumnDelta: Int,
+        partnerRowDelta: Int,
+        partnerColumnDelta: Int,
+        rejectionLabel: String
+    ) -> GridEditorMovementCandidate {
+        let destination = footprints(in: destinationScope, parsedGrid: parsedGrid)
+        guard let destination else {
             return GridEditorMovementCandidate(
                 plan: nil,
                 rejectionReason: "crossing-footprint-or-incomplete-destination"
             )
         }
-        guard scopesAreDisjoint(scope, destinationScope) else {
+        guard scopesAreDisjoint(sourceScope, destinationScope) else {
             return GridEditorMovementCandidate(
                 plan: nil,
                 rejectionReason: "overlapping-exchange-bands"
+            )
+        }
+        let perpendicularDimensionsMatch = direction == .left || direction == .right
+            ? sourceScope.rows.count == destinationScope.rows.count
+            : sourceScope.columns.count == destinationScope.columns.count
+        guard perpendicularDimensionsMatch else {
+            return GridEditorMovementCandidate(
+                plan: nil,
+                rejectionReason: "invalid-perpendicular-band-dimensions"
             )
         }
         if !destination.isEmpty,
            !compatibleExchange(
                source: source,
                destination: destination,
-               sourceScope: scope,
+               sourceScope: sourceScope,
                destinationScope: destinationScope,
                parsedGrid: parsedGrid,
                columns: columns
@@ -1318,58 +1429,313 @@ struct GridEditorAvailabilityValidator {
                 rejectionReason: "invalid-source-footprint-bounds"
             )
         }
-
         guard let translated = translatedFootprints(
             source,
-            rowDelta: rowDelta,
-            columnDelta: columnDelta,
+            rowDelta: sourceRowDelta,
+            columnDelta: sourceColumnDelta,
+            columns: columns,
+            gridDimensions: gridDimensions
+        ),
+        let reverseTranslated = translatedFootprints(
+            destination,
+            rowDelta: partnerRowDelta,
+            columnDelta: partnerColumnDelta,
             columns: columns,
             gridDimensions: gridDimensions
         ) else {
             return GridEditorMovementCandidate(
                 plan: nil,
-                rejectionReason: "invalid-forward-translation(boundary-or-footprint-overflow)"
+                rejectionReason: "invalid-forward-or-reverse-translation"
+            )
+        }
+        guard let finalSourceScope = translatedScope(
+            sourceScope,
+            rowDelta: sourceRowDelta,
+            columnDelta: sourceColumnDelta,
+            gridDimensions: gridDimensions
+        ),
+        let finalPartnerScope = translatedScope(
+            destinationScope,
+            rowDelta: partnerRowDelta,
+            columnDelta: partnerColumnDelta,
+            gridDimensions: gridDimensions
+        ),
+        scopesAreDisjoint(finalSourceScope, finalPartnerScope),
+        footprintsFitWithinScope(translated, scope: finalSourceScope),
+        footprintsFitWithinScope(reverseTranslated, scope: finalPartnerScope) else {
+            return GridEditorMovementCandidate(
+                plan: nil,
+                rejectionReason: "translated-footprint-outside-final-band"
+            )
+        }
+        guard let mapping = logicalCellMapping(
+            sourceScope: sourceScope,
+            destinationScope: destinationScope,
+            sourceRowDelta: sourceRowDelta,
+            sourceColumnDelta: sourceColumnDelta,
+            partnerRowDelta: partnerRowDelta,
+            partnerColumnDelta: partnerColumnDelta,
+            columns: columns
+        ) else {
+            return GridEditorMovementCandidate(
+                plan: nil,
+                rejectionReason: "invalid-logical-cell-mapping"
             )
         }
 
-        guard let reverseTranslated = translatedFootprints(
-            destination,
-            rowDelta: -rowDelta,
-            columnDelta: -columnDelta,
-            columns: columns,
-            gridDimensions: gridDimensions
-        ) else {
-            return GridEditorMovementCandidate(
-                plan: nil,
-                rejectionReason: "invalid-reverse-translation(boundary-or-footprint-overflow)"
-            )
-        }
+        let sourceLogicalBounds = logicalBounds(sourceScope)
+        let destinationLogicalBounds = logicalBounds(destinationScope)
+        let combinedBounds = combinedBounds(sourceLogicalBounds, destinationLogicalBounds)
+        let destinationReason = destination.isEmpty ? "blank-destination" : "occupied-band"
 
         return GridEditorMovementCandidate(
             plan: GridEditorMovementPlan(
-            direction: direction,
-            type: .exchange,
-            sourceFootprints: source.map {
-                footprintGeometry($0, columns: columns)
-            },
-            translatedFootprints: translated.map {
-                footprintGeometry($0, columns: columns)
-            },
-            reverseTranslatedFootprints: reverseTranslated.map {
-                footprintGeometry($0, columns: columns)
-            },
-            occupiedExchangeDestinationFootprints: destination.map {
-                footprintGeometry($0, columns: columns)
-            },
-            sourceBounds: sourceBounds,
-            destinationBounds: logicalBounds(destinationScope),
-            sourceLogicalBounds: logicalBounds(scope),
-            destinationLogicalBounds: logicalBounds(destinationScope),
-            rowDelta: rowDelta,
-            columnDelta: columnDelta,
-            newlyOccupiedIndexes: []
+                direction: direction,
+                type: .exchange,
+                sourceFootprints: source.map { footprintGeometry($0, columns: columns) },
+                translatedFootprints: translated.map { footprintGeometry($0, columns: columns) },
+                reverseTranslatedFootprints: reverseTranslated.map { footprintGeometry($0, columns: columns) },
+                occupiedExchangeDestinationFootprints: destination.map { footprintGeometry($0, columns: columns) },
+                sourceBounds: sourceBounds,
+                destinationBounds: destinationLogicalBounds,
+                sourceLogicalBounds: sourceLogicalBounds,
+                destinationLogicalBounds: destinationLogicalBounds,
+                rowDelta: sourceRowDelta,
+                columnDelta: sourceColumnDelta,
+                newlyOccupiedIndexes: [],
+                exchangePartnerFootprints: destination.map { footprintGeometry($0, columns: columns) },
+                translatedExchangePartnerFootprints: reverseTranslated.map { footprintGeometry($0, columns: columns) },
+                exchangePartnerBounds: destinationLogicalBounds,
+                finalSourceBounds: logicalBounds(finalSourceScope),
+                finalPartnerBounds: logicalBounds(finalPartnerScope),
+                combinedAffectedBounds: combinedBounds,
+                partnerRowDelta: partnerRowDelta,
+                partnerColumnDelta: partnerColumnDelta,
+                logicalCellMapping: mapping
             ),
-            rejectionReason: destination.isEmpty ? "valid(blank-destination)" : "valid(occupied-band)"
+            rejectionReason: "valid(\(rejectionLabel),\(destinationReason))"
+        )
+    }
+
+    private static func adjacentExchangeScopes(
+        sourceScope: OperationScope,
+        direction: GridEditorMovementDirection,
+        parsedGrid: ParsedGrid,
+        gridDimensions: GridDimensions
+    ) -> [OperationScope] {
+        let sourceAxisStart: Int
+        let sourceAxisEnd: Int
+        let gridAxisEnd: Int
+        let candidates: [Int]
+        let isHorizontalAxis = direction == .left || direction == .right
+
+        if isHorizontalAxis {
+            sourceAxisStart = sourceScope.columns.lowerBound
+            sourceAxisEnd = sourceScope.columns.upperBound
+            gridAxisEnd = gridDimensions.columns - 1
+            candidates = parsedGrid.footprints.compactMap { footprint in
+                guard footprint.minRow <= sourceScope.rows.upperBound,
+                      footprint.maxRow >= sourceScope.rows.lowerBound else {
+                    return nil
+                }
+                return direction == .left ? footprint.minColumn : footprint.maxColumn
+            }
+        } else {
+            sourceAxisStart = sourceScope.rows.lowerBound
+            sourceAxisEnd = sourceScope.rows.upperBound
+            gridAxisEnd = gridDimensions.rows - 1
+            candidates = parsedGrid.footprints.compactMap { footprint in
+                guard footprint.minColumn <= sourceScope.columns.upperBound,
+                      footprint.maxColumn >= sourceScope.columns.lowerBound else {
+                    return nil
+                }
+                return direction == .up ? footprint.minRow : footprint.maxRow
+            }
+        }
+
+        let frontier = direction == .left || direction == .up
+            ? sourceAxisStart - 1
+            : sourceAxisEnd + 1
+        guard frontier >= 0, frontier <= gridAxisEnd else {
+            return []
+        }
+
+        let boundaryCandidates: Set<Int>
+        if direction == .left || direction == .up {
+            boundaryCandidates = Set([0] + candidates.filter { $0 <= frontier })
+                .filter { $0 <= frontier }
+        } else {
+            boundaryCandidates = Set([gridAxisEnd] + candidates.filter { $0 >= frontier })
+                .filter { $0 >= frontier }
+        }
+
+        let scopes = boundaryCandidates.compactMap { boundary -> (scope: OperationScope, memberCount: Int)? in
+            let candidate: OperationScope
+            if isHorizontalAxis {
+                candidate = direction == .left
+                    ? OperationScope(rows: sourceScope.rows, columns: boundary...frontier)
+                    : OperationScope(rows: sourceScope.rows, columns: frontier...boundary)
+            } else {
+                candidate = direction == .up
+                    ? OperationScope(rows: boundary...frontier, columns: sourceScope.columns)
+                    : OperationScope(rows: frontier...boundary, columns: sourceScope.columns)
+            }
+
+            let sourceAxisDimension = sourceAxisEnd - sourceAxisStart + 1
+            let candidateAxisDimension = isHorizontalAxis
+                ? candidate.columns.count
+                : candidate.rows.count
+            guard candidateAxisDimension != sourceAxisDimension,
+                  !candidate.rows.isEmpty,
+                  !candidate.columns.isEmpty,
+                  let destination = footprints(in: candidate, parsedGrid: parsedGrid),
+                  !destination.isEmpty else {
+                return nil
+            }
+
+            return (scope: candidate, memberCount: destination.count)
+        }
+
+        let multiMemberScopes = scopes.filter { $0.memberCount > 1 }
+        let consideredScopes = multiMemberScopes.isEmpty ? scopes : multiMemberScopes
+
+        if direction == .left || direction == .up {
+            return consideredScopes.sorted {
+                let lhs = isHorizontalAxis ? $0.scope.columns.lowerBound : $0.scope.rows.lowerBound
+                let rhs = isHorizontalAxis ? $1.scope.columns.lowerBound : $1.scope.rows.lowerBound
+                return lhs > rhs
+            }.prefix(1).map(\.scope)
+        }
+
+        return consideredScopes.sorted {
+            let lhs = isHorizontalAxis ? $0.scope.columns.upperBound : $0.scope.rows.upperBound
+            let rhs = isHorizontalAxis ? $1.scope.columns.upperBound : $1.scope.rows.upperBound
+            return lhs < rhs
+        }.prefix(1).map(\.scope)
+    }
+
+    private static func exchangeDelta(
+        direction: GridEditorMovementDirection,
+        sourceScope: OperationScope,
+        partnerScope: OperationScope
+    ) -> (sourceRowDelta: Int, sourceColumnDelta: Int, partnerRowDelta: Int, partnerColumnDelta: Int) {
+        switch direction {
+        case .up:
+            return (-partnerScope.rows.count, 0, sourceScope.rows.count, 0)
+        case .down:
+            return (partnerScope.rows.count, 0, -sourceScope.rows.count, 0)
+        case .left:
+            return (0, -partnerScope.columns.count, 0, sourceScope.columns.count)
+        case .right:
+            return (0, partnerScope.columns.count, 0, -sourceScope.columns.count)
+        }
+    }
+
+    private static func footprintsFitWithinScope(
+        _ footprints: [Footprint],
+        scope: OperationScope
+    ) -> Bool {
+        footprints.allSatisfy {
+            $0.minRow >= scope.rows.lowerBound &&
+            $0.maxRow <= scope.rows.upperBound &&
+            $0.minColumn >= scope.columns.lowerBound &&
+            $0.maxColumn <= scope.columns.upperBound
+        }
+    }
+
+    private static func logicalCellMapping(
+        sourceScope: OperationScope,
+        destinationScope: OperationScope,
+        sourceRowDelta: Int,
+        sourceColumnDelta: Int,
+        partnerRowDelta: Int,
+        partnerColumnDelta: Int,
+        columns: Int
+    ) -> [GridEditorLogicalCellMapping]? {
+        let sourceIndexes = Set(logicalIndexes(in: logicalBounds(sourceScope), columns: columns))
+        let destinationIndexes = Set(logicalIndexes(in: logicalBounds(destinationScope), columns: columns))
+        let translatedSource = translatedLogicalIndexes(
+            in: sourceScope,
+            rowDelta: sourceRowDelta,
+            columnDelta: sourceColumnDelta,
+            columns: columns
+        )
+        let translatedPartner = translatedLogicalIndexes(
+            in: destinationScope,
+            rowDelta: partnerRowDelta,
+            columnDelta: partnerColumnDelta,
+            columns: columns
+        )
+
+        let originalIndexes = sourceIndexes.union(destinationIndexes)
+        let finalIndexes = translatedSource.union(translatedPartner)
+        guard sourceIndexes.isDisjoint(with: destinationIndexes),
+              translatedSource.isDisjoint(with: translatedPartner),
+              finalIndexes == originalIndexes else {
+            return nil
+        }
+
+        let sourceMapping = sourceIndexes.sorted().map { index in
+            GridEditorLogicalCellMapping(
+                originalIndex: index,
+                finalIndex: translatedIndex(
+                    index,
+                    rowDelta: sourceRowDelta,
+                    columnDelta: sourceColumnDelta,
+                    columns: columns
+                )
+            )
+        }
+        let partnerMapping = destinationIndexes.sorted().map { index in
+            GridEditorLogicalCellMapping(
+                originalIndex: index,
+                finalIndex: translatedIndex(
+                    index,
+                    rowDelta: partnerRowDelta,
+                    columnDelta: partnerColumnDelta,
+                    columns: columns
+                )
+            )
+        }
+        let mapping = sourceMapping + partnerMapping
+        guard Set(mapping.map(\.originalIndex)).count == mapping.count,
+              Set(mapping.map(\.finalIndex)).count == mapping.count else {
+            return nil
+        }
+        return mapping
+    }
+
+    private static func translatedLogicalIndexes(
+        in scope: OperationScope,
+        rowDelta: Int,
+        columnDelta: Int,
+        columns: Int
+    ) -> Set<Int> {
+        Set(scope.rows.flatMap { row in
+            scope.columns.map { column in
+                ((row + rowDelta) * columns) + column + columnDelta
+            }
+        })
+    }
+
+    private static func translatedIndex(
+        _ index: Int,
+        rowDelta: Int,
+        columnDelta: Int,
+        columns: Int
+    ) -> Int {
+        ((index / columns) + rowDelta) * columns + (index % columns) + columnDelta
+    }
+
+    private static func combinedBounds(
+        _ lhs: GridEditorLogicalBounds,
+        _ rhs: GridEditorLogicalBounds
+    ) -> GridEditorLogicalBounds {
+        GridEditorLogicalBounds(
+            minRow: min(lhs.minRow, rhs.minRow),
+            maxRow: max(lhs.maxRow, rhs.maxRow),
+            minColumn: min(lhs.minColumn, rhs.minColumn),
+            maxColumn: max(lhs.maxColumn, rhs.maxColumn)
         )
     }
 
