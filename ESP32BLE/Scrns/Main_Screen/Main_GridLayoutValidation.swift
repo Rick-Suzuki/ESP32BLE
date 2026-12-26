@@ -145,6 +145,25 @@ struct GridEditorMovementPlan: Equatable {
     let logicalCellMapping: [GridEditorLogicalCellMapping]
 }
 
+enum GridEditorDuplicationDirection: String, Equatable {
+    case below
+    case above
+    case right
+    case left
+}
+
+struct GridEditorDuplicationPlan: Equatable {
+    let orientation: GridEditorOperationGroupOrientation
+    let direction: GridEditorDuplicationDirection
+    let sourceBounds: GridEditorLogicalBounds
+    let destinationBounds: GridEditorLogicalBounds
+    let sourceFootprints: [GridEditorFootprintGeometry]
+    let translatedFootprints: [GridEditorFootprintGeometry]
+    let rowDelta: Int
+    let columnDelta: Int
+    let logicalCellMapping: [GridEditorLogicalCellMapping]
+}
+
 struct GridEditorOperationEffectGeometry: Equatable {
     let moveUp: GridEditorMovementPlan?
     let moveDown: GridEditorMovementPlan?
@@ -157,6 +176,8 @@ struct GridEditorValidationResult: Equatable {
     let sectionGeometry: GridEditorSectionGeometry?
     let horizontalOperationGroup: GridEditorOperationGroup?
     let verticalOperationGroup: GridEditorOperationGroup?
+    let duplicateRowPlan: GridEditorDuplicationPlan?
+    let duplicateColumnPlan: GridEditorDuplicationPlan?
     let deleteRowPlan: GridEditorDeletionPlan?
     let deleteColumnPlan: GridEditorDeletionPlan?
     let deleteRowReason: String
@@ -171,6 +192,8 @@ struct GridEditorValidationResult: Equatable {
         sectionGeometry: nil,
         horizontalOperationGroup: nil,
         verticalOperationGroup: nil,
+        duplicateRowPlan: nil,
+        duplicateColumnPlan: nil,
         deleteRowPlan: nil,
         deleteColumnPlan: nil,
         deleteRowReason: "invalid selection or grid data",
@@ -479,6 +502,46 @@ extension GridEditorAvailabilityValidator {
         lines.append("command=row dn \(movementCandidateReason(direction: .down))")
         lines.append("command=col L \(movementCandidateReason(direction: .left))")
         lines.append("command=col R \(movementCandidateReason(direction: .right))")
+        func duplicationCandidateText(
+            group: GridEditorOperationGroup?,
+            orientation: GridEditorOperationGroupOrientation,
+            preferred: GridEditorDuplicationDirection,
+            fallback: GridEditorDuplicationDirection
+        ) -> String {
+            guard let group else {
+                return "source=none preferred=missing-authoritative-group fallback=missing-authoritative-group selected=none available=false"
+            }
+            let preferredCandidate = duplicationCandidate(
+                group: group,
+                orientation: orientation,
+                direction: preferred,
+                parsedGrid: parsedGrid,
+                columns: gridDimensions.columns,
+                gridDimensions: gridDimensions
+            )
+            let fallbackCandidate = duplicationCandidate(
+                group: group,
+                orientation: orientation,
+                direction: fallback,
+                parsedGrid: parsedGrid,
+                columns: gridDimensions.columns,
+                gridDimensions: gridDimensions
+            )
+            let selected = orientation == .horizontal
+                ? validation.duplicateRowPlan
+                : validation.duplicateColumnPlan
+            let selectedText = selected.map {
+                "direction=\($0.direction.rawValue) sourceBounds=rows=\($0.sourceBounds.minRow)...\($0.sourceBounds.maxRow) cols=\($0.sourceBounds.minColumn)...\($0.sourceBounds.maxColumn) destinationBounds=rows=\($0.destinationBounds.minRow)...\($0.destinationBounds.maxRow) cols=\($0.destinationBounds.minColumn)...\($0.destinationBounds.maxColumn) delta=(\($0.rowDelta),\($0.columnDelta)) translated=\($0.translatedFootprints.map(\.anchor)) mapping=\($0.logicalCellMapping.count)"
+            } ?? "none"
+            func resultText(_ candidate: GridEditorDuplicationCandidate) -> String {
+                candidate.plan == nil ? candidate.rejectionReason : "valid"
+            }
+            return "source=\(operationGroupText(group)) preferredBounds=\(preferredCandidate.plan.map { "rows=\($0.destinationBounds.minRow)...\($0.destinationBounds.maxRow) cols=\($0.destinationBounds.minColumn)...\($0.destinationBounds.maxColumn)" } ?? "unavailable") preferredResult=\(resultText(preferredCandidate)) fallbackBounds=\(fallbackCandidate.plan.map { "rows=\($0.destinationBounds.minRow)...\($0.destinationBounds.maxRow) cols=\($0.destinationBounds.minColumn)...\($0.destinationBounds.maxColumn)" } ?? "unavailable") fallbackResult=\(resultText(fallbackCandidate)) selected=\(selectedText) available=\(selected != nil)"
+        }
+        lines.append("[GE-2.4I]")
+        lines.append("row dup \(duplicationCandidateText(group: validation.horizontalOperationGroup, orientation: .horizontal, preferred: .below, fallback: .above))")
+        lines.append("col dup \(duplicationCandidateText(group: validation.verticalOperationGroup, orientation: .vertical, preferred: .right, fallback: .left))")
+        lines.append("finalAvailability=\(result) hasAvailableOperations=\(result.hasAvailableOperations) gridEditorEntryEnabled=\(result.hasAvailableOperations)")
         func outlineText(_ bounds: GridEditorLogicalBounds?) -> String {
             guard let bounds else { return "none" }
             return "rows=\(bounds.minRow)...\(bounds.maxRow) cols=\(bounds.minColumn)...\(bounds.maxColumn)"
@@ -692,23 +755,6 @@ struct GridEditorAvailabilityValidator {
         let canDeleteRow = canDelete(deleteRowResolution.plan)
         let canDeleteColumn = canDelete(deleteColumnResolution.plan)
 
-        let canDuplicateRow = canDuplicate(
-            scope: rowScope,
-            rowDelta: rowScope.rows.count,
-            columnDelta: 0,
-            parsedGrid: parsedGrid,
-            columns: gridDimensions.columns,
-            gridDimensions: gridDimensions
-        )
-        let canDuplicateColumn = canDuplicate(
-            scope: columnScope,
-            rowDelta: 0,
-            columnDelta: columnScope.columns.count,
-            parsedGrid: parsedGrid,
-            columns: gridDimensions.columns,
-            gridDimensions: gridDimensions
-        )
-
         let horizontalOperationGroup = deleteRowResolution.plan.map {
             operationGroup(from: $0, gridDimensions: gridDimensions)
         } ?? operationGroup(
@@ -718,6 +764,7 @@ struct GridEditorAvailabilityValidator {
             gridDimensions: gridDimensions,
             parentSectionBounds: selectedParentSection
         )
+
         let verticalOperationGroup = deleteColumnResolution.plan.map {
             operationGroup(from: $0, gridDimensions: gridDimensions)
         } ?? operationGroup(
@@ -726,6 +773,25 @@ struct GridEditorAvailabilityValidator {
             parsedGrid: parsedGrid,
             gridDimensions: gridDimensions,
             parentSectionBounds: selectedParentSection
+        )
+
+        let duplicateRowPlan = duplicationPlan(
+            group: horizontalOperationGroup,
+            orientation: .horizontal,
+            preferredDirection: .below,
+            fallbackDirection: .above,
+            parsedGrid: parsedGrid,
+            columns: gridDimensions.columns,
+            gridDimensions: gridDimensions
+        )
+        let duplicateColumnPlan = duplicationPlan(
+            group: verticalOperationGroup,
+            orientation: .vertical,
+            preferredDirection: .right,
+            fallbackDirection: .left,
+            parsedGrid: parsedGrid,
+            columns: gridDimensions.columns,
+            gridDimensions: gridDimensions
         )
 
         let moveUpPlan = resolvedMovementPlan(
@@ -763,8 +829,8 @@ struct GridEditorAvailabilityValidator {
                 canMoveDown: canMoveDown,
                 canMoveLeft: canMoveLeft,
                 canMoveRight: canMoveRight,
-                canDuplicateRow: canDuplicateRow,
-                canDuplicateColumn: canDuplicateColumn,
+                canDuplicateRow: duplicateRowPlan != nil,
+                canDuplicateColumn: duplicateColumnPlan != nil,
                 canDeleteRow: canDeleteRow,
                 canDeleteColumn: canDeleteColumn
         )
@@ -797,6 +863,8 @@ struct GridEditorAvailabilityValidator {
             sectionGeometry: resolvedSectionGeometry,
             horizontalOperationGroup: horizontalOperationGroup,
             verticalOperationGroup: verticalOperationGroup,
+            duplicateRowPlan: duplicateRowPlan,
+            duplicateColumnPlan: duplicateColumnPlan,
             deleteRowPlan: deleteRowResolution.plan,
             deleteColumnPlan: deleteColumnResolution.plan,
             deleteRowReason: deleteRowResolution.reason,
@@ -2807,37 +2875,184 @@ struct GridEditorAvailabilityValidator {
         plan != nil
     }
 
-    private static func canDuplicate(
-        scope: OperationScope,
-        rowDelta: Int,
-        columnDelta: Int,
+    private struct GridEditorDuplicationCandidate {
+        let plan: GridEditorDuplicationPlan?
+        let rejectionReason: String
+    }
+
+    private static func duplicationPlan(
+        group: GridEditorOperationGroup?,
+        orientation: GridEditorOperationGroupOrientation,
+        preferredDirection: GridEditorDuplicationDirection,
+        fallbackDirection: GridEditorDuplicationDirection,
         parsedGrid: ParsedGrid,
         columns: Int,
         gridDimensions: GridDimensions
-    ) -> Bool {
-        guard let source = footprints(in: scope, parsedGrid: parsedGrid),
-              !source.isEmpty,
-              let destinationScope = translatedScope(
-                  scope,
-                  rowDelta: rowDelta,
-                  columnDelta: columnDelta,
-                  gridDimensions: gridDimensions
-              ),
-              let destination = footprints(
-                  in: destinationScope,
-                  parsedGrid: parsedGrid
-              ),
-              destination.isEmpty else {
-            return false
+    ) -> GridEditorDuplicationPlan? {
+        guard let group,
+              group.orientation == orientation else {
+            return nil
         }
 
-        let sourceIndexes = Set(source.flatMap { $0.indexes(columns: columns) })
-        let destinationIndexes = Set(destinationScopeIndexes(
-            destinationScope,
-            columns: columns
-        ))
+        let preferred = duplicationCandidate(
+            group: group,
+            orientation: orientation,
+            direction: preferredDirection,
+            parsedGrid: parsedGrid,
+            columns: columns,
+            gridDimensions: gridDimensions
+        )
+        if let plan = preferred.plan {
+            return plan
+        }
 
-        return sourceIndexes.isDisjoint(with: destinationIndexes)
+        return duplicationCandidate(
+            group: group,
+            orientation: orientation,
+            direction: fallbackDirection,
+            parsedGrid: parsedGrid,
+            columns: columns,
+            gridDimensions: gridDimensions
+        ).plan
+    }
+
+    private static func duplicationCandidate(
+        group: GridEditorOperationGroup,
+        orientation: GridEditorOperationGroupOrientation,
+        direction: GridEditorDuplicationDirection,
+        parsedGrid: ParsedGrid,
+        columns: Int,
+        gridDimensions: GridDimensions
+    ) -> GridEditorDuplicationCandidate {
+        guard group.orientation == orientation else {
+            return GridEditorDuplicationCandidate(
+                plan: nil,
+                rejectionReason: "orientation-mismatch"
+            )
+        }
+        guard group.memberFootprints.count > 1 else {
+            return GridEditorDuplicationCandidate(
+                plan: nil,
+                rejectionReason: "insufficient-source-membership"
+            )
+        }
+        guard let source = footprints(for: group, parsedGrid: parsedGrid),
+              source.count == group.memberFootprints.count else {
+            return GridEditorDuplicationCandidate(
+                plan: nil,
+                rejectionReason: "missing-authoritative-source"
+            )
+        }
+
+        let sourceScope = OperationScope(
+            rows: group.logicalBounds.minRow...group.logicalBounds.maxRow,
+            columns: group.logicalBounds.minColumn...group.logicalBounds.maxColumn
+        )
+        let rowDelta: Int
+        let columnDelta: Int
+        switch direction {
+        case .below:
+            rowDelta = sourceScope.rows.count
+            columnDelta = 0
+        case .above:
+            rowDelta = -sourceScope.rows.count
+            columnDelta = 0
+        case .right:
+            rowDelta = 0
+            columnDelta = sourceScope.columns.count
+        case .left:
+            rowDelta = 0
+            columnDelta = -sourceScope.columns.count
+        }
+
+        guard let destinationScope = translatedScope(
+            sourceScope,
+            rowDelta: rowDelta,
+            columnDelta: columnDelta,
+            gridDimensions: gridDimensions
+        ) else {
+            return GridEditorDuplicationCandidate(
+                plan: nil,
+                rejectionReason: "grid-boundary"
+            )
+        }
+        guard scopesAreDisjoint(sourceScope, destinationScope) else {
+            return GridEditorDuplicationCandidate(
+                plan: nil,
+                rejectionReason: "source-destination-overlap"
+            )
+        }
+        guard let destination = footprints(in: destinationScope, parsedGrid: parsedGrid) else {
+            return GridEditorDuplicationCandidate(
+                plan: nil,
+                rejectionReason: "crossing-footprint"
+            )
+        }
+        guard destination.isEmpty else {
+            return GridEditorDuplicationCandidate(
+                plan: nil,
+                rejectionReason: "occupied-destination"
+            )
+        }
+        guard let translated = translatedFootprints(
+            source,
+            rowDelta: rowDelta,
+            columnDelta: columnDelta,
+            columns: columns,
+            gridDimensions: gridDimensions
+        ),
+        footprintsFitWithinScope(translated, scope: destinationScope) else {
+            return GridEditorDuplicationCandidate(
+                plan: nil,
+                rejectionReason: "invalid-translated-geometry"
+            )
+        }
+
+        let sourceIndexes = Set(logicalIndexes(in: logicalBounds(sourceScope), columns: columns))
+        let destinationIndexes = Set(logicalIndexes(in: logicalBounds(destinationScope), columns: columns))
+        let translatedIndexes = Set(sourceIndexes.map {
+            translatedIndex(
+                $0,
+                rowDelta: rowDelta,
+                columnDelta: columnDelta,
+                columns: columns
+            )
+        })
+        guard translatedIndexes == destinationIndexes,
+              sourceIndexes.isDisjoint(with: destinationIndexes),
+              translatedIndexes.count == sourceIndexes.count else {
+            return GridEditorDuplicationCandidate(
+                plan: nil,
+                rejectionReason: "invalid-logical-cell-mapping"
+            )
+        }
+
+        let mapping = sourceIndexes.sorted().map {
+            GridEditorLogicalCellMapping(
+                originalIndex: $0,
+                finalIndex: translatedIndex(
+                    $0,
+                    rowDelta: rowDelta,
+                    columnDelta: columnDelta,
+                    columns: columns
+                )
+            )
+        }
+        let plan = GridEditorDuplicationPlan(
+            orientation: orientation,
+            direction: direction,
+            sourceBounds: logicalBounds(sourceScope),
+            destinationBounds: logicalBounds(destinationScope),
+            sourceFootprints: source.map { footprintGeometry($0, columns: columns) },
+            translatedFootprints: translated.map { footprintGeometry($0, columns: columns) },
+            rowDelta: rowDelta,
+            columnDelta: columnDelta,
+            logicalCellMapping: mapping
+        )
+        return GridEditorDuplicationCandidate(
+            plan: plan,
+            rejectionReason: "valid"
+        )
     }
 
     private static func canExchange(
@@ -2906,17 +3121,6 @@ struct GridEditorAvailabilityValidator {
         rhs.rows.upperBound < lhs.rows.lowerBound ||
         lhs.columns.upperBound < rhs.columns.lowerBound ||
         rhs.columns.upperBound < lhs.columns.lowerBound
-    }
-
-    private static func destinationScopeIndexes(
-        _ scope: OperationScope,
-        columns: Int
-    ) -> [Int] {
-        scope.rows.flatMap { row in
-            scope.columns.map { column in
-                (row * columns) + column
-            }
-        }
     }
 
     private static func compatibleExchange(
