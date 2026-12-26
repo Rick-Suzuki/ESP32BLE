@@ -1155,7 +1155,9 @@ GE 2.4B — Group Movement and Dual Directional Highlighting
 GE 2.4D — Movement Safety Corrections
 261226 Sat 1618
 
-
+V66.77
+cols & rows dispaly correct
+261226 Sat 1723
 
 
 

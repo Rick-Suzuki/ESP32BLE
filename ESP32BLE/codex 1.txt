@@ -1,218 +1,457 @@
-GE 2.4H.2B read-only investigation complete.
+GE 2.4H.2E INVESTIGATION REPORT
 
-No production source files were modified. No backups or Git commits were created. Temporary harnesses were created only under /private/tmp.
+Scope
 
-Source locations:
+Read-only investigation completed against the current production source and temporary Swift harnesses.
 
-• Group representation: Main_GridLayoutValidation.swift:62-78
-• Rectangular component detection: Main_GridLayoutValidation.swift:1542-1615
-• Operation-group recognition: Main_GridLayoutValidation.swift:1012-1108
-• Deletion scope construction: Main_GridLayoutValidation.swift:1823-1990
-• Logical extent calculation: Main_GridLayoutValidation.swift:977-1010
-• Directional outline resolution: Main_GridLayoutValidation.swift:812-816
-• Overlay visibility guards: Main_Screen.swift:1933-1951
-• Outline frame calculation: Main_Screen.swift:1986-2033
-• Appearance constants:
-   • Color: Main_Screen.swift:257
-   • Thickness: Main_Screen.swift:259
-   • Corner radius: Main_Screen.swift:261
+No production source files were modified.
+No backups were created.
+No Git commits were created.
+All eight Grid Editor operation handlers remain empty and nonfunctional.
 
-Japanese screen result
+The exported AI document and reconstructed offset-Close-App document were both tested. The actual current live document was not available, so live-device differences cannot be confirmed beyond the supplied geometry.
 
-The actual Japanese document was not available in the workspace, so I used a clearly identified synthetic 20-by-20 grid containing 400 distinct single-cell buttons.
+CURRENT SOURCE LOCATIONS
 
-For a center selection:
+Main_GridLayoutValidation.swift:
 
-• Horizontal group: 20 buttons
-• Horizontal bounds: row 10, columns 0...19
-• Vertical group: 20 buttons
-• Vertical bounds: rows 0...19, column 10
+• GridEditorOperationGroup: lines 62-78
+• validationResult: approximately lines 617-805
+• directionalOutlineBounds: lines 816-820
+• operationGroup(containing:): approximately lines 906-948
+• operationGroup(from:): approximately lines 950-974
+• completeLogicalBounds: lines 981-1003
+• protectedRectangularSection: lines 1551-1577
+• isProtectedRectangularSection: lines 1579-1611
+• hasProtectedColumnBoundary: lines 1620-1655
+• hasProtectedRowBoundary: lines 1657-1692
+• sourceScope: lines 1927-1979
+• resolveDeletion: lines 1981 onward
 
-Edge selections also produced full-width and full-height groups. No grid-size limit, singleton rejection, or rectangular-section failure prevented recognition.
+Main_Screen.swift:
 
-Therefore, the reported Japanese problem is not caused by group recognition.
+• GridEditorOutlineAppearance: lines 255-269
+• mainGridSectionOutlineOverlay: approximately lines 1933-2004
+• mainGridDirectionalOutlineFill: lines 2006-2062
+• mainGridDirectionalOutline: approximately lines 2064-2091
+• mainGridDirectionalOutlineFrame: approximately lines 2093-2135
 
-The renderer should receive valid bounds for both outlines. The outline code also uses valid dimensions:
+CURRENT COPY LINE RESULT
 
-• 4-point stroke
-• 5-point corner radius
-• Color.cyan
-• No fill
-• No shadow
-• allowsHitTesting(false)
+Selected footprint:
 
-The stroke width is passed unchanged to strokeBorder at Main_Screen.swift:2026.
+• Copy Line
+• Anchor 61
+• Rows 7...8
+• Column 5
+• Footprint size 1x2
 
-The Japanese outline failure is therefore unresolved without live geometry diagnostics. The likely suppression point is one of the overlay guards at Main_Screen.swift:1933-1951:
+Exported AI and reconstructed offset AI produced the same Copy Line group result.
 
-• Grid Editor mode is not .layout
-• Target dimensions differ from visibleGridDimensions
-• Target frame differs from the rendered target frame
-• No rendered target exists for the selected anchor
-• No rendered grid frame exists
-• Rendered grid frame has zero dimensions
+Current horizontal group:
 
-The current diagnostics do not report which of these guards failed. The required live diagnostic should log:
+• Anchors 59, 60, 61
+• Copy All
+• Paste & Save
+• Copy Line
+• Occupied bounds: rows 7...8, columns 3...5
+• Logical bounds: rows 7...8, columns 3...5
 
-• mainGridActionMenuMode
-• target index
-• target grid dimensions
-• visible grid dimensions
-• target button frame
-• rendered target button frame
-• rendered grid frame
-• horizontal and vertical validation bounds
-• final overlay guard result
+Current vertical group:
 
-There is no evidence that the 4-point stroke is being scaled down or suppressed by small cell dimensions. The renderer has no conditional stroke-width reduction.
+• Anchors 5, 29, 45, 61, 77
+• Chat GPT
+• Xcode icon
+• Paste Only
+• Copy Line
+• Build App
+• Occupied bounds: rows 0...10, column 5
+• Logical bounds: rows 0...10, column 5
 
-Grid-size comparison
+Current horizontal logical indexes:
 
-Synthetic fully occupied grids were tested at:
+• 59, 60, 61
+• 67, 68, 69
 
-• 5x5
-• 8x8
-• 10x10
-• 14x6
-• 15x15
-• 19x19
-• 20x20
+The expected blank indexes 58, 62, 66 and 70 are not included.
 
-All centre and edge selections produced valid full logical row and column bounds.
+Current outline bounds:
 
-No recognition threshold or grid-size-specific failure was found.
+• Horizontal: rows 7...8, columns 3...5
+• Vertical: rows 0...10, column 5
 
-Mathematical frame calculations remain finite for all tested sizes. Actual visual rendering was not tested by this harness.
+The problem is therefore in validation/group resolution, not rendering.
 
-Test Area result
+EXACT CAUSE
 
-The supplied Test Area document was not available, so the stated 8x8 geometry was reconstructed synthetically.
+The horizontal restriction is caused by the protected rectangular section logic.
 
-For mod 0 at row 2, column 4:
+In validationResult, lines 634-646, the selected parent section is obtained from protectedRectangularSection.
 
-Horizontal group:
+For Copy Line, the central AI component is detected as:
 
-• Members: mod 100 and mod 0
-• Occupied bounds: row 2, columns 3...4
-• Logical bounds: row 2, columns 3...4
+• Rows 3...10
+• Columns 3...5
 
-Vertical group:
+The component is classified as protected because:
 
-• Members: mod 0, sus off, blue C3 127
-• Occupied bounds: rows 2...7, column 4
-• Logical bounds: rows 0...7, column 4
+• Columns 2 and 6 are blank across the component's full row span.
+• Occupied aligned bands exist outside those blank separators.
 
-The vertical result matches the reported appearance.
+This causes the central rectangle to be treated as a horizontal independent boundary.
 
-The horizontal result does not reach columns 0...7.
+In sourceScope, lines 1927-1979, the row-axis path accepts the rectangular section only when isProtectedRectangularSection(... orientation: .horizontal) returns true.
 
-Confirmed cause
+In resolveDeletion, lines 1981 onward, the row deletion scope uses:
 
-The accepted 2x2 rectangular component containing:
+1. A matching vertical section, if present.
+2. Otherwise selected parent section columns.
+3. Otherwise the full grid.
 
+For Copy Line, this produces columns 3...5.
+
+Then operationGroup(from:), lines 950-974, uses plan.bounds directly as logicalBounds. completeLogicalBounds is not consulted for this deletion-derived group.
+
+Finally, directionalOutlineBounds, lines 816-820, returns group.bounds unchanged.
+
+Therefore the outline correctly renders the incorrectly restricted validator bounds.
+
+The blank columns are not independently rejected by the rendering code. They are excluded before rendering because the parent rectangular component supplies columns 3...5.
+
+TEST AREA COMPARISON
+
+Synthetic Test Area geometry was executed using the current production validator.
+
+Selected mod 0:
+
+• Anchor 20
+• Row 2
+• Column 4
+
+Current horizontal group:
+
+• Anchors 19, 20, 23
 • mod 100
 • mod 0
-• sus on
+• blue button at column 7
+• Logical bounds: row 2, columns 0...7
+
+Current vertical group:
+
+• Anchors 20, 28, 60
+• mod 0
 • sus off
+• blue C3 127
+• Logical bounds: rows 0...7, column 4
 
-is detected as:
+This works because protectedRectangularSection returns no section for the local MIDI component. The blue button is not occupied across every row of the component span, so the aligned protected-boundary test fails.
 
-• Rows 2...3
-• Columns 3...4
+The row scope consequently falls back to the complete grid width and includes column 7.
 
-During horizontal deletion/source-group resolution, resolveDeletion starts with the selected rectangular section’s column range:
+The distinction is:
 
-Main_GridLayoutValidation.swift:1834-1845
+• Test Area local component: not classified as a protected rectangular section.
+• AI central component: classified as protected because its blank separators lead to continuously occupied aligned regions.
 
-That produces a horizontal scope limited to columns 3...4. The resulting deletion plan is then converted directly into the horizontal operation group:
+Thus the current implementation is not genuinely symmetrical with respect to the approved policy. It uses equivalent-looking geometry helpers, but horizontal recognition still inherits the protected rectangular section restriction while the Test Area geometry happens not to trigger it.
 
-Main_GridLayoutValidation.swift:764-780 and 946-969
+GE 2.4H.2C REVIEW
 
-Because operationGroup(from:) uses plan.bounds as logicalBounds, completeLogicalBounds cannot expand the horizontal outline beyond columns 3...4.
+GE 2.4H.2C introduced the protectedRectangularSection and aligned-boundary helpers.
 
-This is why the horizontal outline stops around mod 100 and mod 0.
+The intended purpose was to preserve AI/Home section separation while allowing Test Area expansion.
 
-The blue button at column 7 is not the direct obstruction. It is outside the selected rectangular component. The restriction is caused by the protected rectangular component boundary.
+The implementation corrected Test Area but retained an orientation-specific consequence:
 
-The vertical path differs. Its initial row range falls back to the complete grid because no applicable horizontal repeated section restricts it. Consequently, its logical extent expands to rows 0...7.
+• Horizontal scope can inherit a protected rectangular component's column range.
+• Vertical scope can reach the complete grid height through the column path and horizontal-section fallback.
 
-Transposed symmetry test
+The current AI expectation that Copy Line should include Hub, Projects and Terminal was not implemented by H.2C.
 
-A transposed version of the synthetic Test Area geometry was executed.
+The current implementation therefore preserves an obsolete central-section restriction for this case.
 
-The same pattern occurred:
+GE 2.4H.2D REVIEW
 
-• Horizontal operation group remained restricted by the selected rectangular component.
-• Vertical operation group expanded to the full grid height.
+GE 2.4H.2D did not alter validator geometry.
 
-This confirms an orientation-specific source-scope asymmetry, not an outline-frame asymmetry.
+The fill and label changes are confined to Main_Screen.swift and Main_GridActionMenuViews.swift.
 
-The asymmetry comes from deletion scope construction:
+The renderer receives:
 
-• Horizontal scopes can inherit rectangular-section columns.
-• Vertical scopes use horizontal repeated sections or the complete grid, without equivalent rectangular-row restriction.
+• horizontalOutlineBounds = rows 7...8, columns 3...5
+• verticalOutlineBounds = rows 0...10, column 5
 
-Independent-section protection is therefore being applied more strongly to horizontal logical extent than vertical logical extent.
+The fill path and cyan border both use those same bounds. The fill cannot explain the missing Hub, Projects or Terminal buttons.
 
-Keypad regression
+The single-pass fill path prevents double opacity at intersections, but it does not change logical bounds.
 
-The previously approved synthetic keypad test still passes:
+AI GROUP COMPARISON
 
-• Grid: 14 columns by 6 rows
+Current results from the production validator:
+
+Copy Selected:
+
+• Horizontal occupied members: 43, 44, 45
+• Horizontal bounds: rows 5...6, columns 3...5
+• Vertical occupied members: 43, 59, 75
+• Vertical bounds: rows 5...10, column 3
+
+Paste Style:
+
+• Horizontal occupied members: 43, 44, 45
+• Horizontal bounds: rows 5...6, columns 3...5
+• Vertical occupied members: 44, 60, 76
+• Vertical bounds: rows 5...10, column 4
+
+Paste Only:
+
+• Horizontal occupied members: 43, 44, 45
+• Horizontal bounds: rows 5...6, columns 3...5
+• Vertical occupied members: 5, 29, 45, 61, 77
+• Vertical bounds: rows 0...10, column 5
+
+Copy All:
+
+• Horizontal occupied members: 43, 44, 45
+• Vertical occupied members: 43, 59, 75
+
+Paste & Save:
+
+• Horizontal occupied members: 43, 44, 45
+• Vertical occupied members: 44, 60, 76
+
+Copy Line:
+
+• Horizontal occupied members: 59, 60, 61
+• Vertical occupied members: 5, 29, 45, 61, 77
+
+Run Codex:
+
+• Horizontal occupied members: 75, 76, 77
+• Vertical occupied members: 43, 59, 75
+
+Run App:
+
+• Horizontal occupied members: 75, 76, 77
+• Vertical occupied members: 44, 60, 76
+
+Build App:
+
+• Horizontal occupied members: 75, 76, 77
+• Vertical occupied members: 5, 29, 45, 61, 77
+
+Xcode text and Xcode icon retain their central groups.
+
+Chat GPT text and ChatGPT symbol retain their lower-left groups.
+
+The right-hand vertical group remains offset-sensitive, as expected. The reconstructed Close App geometry changes the right-hand component membership but does not affect Copy Line's central horizontal restriction.
+
+EXPECTED COPY LINE GROUP
+
+The requested horizontal group is:
+
+• Hub: anchor 56
+• Projects: anchor 57
+• Copy All: anchor 59
+• Paste & Save: anchor 60
+• Copy Line: anchor 61
+• Terminal: anchor 63
+
+Expected logical bounds:
+
+• Rows 7...8
+• Columns 0...7
+
+Expected blank cells include:
+
+• 58
+• 62
+• 66
+• 70
+
+The current validator returns only anchors 59, 60 and 61.
+
+CROSSING FOOTPRINT CONSIDERATION
+
+The AI geometry contains a Close App footprint at column 7.
+
+In the reconstructed live geometry it occupies rows 2...3. In the exported geometry it occupies rows 3...4.
+
+A future horizontal expansion must not partially include Close App if its footprint crosses the selected row span.
+
+The correction cannot simply replace columns 3...5 with columns 0...7 without checking complete footprint containment and independent-section protection.
+
+This is especially important for rows 3...4, where the exported Close App footprint overlaps the row band occupied by the Xcode group.
+
+HOME REGRESSION
+
+The current Home harness results preserve the established section behavior.
+
+Representative results:
+
+Calculator anchor 3:
+
+• Horizontal outline: rows 0...0, columns 0...9
+• Vertical outline: rows 0...1, columns 3...4
+
+QT anchor 20:
+
+• Horizontal outline: rows 2...2, columns 0...9
+• Vertical outline: rows 2...5, columns 0...1
+
+Find My anchor 24:
+
+• Horizontal outline: rows 2...2, columns 0...9
+• Vertical outline: rows 2...5, columns 4...5
+
+Windows anchor 56:
+
+• Horizontal outline: rows 5...5, columns 0...9
+• Vertical outline: rows 2...5, columns 6...7
+
+No Home source change was made or recommended that would remove the established upper/lower section protection.
+
+Any correction that removes all rectangular-component protection would risk allowing Calculator or other Home groups to cross the upper/lower independent sections.
+
+KEYPAD REGRESSION
+
+The previously supplied synthetic Keypad geometry was executed.
+
+Selected “4 cut line”:
+
+• Horizontal members: anchors 29, 34, 40
 • Horizontal bounds: row 2, columns 0...13
+• Vertical members: anchors 6, 34, 62
 • Vertical bounds: rows 0...5, column 6
 
-No regression was found.
+The expected full-width and full-height logical extents are preserved by the current path.
 
-Outline positioning
+TRANSPOSED TEST AREA
 
-The GE 2.4H.2A positioning remains mathematically correct:
+The transposed synthetic Test Area was executed.
 
-• Internal boundaries expand by half the spacing.
-• StrokeBorder’s 2-point inset is compensated.
-• Outer grid edges are not expanded.
-• Horizontal and vertical adjustments are calculated independently in the renderer.
+Result:
 
-The relevant calculations are Main_Screen.swift:2001-2021.
+• Horizontal members: 34, 35, 39
+• Horizontal bounds: row 4, columns 0...7
+• Vertical members: 26, 34, 58
+• Vertical bounds: rows 0...7, column 2
 
-The current application uses one shared mainGridButtonSpacing value for both axes, so horizontal and vertical spacing are equal in the current layout implementation. No clipping or stroke-thickness defect was found in source inspection.
+This is geometrically equivalent to the original Test Area result after exchanging rows and columns.
 
-AI and Home implications
+However, this does not prove that all protected AI layouts are symmetric. The AI Copy Line case still exposes the protected-rectangular-section restriction in the horizontal path.
 
-The Test Area issue should not be fixed by removing rectangular-section protection globally.
+VALIDATION VERSUS RENDERING
 
-That could regress:
+Confirmed validation problem:
 
-• AI lower-left section protection
-• AI Xcode two-column deletion geometry
-• AI right-hand group boundaries
-• Home upper/lower section separation
-• Calculator’s restricted vertical group
+• Current horizontal validator group is too narrow.
+• Current horizontal deletion plan is too narrow.
+• Current horizontal outline is therefore too narrow.
 
-The smallest safe correction would be to separate:
+Not a rendering problem:
 
-• The protected parent section used for operation validation
-• The complete logical source-group extent used for highlighting
+• Main_Screen.swift does not reconstruct groups.
+• mainGridDirectionalOutline uses validation bounds directly.
+• mainGridDirectionalOutlineFrame only converts logical bounds to screen frames.
+• H.2D fill rendering does not alter bounds.
+• The cyan border is not clipping out the missing buttons; the buttons were never included in the supplied geometry.
 
-The horizontal source group could retain its two members and operation protection while its logical outline extent expands only when no complete footprint or independent-section boundary blocks that expansion.
+SMALLEST SAFE GENERAL CORRECTION
 
-That correction requires explicit policy approval because expanding the Test Area outline across the protected rectangular component would make the displayed logical extent larger than the current operation source scope.
+The smallest safe correction is not a cosmetic outline expansion.
 
-Conclusions
+The validator must be changed so that horizontal logical group recognition and horizontal deletion scope do not use an occupied rectangular component as an unconditional column boundary.
 
-A. Japanese missing outlines
+The future correction should:
 
-• Group recognition succeeds in the equivalent 20x20 geometry.
-• Valid full-row and full-column bounds are returned.
-• Stroke configuration is correct.
-• No confirmed rendering-size threshold exists.
-• Exact cause requires live overlay-guard diagnostics.
+1. Resolve complete horizontal member footprints from the selected row span.
 
-B. Test Area restricted horizontal extent
+2. Allow compatible complete footprints separated by blank columns to join the same logical group.
 
-• Reproduced with synthetic geometry.
-• Confirmed cause is rectangular-section inheritance in horizontal deletion/source scope construction.
-• The horizontal logical bounds remain columns 3...4 because operationGroup(from:) preserves the deletion plan bounds.
-• The vertical path reaches rows 0...7 because it falls back to full-grid rows.
+3. Expand the logical horizontal extent through blank cells to the grid edge or a genuinely protected independent-section boundary.
 
-No operation availability was changed or investigated beyond the existing validation output. All eight Grid Editor operation handlers remain unchanged and nonfunctional.
+4. Reject or stop at a complete crossing footprint rather than partially including it.
+
+5. Keep deletion geometry synchronized with the displayed source group.
+
+6. Retain Home repeated-boundary protection.
+
+The likely implementation area is:
+
+• sourceScope, especially the row-axis rectangularSection condition.
+• resolveDeletion, especially the row-axis fallback to parentSectionBounds.
+• operationGroupFootprints and/or its horizontal boundary filtering.
+• completeLogicalBounds, if the parent section is no longer the correct horizontal extent source.
+
+A blanket removal of protectedRectangularSection would be unsafe because Home depends on independent section protection.
+
+POLICY AMBIGUITY REQUIRING APPROVAL
+
+There is an unresolved conflict between earlier approved AI expectations and this current Copy Line expectation.
+
+Earlier group behavior treats these as separate horizontal groups:
+
+• Downloads/Documents/Stop Codex
+• Copy Selected/Paste Style/Paste Only
+• Hub/Projects/Copy All/Paste & Save/Copy Line/Terminal
+
+The current GE 2.4H.2E expectation requires Copy Line to merge Hub, Projects and Terminal across the central blank columns.
+
+Applying the same general rule to every compatible row band could also merge:
+
+• Downloads
+• Documents
+• Copy Selected
+• Paste Style
+• Paste Only
+• Stop Codex
+
+for the rows 5...6 band.
+
+That may conflict with the previously approved Copy Selected horizontal group.
+
+Before implementation, the policy needs to define whether:
+
+A. All complete compatible footprints sharing the selected row band may merge across blank columns; or
+
+B. Only certain aligned component families may merge; or
+
+C. Copy Line is intended to be a special case, which would violate the no-button-specific-exceptions rule.
+
+Recommendation: approve a general component-family rule before implementation. Do not implement a Copy Line-only exception.
+
+FINAL CONCLUSIONS
+
+A. Exact cause of Copy Line restriction
+
+The central AI rectangular component is classified as a protected rectangular section by protectedRectangularSection and hasProtectedColumnBoundary. sourceScope and resolveDeletion then restrict the horizontal scope to columns 3...5.
+
+B. Validation or rendering
+
+Validation. Rendering accurately displays the restricted result.
+
+C. H.2C/H.2D involvement
+
+H.2C retained the restriction while adding the Test Area protection refinement. H.2D did not introduce the geometry problem; it only changed labels and fill/outline presentation.
+
+D. Why Test Area behaves differently
+
+Its local rectangular component does not have a blank separator leading to an occupied aligned band across every row of the component. It therefore is not protected and falls back to the full grid width.
+
+E. Is the implementation genuinely symmetrical?
+
+No. The transposed Test Area behaves symmetrically, but AI section protection is still orientation-sensitive in practice. Horizontal scope inherits protected rectangular component columns; vertical scope can reach the full grid height.
+
+F. Recommended correction
+
+Replace the horizontal parent-component restriction with shared logical-group recognition that merges complete compatible footprints across blank columns, while preserving genuine repeated-boundary sections and rejecting crossing footprints.
+
+G. Regression risks
+
+• Home upper/lower section boundaries could be crossed.
+• Copy Selected’s approved horizontal group could expand unexpectedly.
+• Xcode/Close App crossing footprints could be partially included if containment checks are weakened.
+• Deletion scope and outline scope could diverge unless both consume the same corrected group geometry.
+
+No production source files, backups, or Git commits were created during this investigation.

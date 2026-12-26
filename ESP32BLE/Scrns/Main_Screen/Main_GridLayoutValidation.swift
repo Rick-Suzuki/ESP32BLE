@@ -343,11 +343,21 @@ extension GridEditorAvailabilityValidator {
             func translationReason(
                 _ orientation: GridEditorOperationGroupOrientation
             ) -> String {
-                guard let group = operationGroupFootprints(
-                    containing: selected,
-                    orientation: orientation,
-                    parsedGrid: parsedGrid
-                ) else {
+                let group: [Footprint]?
+                switch orientation {
+                case .horizontal:
+                    group = horizontalMovementGroup(
+                        containing: selected,
+                        parsedGrid: parsedGrid
+                    )
+                case .vertical:
+                    group = verticalMovementGroup(
+                        containing: selected,
+                        parsedGrid: parsedGrid
+                    )
+                }
+
+                guard let group else {
                     return "\(orientation.rawValue)=none(requires-two-footprints)"
                 }
 
@@ -494,6 +504,7 @@ extension GridEditorAvailabilityValidator {
         } ?? "none"
         lines.append("GE-2.4H.2A SPACING horizontal=\(horizontalGap) vertical=\(verticalGap) internalOffsetHorizontal=\(horizontalSpacing.map { $0 / 2 } ?? 0) internalOffsetVertical=\(verticalSpacing.map { $0 / 2 } ?? 0) outerEdges=logical-grid-boundaries")
         lines.append("GE-2.4H.2C GROUP_BOUNDARIES horizontal=\(operationGroupText(validation.horizontalOperationGroup)) vertical=\(operationGroupText(validation.verticalOperationGroup)) rowScope=\(scopeText(rowScope)) columnScope=\(scopeText(columnScope)) protectedParent=\(protectedParentText)")
+        lines.append("GE-2.4H.2F UNIFIED_LOGICAL_GROUPS horizontal=\(operationGroupText(validation.horizontalOperationGroup)) vertical=\(operationGroupText(validation.verticalOperationGroup)) rowDeletion=\(deletionPlanText(validation.deleteRowPlan)) columnDeletion=\(deletionPlanText(validation.deleteColumnPlan)) horizontalTermination=grid-edge-or-crossing-footprint verticalTermination=grid-edge-or-crossing-footprint genuineSections=horizontal-and-vertical-repeating-sections")
         lines.append("VALIDATOR_RESULT anchor=\(selectedAnchorIndex) canMoveUp=\(result.canMoveUp) canMoveDown=\(result.canMoveDown) canMoveLeft=\(result.canMoveLeft) canMoveRight=\(result.canMoveRight) canDuplicateRow=\(result.canDuplicateRow) canDuplicateColumn=\(result.canDuplicateColumn) canDeleteRow=\(result.canDeleteRow) canDeleteColumn=\(result.canDeleteColumn) hasAvailableOperations=\(result.hasAvailableOperations)")
         return lines.map { "[GE-2.4G] \($0)" }.joined(separator: "\n")
     }
@@ -926,7 +937,8 @@ struct GridEditorAvailabilityValidator {
         let logicalBounds = completeLogicalBounds(
             occupiedBounds: occupiedBounds,
             orientation: orientation,
-            parentSectionBounds: parentSectionBounds,
+            members: members,
+            parsedGrid: parsedGrid,
             gridDimensions: gridDimensions
         )
 
@@ -976,26 +988,60 @@ struct GridEditorAvailabilityValidator {
     // MARK: - BM:🅱️ GE 2.4H.2A Logical Group Extent
     // Occupied bounds describe only complete button footprints. Logical bounds additionally
     // retain blank cells so a future operation preserves the group's relative layout.
-    // The movement axis reaches its grid or protected section boundary; the perpendicular
-    // axis remains the selected footprint span, so unrelated groups cannot be absorbed.
+    // The movement axis reaches the grid edge unless a complete footprint crosses the
+    // selected band. The perpendicular axis remains the selected footprint span, so an
+    // incompatible footprint is never partially included.
     private static func completeLogicalBounds(
         occupiedBounds: GridEditorLogicalBounds,
         orientation: GridEditorOperationGroupOrientation,
-        parentSectionBounds: GridEditorLogicalBounds?,
+        members: [Footprint],
+        parsedGrid: ParsedGrid,
         gridDimensions: GridDimensions
     ) -> GridEditorLogicalBounds {
+        let memberAnchors = Set(members.map(\.anchor))
+
         switch orientation {
         case .horizontal:
+            var minColumn = 0
+            var maxColumn = gridDimensions.columns - 1
+
+            for footprint in parsedGrid.footprints where !memberAnchors.contains(footprint.anchor) {
+                let overlapsRowBand = footprint.minRow <= occupiedBounds.maxRow &&
+                    footprint.maxRow >= occupiedBounds.minRow
+                guard overlapsRowBand else { continue }
+
+                if footprint.maxColumn < occupiedBounds.minColumn {
+                    minColumn = max(minColumn, footprint.maxColumn + 1)
+                } else if footprint.minColumn > occupiedBounds.maxColumn {
+                    maxColumn = min(maxColumn, footprint.minColumn - 1)
+                }
+            }
+
             return GridEditorLogicalBounds(
                 minRow: occupiedBounds.minRow,
                 maxRow: occupiedBounds.maxRow,
-                minColumn: parentSectionBounds?.minColumn ?? 0,
-                maxColumn: parentSectionBounds?.maxColumn ?? gridDimensions.columns - 1
+                minColumn: minColumn,
+                maxColumn: maxColumn
             )
         case .vertical:
+            var minRow = 0
+            var maxRow = gridDimensions.rows - 1
+
+            for footprint in parsedGrid.footprints where !memberAnchors.contains(footprint.anchor) {
+                let overlapsColumnBand = footprint.minColumn <= occupiedBounds.maxColumn &&
+                    footprint.maxColumn >= occupiedBounds.minColumn
+                guard overlapsColumnBand else { continue }
+
+                if footprint.maxRow < occupiedBounds.minRow {
+                    minRow = max(minRow, footprint.maxRow + 1)
+                } else if footprint.minRow > occupiedBounds.maxRow {
+                    maxRow = min(maxRow, footprint.minRow - 1)
+                }
+            }
+
             return GridEditorLogicalBounds(
-                minRow: parentSectionBounds?.minRow ?? 0,
-                maxRow: parentSectionBounds?.maxRow ?? gridDimensions.rows - 1,
+                minRow: minRow,
+                maxRow: maxRow,
                 minColumn: occupiedBounds.minColumn,
                 maxColumn: occupiedBounds.maxColumn
             )
@@ -1024,7 +1070,7 @@ struct GridEditorAvailabilityValidator {
                 $0.minRow == selected.minRow &&
                 $0.maxRow == selected.maxRow
             }
-            return contiguousHorizontalGroup(
+            return logicalHorizontalGroup(
                 containing: selected,
                 candidates: candidates
             )
@@ -1033,7 +1079,7 @@ struct GridEditorAvailabilityValidator {
                 $0.minColumn == selected.minColumn &&
                 $0.maxColumn == selected.maxColumn
             }
-            return contiguousVerticalGroup(
+            return logicalVerticalGroup(
                 containing: selected,
                 candidates: candidates
             )
@@ -1044,22 +1090,54 @@ struct GridEditorAvailabilityValidator {
         containing selected: Footprint,
         parsedGrid: ParsedGrid
     ) -> [Footprint]? {
-        operationGroupFootprints(
-            containing: selected,
-            orientation: .horizontal,
-            parsedGrid: parsedGrid
-        )
+        let candidates = parsedGrid.footprints.filter {
+            $0.minRow == selected.minRow &&
+            $0.maxRow == selected.maxRow
+        }
+        return contiguousHorizontalGroup(containing: selected, candidates: candidates)
     }
 
     private static func verticalMovementGroup(
         containing selected: Footprint,
         parsedGrid: ParsedGrid
     ) -> [Footprint]? {
-        operationGroupFootprints(
-            containing: selected,
-            orientation: .vertical,
-            parsedGrid: parsedGrid
-        )
+        let candidates = parsedGrid.footprints.filter {
+            $0.minColumn == selected.minColumn &&
+            $0.maxColumn == selected.maxColumn
+        }
+        return contiguousVerticalGroup(containing: selected, candidates: candidates)
+    }
+
+    private static func logicalHorizontalGroup(
+        containing selected: Footprint,
+        candidates: [Footprint]
+    ) -> [Footprint]? {
+        // Candidates already have the selected footprint's complete row span.
+        // Blank columns do not terminate a logical group; only complete-footprint
+        // membership and the minimum two-button rule determine the group.
+        let group = candidates.sorted { $0.anchor < $1.anchor }
+
+        guard group.count > 1 else {
+            return nil
+        }
+
+        return group
+    }
+
+    private static func logicalVerticalGroup(
+        containing selected: Footprint,
+        candidates: [Footprint]
+    ) -> [Footprint]? {
+        // Candidates already have the selected footprint's complete column span.
+        // Blank rows do not terminate a logical group; crossing footprints are
+        // excluded because they cannot satisfy this complete-span filter.
+        let group = candidates.sorted { $0.anchor < $1.anchor }
+
+        guard group.count > 1 else {
+            return nil
+        }
+
+        return group
     }
 
     private static func contiguousHorizontalGroup(
@@ -1076,19 +1154,14 @@ struct GridEditorAvailabilityValidator {
                 ($0.maxColumn == minColumn - 1 || $0.minColumn == maxColumn + 1)
             }
 
-            guard !neighbors.isEmpty else {
-                break
-            }
+            guard !neighbors.isEmpty else { break }
 
             group.append(contentsOf: neighbors)
             minColumn = min(minColumn, neighbors.map(\.minColumn).min() ?? minColumn)
             maxColumn = max(maxColumn, neighbors.map(\.maxColumn).max() ?? maxColumn)
         }
 
-        guard group.count > 1 else {
-            return nil
-        }
-
+        guard group.count > 1 else { return nil }
         return group.sorted { $0.anchor < $1.anchor }
     }
 
@@ -1106,19 +1179,14 @@ struct GridEditorAvailabilityValidator {
                 ($0.maxRow == minRow - 1 || $0.minRow == maxRow + 1)
             }
 
-            guard !neighbors.isEmpty else {
-                break
-            }
+            guard !neighbors.isEmpty else { break }
 
             group.append(contentsOf: neighbors)
             minRow = min(minRow, neighbors.map(\.minRow).min() ?? minRow)
             maxRow = max(maxRow, neighbors.map(\.maxRow).max() ?? maxRow)
         }
 
-        guard group.count > 1 else {
-            return nil
-        }
-
+        guard group.count > 1 else { return nil }
         return group.sorted { $0.anchor < $1.anchor }
     }
 
@@ -1933,6 +2001,9 @@ struct GridEditorAvailabilityValidator {
         verticalSections: [GridSection],
         rectangularSections: [RectangularSection]
     ) -> OperationScope? {
+        // Movement and duplication retain their existing section scopes in this
+        // stage. Unified logical groups feed deletion and outlines; movement and
+        // duplication corrections are deferred to the next stages.
         let rectangularSection = rectangularSections.first {
             $0.minRow <= selected.minRow &&
             $0.maxRow >= selected.maxRow &&
@@ -1998,7 +2069,6 @@ struct GridEditorAvailabilityValidator {
                 }
                 .max { $0.end - $0.start < $1.end - $1.start }
                 .map(\.range)
-                ?? parentSectionBounds.map { $0.minColumn...$0.maxColumn }
                 ?? (0...(gridDimensions.columns - 1))
 
             initialScope = OperationScope(

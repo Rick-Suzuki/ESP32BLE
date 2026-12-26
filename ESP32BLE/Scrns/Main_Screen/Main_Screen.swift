@@ -249,16 +249,24 @@ struct MainScreen: View {
     private let mainGridButtonCornerRadiusMinimum: CGFloat = 5
     let mainGridButtonBorderWidth: CGFloat = 2
 
-    // MARK: - BM:🅱️ Grid Editor Outline Appearance
+    // MARK: - BM:🟧 Grid Editor Outline Appearance
     // These are the single authoritative settings for both directional source-group outlines.
     // Change gridEditorOutlineColor to customize the outline without changing any Grid Editor controls.
     private enum GridEditorOutlineAppearance {
-        // Color of both horizontal and vertical source-group outlines.
-        static let gridEditorOutlineColor: Color = .cyan
-        // Thickness of each source-group outline, in points.
+        // Border color of both horizontal and vertical source-group outlines.
+        static let gridEditorOutlineColor: Color = .white
+        // Border thickness of each source-group outline, in points.
         static let gridEditorOutlineWidth: CGFloat = 4.0
         // Corner radius of each source-group outline, in points.
         static let gridEditorOutlineRadius: CGFloat = 5.0
+        // Interior fill color for both logical group outlines. Change this value to experiment
+        // with the highlighted area without changing the cyan border or Grid Editor controls.
+        // Example colors: .yellow, .orange, .cyan, .green.
+        // Example darker yellow: Color(red: 0.6, green: 0.5, blue: 0.0).
+        static let gridEditorFillColor: Color = .white
+        // Interior fill opacity. 0.0 is transparent; 0.1, 0.2 and 0.5 are 10%, 20% and 50%;
+        // 1.0 is opaque. This setting affects only the interior fill, never the border.
+        static let gridEditorFillOpacity: Double = 0.25
     }
   
 	// Easy-to-find spacing for the slot editor controls row.
@@ -1955,7 +1963,19 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             let cellWidth = max(0, (gridFrame.width - (spacing * CGFloat(max(columns - 1, 0)))) / CGFloat(columns))
             let cellHeight = max(0, (gridFrame.height - (spacing * CGFloat(max(rows - 1, 0)))) / CGFloat(rows))
 
-            Group {
+            ZStack {
+                if GridEditorOutlineAppearance.gridEditorFillOpacity > 0 {
+                    mainGridDirectionalOutlineFill(
+                        horizontalBounds: validation.horizontalOutlineBounds,
+                        verticalBounds: validation.verticalOutlineBounds,
+                        gridTopY: gridTopY,
+                        cellWidth: cellWidth,
+                        cellHeight: cellHeight,
+                        spacing: spacing,
+                        gridColumns: columns,
+                        gridRows: rows
+                    )
+                }
                 if let bounds = validation.horizontalOutlineBounds {
                     mainGridDirectionalOutline(
                         bounds: bounds,
@@ -1983,6 +2003,64 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         }
     }
 
+    private func mainGridDirectionalOutlineFill(
+        horizontalBounds: GridEditorLogicalBounds?,
+        verticalBounds: GridEditorLogicalBounds?,
+        gridTopY: CGFloat,
+        cellWidth: CGFloat,
+        cellHeight: CGFloat,
+        spacing: CGFloat,
+        gridColumns: Int,
+        gridRows: Int
+    ) -> some View {
+        // All rounded rectangles are added to one Path and filled once. This makes an
+        // intersection part of one union, so translucent fills never darken it twice.
+        Path { path in
+            var frames: [CGRect] = []
+            if let horizontalBounds {
+                frames.append(
+                    mainGridDirectionalOutlineFrame(
+                        bounds: horizontalBounds,
+                        gridTopY: gridTopY,
+                        cellWidth: cellWidth,
+                        cellHeight: cellHeight,
+                        spacing: spacing,
+                        gridColumns: gridColumns,
+                        gridRows: gridRows
+                    )
+                )
+            }
+            if let verticalBounds,
+               verticalBounds != horizontalBounds {
+                frames.append(
+                    mainGridDirectionalOutlineFrame(
+                        bounds: verticalBounds,
+                        gridTopY: gridTopY,
+                        cellWidth: cellWidth,
+                        cellHeight: cellHeight,
+                        spacing: spacing,
+                        gridColumns: gridColumns,
+                        gridRows: gridRows
+                    )
+                )
+            }
+            for frame in frames {
+                path.addRoundedRect(
+                    in: frame,
+                    cornerSize: CGSize(
+                        width: GridEditorOutlineAppearance.gridEditorOutlineRadius,
+                        height: GridEditorOutlineAppearance.gridEditorOutlineRadius
+                    )
+                )
+            }
+        }
+        .fill(
+            GridEditorOutlineAppearance.gridEditorFillColor
+                .opacity(GridEditorOutlineAppearance.gridEditorFillOpacity)
+        )
+        .allowsHitTesting(false)
+    }
+
     private func mainGridDirectionalOutline(
         bounds: GridEditorLogicalBounds,
         gridTopY: CGFloat,
@@ -1992,6 +2070,35 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         gridColumns: Int,
         gridRows: Int
     ) -> some View {
+        let frame = mainGridDirectionalOutlineFrame(
+            bounds: bounds,
+            gridTopY: gridTopY,
+            cellWidth: cellWidth,
+            cellHeight: cellHeight,
+            spacing: spacing,
+            gridColumns: gridColumns,
+            gridRows: gridRows
+        )
+
+        return RoundedRectangle(cornerRadius: GridEditorOutlineAppearance.gridEditorOutlineRadius)
+            .strokeBorder(
+                GridEditorOutlineAppearance.gridEditorOutlineColor,
+                lineWidth: GridEditorOutlineAppearance.gridEditorOutlineWidth
+            )
+            .frame(width: frame.width, height: frame.height)
+            .position(x: frame.midX, y: frame.midY)
+            .allowsHitTesting(false)
+    }
+
+    private func mainGridDirectionalOutlineFrame(
+        bounds: GridEditorLogicalBounds,
+        gridTopY: CGFloat,
+        cellWidth: CGFloat,
+        cellHeight: CGFloat,
+        spacing: CGFloat,
+        gridColumns: Int,
+        gridRows: Int
+    ) -> CGRect {
         // The logical rectangle covers every cell between its bounds, including blank cells.
         let occupiedWidth = (cellWidth * CGFloat(bounds.maxColumn - bounds.minColumn + 1)) +
             (spacing * CGFloat(max(bounds.maxColumn - bounds.minColumn, 0)))
@@ -2020,17 +2127,12 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             (extendsTop ? verticalGapOffset : 0) +
             (extendsBottom ? verticalGapOffset : 0)
 
-        return RoundedRectangle(cornerRadius: GridEditorOutlineAppearance.gridEditorOutlineRadius)
-            .strokeBorder(
-                GridEditorOutlineAppearance.gridEditorOutlineColor,
-                lineWidth: GridEditorOutlineAppearance.gridEditorOutlineWidth
-            )
-            .frame(width: width, height: height)
-            .position(
-                x: originX + (width / 2),
-                y: originY + (height / 2)
-            )
-            .allowsHitTesting(false)
+        return CGRect(
+            x: originX,
+            y: originY,
+            width: width,
+            height: height
+        )
     }
 
     @ViewBuilder
@@ -2217,8 +2319,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             return
         }
 
-        ge22ePrint("UI_DELETE_BUTTON position=bottom-middle operation=DELETE_ROW label=\"del row\" symbol=rectangle.split.2x1 rotation=90 availabilityProperty=canDeleteRow enabled=\(availability.canDeleteRow)")
-        ge22ePrint("UI_DELETE_BUTTON position=bottom-right operation=DELETE_COLUMN label=\"del col\" symbol=rectangle.split.2x1 rotation=0 availabilityProperty=canDeleteColumn enabled=\(availability.canDeleteColumn)")
+        ge22ePrint("UI_DELETE_BUTTON position=bottom-middle operation=DELETE_ROW label=\"row del\" symbol=rectangle.split.2x1 rotation=90 availabilityProperty=canDeleteRow enabled=\(availability.canDeleteRow)")
+        ge22ePrint("UI_DELETE_BUTTON position=bottom-right operation=DELETE_COLUMN label=\"col del\" symbol=rectangle.split.2x1 rotation=0 availabilityProperty=canDeleteColumn enabled=\(availability.canDeleteColumn)")
 
         mainGridActionMenuMode = .layout
     }

@@ -217,7 +217,7 @@ struct MainGridLayoutActionMenu: View {
                 )
                 labeledLayoutButton(
                     systemName: "arrow.up",
-                    label: "move up",
+                    label: "row up",
                     accessibilityLabel: "Move row up",
                     symbolColor: LayoutColor.operation,
                     symbolSize: 12,
@@ -225,7 +225,7 @@ struct MainGridLayoutActionMenu: View {
                 )
                 labeledLayoutButton(
                     systemName: "arrow.down",
-                    label: "move dn",
+                    label: "row dn",
                     accessibilityLabel: "Move row down",
                     symbolColor: LayoutColor.operation,
                     symbolSize: 12,
@@ -235,7 +235,7 @@ struct MainGridLayoutActionMenu: View {
 
             HStack(spacing: MainGridEditActionMenu.Metrics.spacing) {
                 labeledLayoutButton(
-                    label: "dup row",
+                    label: "row dup",
                     rotation: 90,
                     accessibilityLabel: "Duplicate row",
                     symbolColor: LayoutColor.duplicate,
@@ -243,7 +243,7 @@ struct MainGridLayoutActionMenu: View {
                 )
                 labeledLayoutButton(
                     systemName: "arrow.left",
-                    label: "move L",
+                    label: "col L",
                     accessibilityLabel: "Move column left",
                     symbolColor: LayoutColor.operation,
                     symbolSize: 12,
@@ -251,7 +251,7 @@ struct MainGridLayoutActionMenu: View {
                 )
                 labeledLayoutButton(
                     systemName: "arrow.right",
-                    label: "move R",
+                    label: "col R",
                     accessibilityLabel: "Move column right",
                     symbolColor: LayoutColor.operation,
                     symbolSize: 12,
@@ -261,21 +261,21 @@ struct MainGridLayoutActionMenu: View {
 
             HStack(spacing: MainGridEditActionMenu.Metrics.spacing) {
                 labeledLayoutButton(
-                    label: "dup col",
+                    label: "col dup",
                     rotation: 0,
                     accessibilityLabel: "Duplicate column",
                     symbolColor: LayoutColor.duplicate,
                     isEnabled: availability.canDuplicateColumn
                 )
                 labeledLayoutButton(
-                    label: "del row",
+                    label: "row del",
                     rotation: 90,
                     accessibilityLabel: "Delete row",
                     symbolColor: LayoutColor.delete,
                     isEnabled: availability.canDeleteRow
                 )
                 labeledLayoutButton(
-                    label: "del col",
+                    label: "col del",
                     rotation: 0,
                     accessibilityLabel: "Delete column",
                     symbolColor: LayoutColor.delete,
