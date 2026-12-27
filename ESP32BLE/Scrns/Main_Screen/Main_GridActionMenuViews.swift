@@ -205,6 +205,10 @@ struct MainGridLayoutActionMenu: View {
     let cornerRadius: CGFloat
     let availability: GridEditorAvailability
     let onClose: () -> Void
+    let onMoveRowUp: () -> Void
+    let onMoveRowDown: () -> Void
+    let onMoveColumnLeft: () -> Void
+    let onMoveColumnRight: () -> Void
     let onDuplicateRow: () -> Void
     let onDuplicateColumn: () -> Void
     let onDeleteRow: () -> Void
@@ -225,7 +229,8 @@ struct MainGridLayoutActionMenu: View {
                     accessibilityLabel: "Move row up",
                     symbolColor: LayoutColor.operation,
                     symbolSize: 12,
-                    isEnabled: availability.canMoveUp
+                    isEnabled: availability.canMoveUp,
+                    action: onMoveRowUp
                 )
                 labeledLayoutButton(
                     systemName: "arrow.down",
@@ -233,7 +238,8 @@ struct MainGridLayoutActionMenu: View {
                     accessibilityLabel: "Move row down",
                     symbolColor: LayoutColor.operation,
                     symbolSize: 12,
-                    isEnabled: availability.canMoveDown
+                    isEnabled: availability.canMoveDown,
+                    action: onMoveRowDown
                 )
             }
 
@@ -252,7 +258,8 @@ struct MainGridLayoutActionMenu: View {
                     accessibilityLabel: "Move column left",
                     symbolColor: LayoutColor.operation,
                     symbolSize: 12,
-                    isEnabled: availability.canMoveLeft
+                    isEnabled: availability.canMoveLeft,
+                    action: onMoveColumnLeft
                 )
                 labeledLayoutButton(
                     systemName: "arrow.right",
@@ -260,7 +267,8 @@ struct MainGridLayoutActionMenu: View {
                     accessibilityLabel: "Move column right",
                     symbolColor: LayoutColor.operation,
                     symbolSize: 12,
-                    isEnabled: availability.canMoveRight
+                    isEnabled: availability.canMoveRight,
+                    action: onMoveColumnRight
                 )
             }
 

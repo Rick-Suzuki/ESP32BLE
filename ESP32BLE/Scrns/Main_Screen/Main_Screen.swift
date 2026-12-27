@@ -1068,6 +1068,8 @@ This command requires an ESP32 connection. Not all pins will work, it will depen
     @State private var mainGridRenderedActionMenuTargets: [Int: MainGridActionMenuTarget] = [:]
     @State private var mainGridRenderedButtonFrameRefreshToken = 0
     @State private var mainGridRenderedFrame: CGRect?
+    @State private var mainGridMovementAnimationMapping: [Int: Int]?
+    @State private var mainGridMovementAnimationToken = UUID()
     @State private var iPadBottomToolbarTopY: CGFloat?
     @State private var iPadBottomToolbarVisibleContentTopY: CGFloat?
     @State private var iPhoneBottomToolbarFrame: CGRect?
@@ -1855,6 +1857,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             isGridEditModeEnabled: isGridEditModeEnabled,
             selectedActionMenuIndex: mainGridActionMenuTarget?.index,
             renderedButtonFrameRefreshToken: mainGridRenderedButtonFrameRefreshToken,
+            movementAnimationMapping: mainGridMovementAnimationMapping,
+            movementAnimationToken: mainGridMovementAnimationToken,
             bleSendEnabled: mainGridButtonMode != .disabled,
             onButtonClick: { entry in
                 if shouldPlayOptionalClick(for: entry) {
@@ -2228,6 +2232,18 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                             onClose: {
                                 mainGridActionMenuMode = .actions
                             },
+                            onMoveRowUp: {
+                                executeGridEditorCommand(.rowUp)
+                            },
+                            onMoveRowDown: {
+                                executeGridEditorCommand(.rowDown)
+                            },
+                            onMoveColumnLeft: {
+                                executeGridEditorCommand(.colLeft)
+                            },
+                            onMoveColumnRight: {
+                                executeGridEditorCommand(.colRight)
+                            },
                             onDuplicateRow: {
                                 executeGridEditorCommand(.rowDuplicate)
                             },
@@ -2352,7 +2368,11 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     }
 
     private func executeGridEditorCommand(_ command: GridEditorCommand) {
-        guard command == .rowDuplicate ||
+        guard command == .rowUp ||
+                command == .rowDown ||
+                command == .colLeft ||
+                command == .colRight ||
+                command == .rowDuplicate ||
                 command == .columnDuplicate ||
                 command == .rowDelete ||
                 command == .columnDelete,
@@ -2385,6 +2405,23 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         let postMutationKeepsGridEditorOpen: Bool
 
         switch command {
+        case .rowUp, .rowDown, .colLeft, .colRight:
+            guard preparedMutation.movementType == .translation,
+                  let proposedSelectedAnchor = preparedMutation.proposedSelectedAnchor else {
+                return
+            }
+            postMutationTarget = MainGridActionMenuTarget(
+                index: proposedSelectedAnchor,
+                buttonFrame: target.buttonFrame,
+                gridDimensions: target.gridDimensions
+            )
+            postMutationRequiresButton = true
+            let postValidation = GridEditorAvailabilityValidator.validationResult(
+                slotLines: preparedMutation.proposedSlotLines,
+                gridDimensions: target.gridDimensions,
+                selectedAnchorIndex: proposedSelectedAnchor
+            )
+            postMutationKeepsGridEditorOpen = postValidation.availability.hasAvailableOperations
         case .rowDuplicate, .columnDuplicate:
             guard let proposedSelectedAnchor = preparedMutation.proposedSelectedAnchor else {
                 return
@@ -2409,11 +2446,34 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             )
             postMutationRequiresButton = false
             postMutationKeepsGridEditorOpen = false
-        case .rowUp, .rowDown, .colLeft, .colRight:
-            return
+        }
+
+        if case .rowUp = command {
+            mainGridMovementAnimationMapping = preparedMutation.movementMapping.map {
+                Dictionary(uniqueKeysWithValues: $0.map { ($0.originalIndex, $0.finalIndex) })
+            }
+            mainGridMovementAnimationToken = UUID()
+        } else if case .rowDown = command {
+            mainGridMovementAnimationMapping = preparedMutation.movementMapping.map {
+                Dictionary(uniqueKeysWithValues: $0.map { ($0.originalIndex, $0.finalIndex) })
+            }
+            mainGridMovementAnimationToken = UUID()
+        } else if case .colLeft = command {
+            mainGridMovementAnimationMapping = preparedMutation.movementMapping.map {
+                Dictionary(uniqueKeysWithValues: $0.map { ($0.originalIndex, $0.finalIndex) })
+            }
+            mainGridMovementAnimationToken = UUID()
+        } else if case .colRight = command {
+            mainGridMovementAnimationMapping = preparedMutation.movementMapping.map {
+                Dictionary(uniqueKeysWithValues: $0.map { ($0.originalIndex, $0.finalIndex) })
+            }
+            mainGridMovementAnimationToken = UUID()
+        } else {
+            mainGridMovementAnimationMapping = nil
         }
 
         guard restoreGridEditorSlotLines(preparedMutation.proposedSlotLines) else {
+            mainGridMovementAnimationMapping = nil
             return
         }
 

@@ -109,6 +109,8 @@ struct MainScreenGridSection<ButtonLabel: View>: View {
     let isGridEditModeEnabled: Bool
     let selectedActionMenuIndex: Int?
     let renderedButtonFrameRefreshToken: Int
+    let movementAnimationMapping: [Int: Int]?
+    let movementAnimationToken: UUID
     let bleSendEnabled: Bool
     let onButtonClick: (FunctionKeyEntry) -> Void
     let onAcceptedOrdinaryButtonTap: (FunctionKeyEntry) -> Void
@@ -139,6 +141,7 @@ struct MainScreenGridSection<ButtonLabel: View>: View {
     let onDeleteSlot: (FunctionKeyEntry, Int) -> Void
     @State private var longPressedEditIndex: Int?
     @State private var slideCoordinator = MIDISlideCoordinator()
+    @Namespace private var movementAnimationNamespace
 
     var body: some View {
         GeometryReader { geometry in
@@ -151,6 +154,9 @@ struct MainScreenGridSection<ButtonLabel: View>: View {
             let availableGridWidth = max(0, safeAvailableWidth - totalColumnSpacing)
             let buttonWidth = availableGridWidth / CGFloat(max(gridDimensions.columns, 1))
             let visibleEntries = Array(functionKeys.prefix(visibleBoxCount).enumerated())
+            let movementSourceByDestination = Dictionary(
+                uniqueKeysWithValues: (movementAnimationMapping ?? [:]).map { ($0.value, $0.key) }
+            )
             let visualGridHeight = renderedButtonGridVisualHeight(
                 visibleEntries: visibleEntries,
                 buttonWidth: buttonWidth,
@@ -189,15 +195,38 @@ struct MainScreenGridSection<ButtonLabel: View>: View {
                             width: resolvedButtonWidth,
                             height: resolvedButtonHeight
                         )
-                        gridButtonView(
-                            entry: entry,
-                            index: index,
-                            buttonHeight: resolvedButtonHeight,
-                            buttonSize: CGSize(width: resolvedButtonWidth, height: resolvedButtonHeight),
-                            buttonFrame: buttonFrame,
-                            gridDimensions: gridDimensions
-                        )
-                        .id("main-grid-button-\(index)-\(entry.rawLine)")
+                        let movementPair = movementAnimationMapping?[index] ?? movementSourceByDestination[index]
+                        let isMovementButton = !isButtonContinuationEntry(entry) &&
+                            !entry.isBlankPlaceholder &&
+                            !isEmptyEntry(entry)
+
+                        Group {
+                            if let movementPair,
+                               isMovementButton {
+                                gridButtonView(
+                                    entry: entry,
+                                    index: index,
+                                    buttonHeight: resolvedButtonHeight,
+                                    buttonSize: CGSize(width: resolvedButtonWidth, height: resolvedButtonHeight),
+                                    buttonFrame: buttonFrame,
+                                    gridDimensions: gridDimensions
+                                )
+                                .matchedGeometryEffect(
+                                    id: "grid-editor-movement-\(movementAnimationToken)-\(movementPair)",
+                                    in: movementAnimationNamespace
+                                )
+                            } else {
+                                gridButtonView(
+                                    entry: entry,
+                                    index: index,
+                                    buttonHeight: resolvedButtonHeight,
+                                    buttonSize: CGSize(width: resolvedButtonWidth, height: resolvedButtonHeight),
+                                    buttonFrame: buttonFrame,
+                                    gridDimensions: gridDimensions
+                                )
+                            }
+                        }
+                        .id(movementPair == nil ? "main-grid-button-\(index)-\(entry.rawLine)" : "main-grid-button-\(index)")
                         .transition(.opacity)
                         .frame(width: resolvedButtonWidth, height: resolvedButtonHeight)
                         .modifier(MainGridButtonBoundsClip(cornerRadius: mainGridButtonCornerRadius, isEnabled: clipsButtonContentToBounds))

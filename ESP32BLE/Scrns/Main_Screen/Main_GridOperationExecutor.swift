@@ -37,6 +37,8 @@ struct GridEditorPreparedMutation: Equatable {
     let affectedIndexes: [Int]
     let originalSelectedAnchor: Int
     let proposedSelectedAnchor: Int?
+    let movementType: GridEditorMovementType?
+    let movementMapping: [GridEditorLogicalCellMapping]?
 }
 
 extension GridEditorValidationResult {
@@ -116,7 +118,7 @@ enum GridEditorOperationExecutor {
         }
 
         let original = originalSlotLines
-        let transformation: Result<(lines: [String], indexes: Set<Int>, selectedAnchor: Int?), GridEditorExecutionFailure>
+        let transformation: Result<(lines: [String], indexes: Set<Int>, selectedAnchor: Int?, mapping: [GridEditorLogicalCellMapping]?), GridEditorExecutionFailure>
 
         switch plan {
         case .movement(let movement):
@@ -166,7 +168,14 @@ enum GridEditorOperationExecutor {
                     proposedSlotLines: result.lines,
                     affectedIndexes: result.indexes.sorted(),
                     originalSelectedAnchor: selectedAnchor,
-                    proposedSelectedAnchor: result.selectedAnchor
+                    proposedSelectedAnchor: result.selectedAnchor,
+                    movementType: {
+                        if case .movement(let movement) = plan {
+                            return movement.type
+                        }
+                        return nil
+                    }(),
+                    movementMapping: result.mapping
                 )
             )
         }
@@ -177,7 +186,7 @@ enum GridEditorOperationExecutor {
         original: [String],
         gridDimensions: GridDimensions,
         selectedAnchor: Int
-    ) -> Result<(lines: [String], indexes: Set<Int>, selectedAnchor: Int?), GridEditorExecutionFailure> {
+    ) -> Result<(lines: [String], indexes: Set<Int>, selectedAnchor: Int?, mapping: [GridEditorLogicalCellMapping]?), GridEditorExecutionFailure> {
         let mapping: [GridEditorLogicalCellMapping]
 
         switch plan.type {
@@ -201,7 +210,7 @@ enum GridEditorOperationExecutor {
         }
 
         let selectedFinal = mapping.first { $0.originalIndex == selectedAnchor }?.finalIndex
-        return .success((mapped.lines, mapped.indexes, selectedFinal))
+        return .success((mapped.lines, mapped.indexes, selectedFinal, mapping))
     }
 
     private static func transformDuplication(
@@ -209,7 +218,7 @@ enum GridEditorOperationExecutor {
         original: [String],
         gridDimensions: GridDimensions,
         selectedAnchor: Int
-    ) -> Result<(lines: [String], indexes: Set<Int>, selectedAnchor: Int?), GridEditorExecutionFailure> {
+    ) -> Result<(lines: [String], indexes: Set<Int>, selectedAnchor: Int?, mapping: [GridEditorLogicalCellMapping]?), GridEditorExecutionFailure> {
         let mapping = plan.logicalCellMapping
         let destinationIndexes = Set(mapping.map(\.finalIndex))
 
@@ -227,14 +236,14 @@ enum GridEditorOperationExecutor {
         }
 
         let selectedFinal = mapping.first { $0.originalIndex == selectedAnchor }?.finalIndex
-        return .success((mapped.lines, mapped.indexes, selectedFinal))
+        return .success((mapped.lines, mapped.indexes, selectedFinal, nil))
     }
 
     private static func transformDeletion(
         _ plan: GridEditorDeletionPlan,
         original: [String],
         gridDimensions: GridDimensions
-    ) -> Result<(lines: [String], indexes: Set<Int>, selectedAnchor: Int?), GridEditorExecutionFailure> {
+    ) -> Result<(lines: [String], indexes: Set<Int>, selectedAnchor: Int?, mapping: [GridEditorLogicalCellMapping]?), GridEditorExecutionFailure> {
         guard let indexes = indexes(in: plan.bounds, gridDimensions: gridDimensions) else {
             return .failure(.incompleteMapping)
         }
@@ -244,7 +253,7 @@ enum GridEditorOperationExecutor {
             result[index] = "_"
         }
 
-        return .success((result, Set(indexes), nil))
+        return .success((result, Set(indexes), nil, nil))
     }
 
     private static func translatedBoundsMapping(

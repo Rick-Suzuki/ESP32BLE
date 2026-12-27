@@ -1,87 +1,191 @@
-GE 3.1 implementation complete.
+GE 3.4A investigation result
 
-Files created:
-• ESP32BLE/ESP32BLE/Scrns/Main_Screen/Main_GridOperationExecutor.swift
+Confirmed root cause
 
-Project registration was performed automatically by Xcode. No project file was edited manually.
+The four movement buttons are enabled visually, but their actions are empty.
 
-Existing production validation/UI files were not changed during this stage.
+Main_GridActionMenuViews.swift:
 
-New infrastructure:
+• row up: lines 222-229
+• row dn: lines 230-237
+• col L: lines 249-256
+• col R: lines 257-264
+
+Each call supplies availability but omits an action closure.
+
+The shared helper at lines 327-335 defines:
+
+action: @escaping () -> Void = {}
+
+Therefore, each movement button uses the default empty closure.
+
+Main_Screen.swift supplies closures only for:
+
+• Row Dup: lines 2235-2237
+• Col Dup: lines 2238-2240
+• Row Delete: lines 2241-2243
+• Col Delete: lines 2244-2246
+
+There are no movement closures passed to MainGridLayoutActionMenu.
+
+The only current callers of executeGridEditorCommand are the duplication and deletion closures plus the function declaration itself. No movement command reaches the executor.
+
+This explains why:
+
+• Movement commands appear enabled.
+• Duplication and deletion work.
+• Pressing row up, row dn, col L or col R produces no result.
+• No persistence, undo, selection refresh, or animation code runs for movement.
+
+Execution path comparison
+
+Working duplication path:
+
+MainGridActionMenuViews.swift
+row dup button
+-> onDuplicateRow
+
+  -> Main_Screen.swift executeGridEditorCommand(.rowDuplicate)
+
+    -> prepareCurrent
+
+    -> persistence
+
+    -> undo registration
+
+    -> selection refresh
+
+
+Broken movement path:
+
+MainGridActionMenuViews.swift
+row up / row dn / col L / col R
+-> default action: {}
+
+  -> stops here
+
+
+No movement command is currently passed to executeGridEditorCommand.
+
+Executor inspection
+
+The executor itself accepts all four movement commands.
+
+Main_GridOperationExecutor.swift:
+
 • GridEditorCommand: lines 3-12
-• GridEditorValidatedPlan: lines 14-18
-• GridEditorExecutionFailure: lines 20-30
-• GridEditorPreparedMutation: lines 32-40
-• GridEditorValidationResult.validatedPlan(for:): lines 42-63
-• GridEditorOperationExecutor: lines 65-397
+• validatedPlan(for:): lines 44-64
+• prepareCurrent(_:): lines 68-97
+• prepare(_:): lines 99-182
+• transformMovement(_:): lines 184-214
+• translatedBoundsMapping(_:): lines 259-291
+• applyMapping(_:): lines 293-331
 
-Implemented capabilities:
-• Strongly typed command mapping for all eight commands.
-• Immediate validation through prepareCurrent(_:): lines 66-95.
-• Grid Editor mode and document identity guards.
-• Immutable original slot-line snapshot.
-• Movement, duplication and deletion plan consumption.
-• Shared logical-cell mapping.
-• Overlapping movement support.
-• Unequal-dimension exchange support through existing validated mappings.
-• Raw slot-line preservation.
-• Proposed mutation result with affected indexes and selection mapping.
-• Typed preparation failures.
-• Slot-count, bounds, duplicate-mapping, continuation and unrelated-change validation.
+The executor would:
 
-Persistence and undo:
-• No persistence or undo mutation was activated.
-• GridEditorPreparedMutation is the integration point for a future handler.
-• Future integration should call the existing restoreFunctionKeySlotLines/persistSlotLines path once, then register one existing popup undo snapshot only after persistence succeeds.
-• Existing persistence and undo architecture remains unchanged.
+1. Recalculate validation.
+2. Resolve the command-specific movement plan.
+3. Map every source logical cell to its translated destination.
+4. Capture the original contents.
+5. Clear source and destination indexes safely.
+6. Write captured contents to final indexes.
+7. Preserve overlapping translations.
+8. Return the moved selected anchor.
 
-Existing integration points inspected:
-• ContentView.applySlotLines: line 834
-• ContentView.persistSlotLines: line 875
-• currentFunctionKeySlotLines closure: Main_Screen.swift line 1221
-• restoreFunctionKeySlotLines closure: Main_Screen.swift line 1222
-• recordPopupUndoSnapshot: Main_Screen.swift line 3016
-• Grid Editor entry guard: Main_Screen.swift line 2299
-• Eight operation buttons: Main_GridActionMenuViews.swift lines 218-282
-• Empty handler default: Main_GridActionMenuViews.swift line 319
+No executor defect was found that explains the observed no-op before the action closure is invoked.
 
-Validation architecture was preserved:
-• GridEditorDeletionPlan: Main_GridLayoutValidation.swift line 81
-• GridEditorMovementPlan: line 123
-• GridEditorDuplicationPlan: line 155
-• GridEditorValidationResult: line 174
-• validationResult: line 324
-• resolvedMovementPlan: line 561
-• translationMovementPlan: line 878
-• exchangeMovementPlan: line 999
+Movement-specific executor guards
 
-Executed pure transformation checks:
-• Synthetic row duplication: passed.
-• Singleton source rejection: passed.
-• Invalid slot count rejection: passed.
-• Sparse exchange transformation: passed.
-• Overlapping translation: passed.
-• Immutable input preservation: passed.
-• Deletion to canonical blank slots: passed.
-• Multi-cell continuation preservation: passed.
-• Source clearing after movement: passed.
+Main_Screen.swift:
 
-A final runtime precondition snippet could not launch the simulator application within the timeout. This was an environment limitation; no production document was modified.
+• Lines 2358-2371:
+rejects invalid command, mode, target, or target index.
+• Lines 2384-2389:
+rejects preparation failure, command mismatch, snapshot mismatch, or document mutation during preparation.
+• Lines 2396-2400:
+accepts only translation plans for movement and requires a proposed selected anchor.
+• Lines 2465-2468:
+rejects persistence failure.
 
-Build:
-• ESP32BLE application target built successfully.
-• Xcode code-issue refresh reported no issues in the new executor, validation file, Main_Screen.swift, or Grid Editor menu file.
-• No build errors were reported.
+These guards are appropriate when execution is actually invoked.
 
-Preserved:
-• Validation results.
-• Logical groups and outlines.
-• Appearance constants.
-• Persistence architecture.
-• Undo/redo architecture.
-• Mini Editor and Soft Editor.
-• All eight Grid Editor handlers remain empty and nonfunctional.
-• Close remains functional.
-• No actual operation execution was connected.
-• No live user documents were modified.
-• No backups or Git commits were created.
+An exchange plan would be rejected at lines 2396-2400 because GE 3.4 intentionally supports only translation plans. That is not the cause of the reported Test Area failures if those cases resolve to translations.
+
+One secondary source observation: Main_Screen.swift contains a second duplicate movement switch case at lines 2437-2438. It is unreachable because lines 2396-2400 already match all four movement commands. It does not explain the no-op.
+
+Validation findings
+
+The displayed availability is calculated through:
+
+Main_Screen.swift, lines 2340-2355:
+
+• current raw slot lines
+• current grid dimensions
+• selected anchor
+
+The executor independently recalculates the same validation in Main_GridOperationExecutor.swift, lines 83-87.
+
+No mismatch was found in the source path itself.
+
+The movement plan resolution is correct:
+
+• row up -> operationEffects.moveUp
+• row dn -> operationEffects.moveDown
+• col L -> operationEffects.moveLeft
+• col R -> operationEffects.moveRight
+
+The translation transformation uses:
+
+• complete sourceLogicalBounds
+• complete destinationLogicalBounds
+• validated rowDelta
+• validated columnDelta
+
+It does not independently discover a destination.
+
+Animation findings
+
+Main_GridSection.swift contains the GE 3.4 matched-geometry animation:
+
+• movementAnimationMapping: lines 112 and 198
+• movementAnimationToken: lines 113 and 215
+• matchedGeometryEffect: lines 214-217
+• selection outline explicitly disables hit testing: lines 234-237
+
+The animation is downstream of successful execution. It is not placed over the Grid Editor action menu and does not intercept its taps.
+
+Because the movement button action is empty, the animation state is never populated and no animation or document refresh is attempted.
+
+Git diff comparison
+
+The GE 3.4 diff shows:
+
+• Movement commands were added to executeGridEditorCommand.
+• Movement type and mapping metadata were added to GridEditorPreparedMutation.
+• Movement animation state and matched geometry were added.
+• Translation handling was added to the execution switch.
+
+However, MainGridLayoutActionMenu was not given movement action properties, and Main_Screen did not pass movement closures. This is the missing integration step.
+
+Pure fixture execution
+
+No runtime device test was performed.
+
+No standalone Test Area document fixture was available for unchanged production validator/executor execution during this probe. The source-level failure is nevertheless conclusive because the movement buttons terminate at the empty default closure before validation or execution can run.
+
+No production source files were modified.
+
+No backups or Git commits were created.
+
+Recommended narrowly scoped fix
+
+Add four explicit movement action closures to MainGridLayoutActionMenu and pass:
+
+• .rowUp
+• .rowDown
+• .colLeft
+• .colRight
+
+from Main_Screen through executeGridEditorCommand.
+
+No validation, executor, persistence, undo, animation, or geometry changes are indicated by this investigation.
