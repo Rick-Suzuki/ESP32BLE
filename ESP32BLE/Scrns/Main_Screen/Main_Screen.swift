@@ -1055,7 +1055,6 @@ This command requires an ESP32 connection. Not all pins will work, it will depen
     @State var didModifyCurrentSlotEditorSession = false
     @State private var mainGridActionMenuTarget: MainGridActionMenuTarget?
     @State private var mainGridActionMenuMode: MainGridActionMenuMode = .actions
-    @State private var ge22eLastDiagnosticKey: String?
     @State private var pendingPopupRestoreIndex: Int?
     @State private var pendingPopupRestoreDocumentName: String?
     @State private var pendingMovePopupRefreshIndex: Int?
@@ -1253,7 +1252,6 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             }
             .onChange(of: functionKeys.map(\.rawLine)) {
                 resetMIDIActivations()
-                emitGridEditorDiagnosticsIfNeeded()
             }
             .onChange(of: midiDefaultChannel) {
                 resetMIDIActivations()
@@ -1276,7 +1274,6 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                 clearPopupUndoHistory()
                 resetDirectionalDeleteState()
                 showFilenameToastIfNeeded()
-                emitGridEditorDiagnosticsIfNeeded()
             }
             .onChange(of: editingSlotIndex) {
                 handleSpeechRecognitionEditingStateChange()
@@ -2222,8 +2219,6 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                             cornerRadius: menuCornerRadius,
                             availability: gridEditorAvailability,
                             onClose: {
-                                ge22ePrint("GRID_EDITOR_CLOSE anchor=\(mainGridActionMenuTarget.index)")
-                                
                                 mainGridActionMenuMode = .actions
                             }
                         )
@@ -2269,7 +2264,6 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         if !hadActionMenuTarget {
             mainGridActionMenuMode = .actions
         }
-        emitGridEditorDiagnosticsIfNeeded(for: target, selectedDisplayName: entry.alternateDisplayText ?? entry.primaryDisplayText)
     }
 
     func dismissMainGridActionMenu() {
@@ -2312,68 +2306,12 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             target.index >= 0 &&
             target.index < visibleBoxCount &&
             availability.hasAvailableOperations
-        emitGridEditorDiagnosticsIfNeeded(for: target)
-        ge22ePrint("OPEN_GUARD anchor=\(target.index) result=\(guardResult)")
 
         guard guardResult else {
             return
         }
 
-        ge22ePrint("UI_DELETE_BUTTON position=bottom-middle operation=DELETE_ROW label=\"row del\" symbol=rectangle.split.2x1 rotation=90 availabilityProperty=canDeleteRow enabled=\(availability.canDeleteRow)")
-        ge22ePrint("UI_DELETE_BUTTON position=bottom-right operation=DELETE_COLUMN label=\"col del\" symbol=rectangle.split.2x1 rotation=0 availabilityProperty=canDeleteColumn enabled=\(availability.canDeleteColumn)")
-
         mainGridActionMenuMode = .layout
-    }
-
-    private func emitGridEditorDiagnosticsIfNeeded(
-        for target: MainGridActionMenuTarget? = nil,
-        selectedDisplayName: String? = nil
-    ) {
-        guard let target = target ?? mainGridActionMenuTarget else {
-            return
-        }
-
-        let slotLines = currentFunctionKeySlotLines()
-        let diagnosticKey = "\(selectedDocumentName)|\(target.index)|\(target.gridDimensions.columns)x\(target.gridDimensions.rows)|\(slotLines.joined(separator: "\u{1F}"))"
-        guard diagnosticKey != ge22eLastDiagnosticKey else {
-            return
-        }
-        ge22eLastDiagnosticKey = diagnosticKey
-
-        var displayNames: [Int: String] = [:]
-        for (index, entry) in functionKeys.enumerated() {
-            let displayText = (entry.alternateDisplayText ?? entry.primaryDisplayText)
-                .replacingOccurrences(of: "\\n", with: " ")
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !displayText.isEmpty, !entry.isBlankPlaceholder else {
-                continue
-            }
-            displayNames[index] = displayText
-        }
-        let resolvedDisplayName = selectedDisplayName ?? displayNames[target.index]
-        let availability = gridEditorAvailability(for: target)
-        ge22ePrint("MINI_EDITOR_ENTRY document=\(selectedDocumentName) anchor=\(target.index) hasAvailableOperations=\(availability.hasAvailableOperations) enabled=\(availability.hasAvailableOperations)")
-
-        guard let report = GridEditorAvailabilityValidator.diagnosticReport(
-            slotLines: slotLines,
-            gridDimensions: target.gridDimensions,
-            selectedAnchorIndex: target.index,
-            selectedDisplayName: resolvedDisplayName,
-            displayNames: displayNames,
-            horizontalSpacing: mainGridButtonSpacing,
-            verticalSpacing: mainGridButtonSpacing
-        ) else {
-            ge22ePrint("SELECTION document=\(selectedDocumentName) index=\(target.index) result=invalid-or-unresolved")
-            return
-        }
-
-        for line in report.split(separator: "\n", omittingEmptySubsequences: true) {
-            ge22ePrint(String(line))
-        }
-    }
-
-    private func ge22ePrint(_ message: String) {
-        print("🐞 [GE-2.2E] \(message)")
     }
 
     private func gridEditorAvailability(for target: MainGridActionMenuTarget?) -> GridEditorAvailability {

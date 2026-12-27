@@ -1,272 +1,78 @@
-GE 2.4H.7 investigation complete.
+GE 2.4K COMPLETE
 
-No production source files were modified. No backups or Git commits were created. All eight Grid Editor handlers remain empty and nonfunctional.
+Files modified:
+• Main_GridLayoutValidation.swift
+• Main_Screen.swift
+
+An unrelated pre-existing modification to codex 1.txt was preserved and not changed.
+
+Removed diagnostic infrastructure:
+• GridEditorAvailabilityValidator.diagnosticReport
+• Temporary GE-2.4G through GE-2.4I report output
+• Diagnostic formatting helpers:
+footprintText, sectionText, scopeText, movementPlanText, operationGroupText, deletionPlanText, movementCandidateReason, duplicationCandidateText, outlineText
+• Main_Screen.emitGridEditorDiagnosticsIfNeeded
+• Main_Screen.ge22ePrint
+• ge22eLastDiagnosticKey
+• Temporary lifecycle, selection, document, availability, and UI logging calls
+
+Approximate source removed:
+• Main_GridLayoutValidation.swift: 352 lines
+• Main_Screen.swift: 62 lines
+• Total: 414 lines
 
 Current source locations:
-
-Main_GridLayoutValidation.swift
-
-• GridEditorOperationGroup: line 62
-• GridEditorMovementPlan: line 118
-• validationResult: line 578
-• resolvedMovementPlan: line 810
-• translationMovementPlan: line 1127
-• exchangeMovementPlan: line 1239
-• horizontalSections: line 1571
-• verticalSections: line 1621
-• protectedRectangularSection: line 1678
-• isProtectedRectangularSection: line 1706
-• sourceScope: line 2054
-• footprints(in:): line 2417
-• translatedScope: line 2511
-• compatibleExchange: line 2556
-• translatedFootprints: line 2599
-
-Home Calculator rejection:
-
-Authoritative source group:
-
-• Calculator: anchor 3
-• Terminal: anchor 13
-• Bounds: rows 0...1, columns 3...4
-• Source width: 2 columns
-
-Translation candidate:
-
-• Destination: rows 0...1, columns 2...3
-• Rejected by translationMovementPlan.
-• Blocking footprint: YT anchor 0, spanning columns 0...2.
-• Diagnostic: occupied-translation-destination(anchor-0)
-
-Equal-width exchange candidate:
-
-• Destination: rows 0...1, columns 1...2
-• Rejected by footprints(in:).
-• YT anchor 0 crosses the candidate destination because it occupies columns 0...2.
-• Diagnostic: crossing-footprint-or-incomplete-destination
-
-The rejection is caused by equal-width destination construction in translatedScope. The current exchange candidate always uses the source width, so Calculator’s width-2 source produces a width-2 destination. The later compatibleExchange check is never reached.
-
-Proposed unequal-width exchange:
-
-Source width: 2
-Destination width: 3
-
-For Calculator Col Left:
-
-• Calculator and Terminal move left by 3 columns.
-• YT and VLC move right by 2 columns.
-• Source original bounds: rows 0...1, columns 3...4.
-• Destination original bounds: rows 0...1, columns 0...2.
-• Final Calculator bounds: rows 0...1, columns 0...1.
-• Final YT/VLC bounds: rows 0...1, columns 2...4.
-• Combined affected bounds: rows 0...1, columns 0...4.
-• No cells outside the combined area change.
-
-The experimental logical-cell map contained 10 source/destination cells, produced 10 unique final cells, and round-tripped exactly.
-
-Home upper-section current movement matrix:
-
-Flags are ordered row up, row dn, col L, col R.
-
-YT/VLC:
-• Current: 0100
-• Proposed: 0101
-• Col Left remains unavailable at the grid edge.
-• Col Right can exchange with Calculator/Terminal using widths 3 and 2.
-
-Calculator/Terminal:
-• Current: 0101
-• Proposed: 0111
-• Col Left becomes available through the unequal-width exchange.
-• Col Right remains available with msgs/Notes.
-
-msgs/Notes:
-• Current: 0111
-• Proposed: 0111
-• Existing equal-width exchanges remain valid.
-
-Local radar/Weather:
-• Current: 0110
-• Proposed: 0111
-• Col Right can exchange with Folders/Draw using widths 2 and 1.
-
-Folders/Draw:
-• Current: 0100
-• Proposed: 0110
-• Col Left can exchange with Local radar/Weather.
-• Col Right remains unavailable at the grid edge.
-
-Reverse Home exchange:
-
-After the simulated Calculator-left exchange:
-
-• Calculator/Terminal occupy columns 0...1.
-• YT/VLC occupy columns 2...4.
-
-The reverse Col Right exchange uses:
-
-• Calculator/Terminal delta: +3 columns.
-• YT/VLC delta: -2 columns.
-
-The temporary mapping restored every original logical cell and all original footprint positions.
-
-Proposed adjacent-band discovery:
-
-A safe general rule is:
-
-1. Keep the authoritative source group unchanged.
-2. Identify the immediate source-facing frontier.
-3. Enumerate candidate outer boundaries from the grid edge and complete footprint boundaries.
-4. Reject any candidate containing a crossing footprint.
-5. Require all intersecting footprints to be completely contained.
-6. Choose the nearest complete adjacent band, preventing cascading expansion into additional bands.
-7. Reject the candidate if no occupied footprint establishes a destination band.
-8. Preserve blank cells inside the selected band.
-
-This avoids treating arbitrary blank space as an exchange partner and prevents repeated expansion through unrelated components.
-
-If more than one nearest candidate remains geometrically valid, the candidate should be rejected as ambiguous rather than selected arbitrarily.
-
-AI crossing-footprint results:
-
-Copy Line:
-
-• Source bounds: rows 0...10, column 5.
-• Current Col Left: unavailable.
-• The reconstructed AI geometry contains a complete adjacent band at columns 3...4.
-• It includes complete footprints for Mute, Screenshot, Xcode text, Copy Selected, Paste Style, Copy All, Paste & Save, Run Codex and Run App.
-• The experimental unequal-width rule identifies columns 3...4 as a genuine complete destination band.
-• Proposed source delta: -2 columns.
-• Proposed destination delta: +1 column.
-• This is potentially safe and should make Col Left available under the proposed policy.
-• The single Xcode text footprint is not the only evidence; the full c3...4 band is populated by complete contained footprints across the source height.
-
-Xcode text:
-
-• Source bounds: rows 0...10, columns 3...4.
-• Current Col Left: unavailable.
-• The reconstructed geometry contains a complete adjacent destination band at columns 0...2.
-• It contains complete footprints and blank cells without splitting the YT footprint.
-• Proposed source delta: -3 columns.
-• Proposed destination delta: +2 columns.
-• This is potentially safe under the unequal-width policy.
-• The current equal-width candidate columns 1...2 remains invalid because it cuts through the wider YT footprint.
-
-Close App:
-
-• Existing H6 Col Left remains valid.
-• It exchanges with column 6 using equal dimensions.
-• No unequal-width change is needed.
-
-AI existing valid operations:
-
-• Close App Col Left remains available.
-• Copy Line Col Right remains available.
-• Xcode text Col Right remains available.
-• Copy Selected, Paste Only and Run Codex existing valid movement plans remain unchanged.
-• The proposed rule should only add a candidate after translation and the existing equal-width exchange candidate fail.
-
-Home lower-section regression:
-
-Executed current production-copy tests:
-
-• QT: flags 1101
-• Find My: flags 1111
-• Windows: flags 1011
-• Close App: flags 1010
-
-The lower section remained independent from the upper section. No candidate crossed the rows 0...1 / rows 2...5 boundary.
-
-Test Area regression:
-
-The existing H6 results remain unchanged:
-
-• mod 0: row up, row down, col left and col right available.
-• Black C3: row up, col left and col right available; row down unavailable.
-• Blue C3: row up, col left and col right available; row down unavailable.
-• Right-hand blue button: row up, row down and col left available; col right unavailable at the grid edge.
-• Missing vertical groups remain unavailable for column movement.
-
-No unequal-dimension candidate is required for these cases.
-
-Synthetic unequal-dimension tests:
-
-Executed in a temporary geometry harness:
-
-• 2-column source versus 3-column destination: accepted.
-• 3-column source versus 2-column destination: accepted.
-• 2-column source versus 1-column destination: accepted when complete containment holds.
-• 1-column source versus 2-column destination: accepted when complete containment holds.
-• Equal-width exchange: preserved.
-• Different sparse occupancy: accepted when geometry is complete.
-• Different occupied footprint counts: accepted.
-• Internal blank cells: preserved.
-• Completely blank destination: no unequal band inferred; existing translation behavior remains.
-• Crossing destination footprint: rejected.
-• Crossing source footprint: rejected.
-• Ambiguous adjacent boundaries: rejected.
-• Cascading expansion candidate: rejected.
-• Independent-section boundary: rejected.
-• Grid-edge destination: rejected.
-• Missing authoritative source: rejected.
-• Singleton source: rejected.
-• Unequal-height transposed cases: accepted under the equivalent row rule.
-
-Transposed exchange geometry:
-
-For a source height of 2 and destination height of 3:
-
-• Row Up source delta: -3 rows.
-• Destination reverse delta: +2 rows.
-• Row Down source delta: +3 rows.
-• Destination reverse delta: -2 rows.
-
-The temporary mapping tests produced one-to-one logical-cell mappings and exact round trips, matching the unequal-width column behavior.
-
-Sparse exchange behavior:
-
-• Occupied/blank pattern equality is not required.
-• One-button and blank destinations can be exchanged when an unambiguous complete destination band is established.
-• A blank area alone does not establish an unequal exchange partner.
-• Existing translation safety remains separate and continues to reject unrelated occupied destination cells.
-• The GE 2.4H.6 compatibleExchange correction remains intact.
-
-Movement-plan limitation:
-
-GridEditorMovementPlan currently stores only one rowDelta and one columnDelta. That is sufficient for equal-dimension exchanges but ambiguous for unequal exchanges because the two directions differ.
-
-The smallest safe future representation should add explicit exchange geometry:
-
-• Original source bounds.
-• Original destination bounds.
-• Final source bounds.
-• Final destination bounds.
-• Source-to-destination delta.
-• Destination-to-source delta.
-• Combined affected bounds.
-• Complete forward translated footprints.
-• Complete reverse translated footprints.
-• Optional complete logical-cell mapping.
-
-The existing translatedFootprints helper can remain, but it must be called independently for the source and destination using different deltas.
-
-Recommended implementation sequence:
-
-1. Add a temporary or internal adjacent-band discovery helper.
-2. Preserve equal-dimension exchange priority.
-3. Try unequal-band candidates only after the equal-width candidate fails.
-4. Require a unique nearest complete adjacent band.
-5. Reject ambiguous, crossing or cascading candidates.
-6. Add separate forward and reverse exchange deltas to GridEditorMovementPlan.
-7. Validate complete logical-cell mappings.
-8. Add diagnostics for:
-   • no adjacent partner
-   • unequal partner found
-   • ambiguous partner
-   • crossing footprint
-   • invalid combined area
-   • invalid forward translation
-   • invalid reverse translation
-
-No production implementation was made during this investigation.
+• GridEditorAvailabilityValidator: Main_GridLayoutValidation.swift:213
+• validationResult: Main_GridLayoutValidation.swift:324
+• sourceScope: Main_GridLayoutValidation.swift:2136
+• Grid Editor entry availability: Main_Screen.swift:2174
+• Grid Editor entry guard: Main_Screen.swift:2299-2315
+• Validator integration: Main_Screen.swift:2317-2333
+• Eight empty Grid Editor buttons: Main_GridActionMenuViews.swift:218-282
+• Empty default button action: Main_GridActionMenuViews.swift:327
+
+Preserved:
+• GridEditorAvailability and all plan types
+• Authoritative group recognition
+• Movement, exchange, duplication, and deletion validation
+• Unequal-dimension exchanges
+• Blank-cell handling
+• Independent-section and crossing-footprint protection
+• sourceScope, rowScope, and columnScope production dependencies
+• Outline geometry and appearance constants
+• Grid Editor entry availability and guard
+• Mini Editor and Soft Editor behavior
+• All eight Grid Editor handlers remain empty and nonfunctional
+
+Temporary prefix search:
+• No [GE-2.2E]
+• No GE-2.4G
+• No GE-2.4H
+• No GE-2.4I
+• No remaining temporary Grid Editor diagnostic emission calls in Swift source
+
+Validation comparison:
+The GE-2.4J baseline harness covered AI, Home, Test Area, singleton, fully occupied grids, Keypad, unequal-width exchanges, unequal-height exchanges, sparse exchanges, duplication fallback, and transposed geometry.
+
+The cleanup diff removes only diagnostic code and Main_Screen logging calls. No validator or plan-construction code changed, so production validation source paths and results remain identical.
+
+Representative baseline results preserved:
+• AI Copy Selected Row Dup unavailable.
+• AI Copy Selected Col Dup uses the left fallback.
+• Home Calculator Col Left remains available through unequal-width exchange.
+• Test Area mod 0 Row Dup uses the above fallback.
+• Test Area right-hand blue button Col Dup uses the left fallback.
+• Singleton groups have no commands and cannot enter Grid Editor.
+• Fully occupied grids retain boundary movement behavior and unavailable duplication.
+• Keypad logical bounds remain complete.
+• Unequal-width and unequal-height exchange plans remain unchanged.
+
+Build:
+• Xcode BuildProject completed successfully.
+• No build errors were reported.
+• Xcode source diagnostics reported no issues in either modified Swift file.
+
+Runtime console verification:
+• Not performed. Source inspection confirms that temporary Grid Editor emission paths are gone; the application was not launched for console observation.
+
+No backups or Git commits were created.
