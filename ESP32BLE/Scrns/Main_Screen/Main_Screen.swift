@@ -2406,8 +2406,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
         switch command {
         case .rowUp, .rowDown, .colLeft, .colRight:
-            guard preparedMutation.movementType == .translation,
-                  let proposedSelectedAnchor = preparedMutation.proposedSelectedAnchor else {
+            guard let proposedSelectedAnchor = preparedMutation.proposedSelectedAnchor else {
                 return
             }
             postMutationTarget = MainGridActionMenuTarget(

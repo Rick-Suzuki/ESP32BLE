@@ -1190,10 +1190,12 @@ V66.85
 GE 3.3 — Row and Column Duplication
 271227 Sun 1130
 
-V66.86
+V66.86 - movement into blank spaces
 271227 Sun 1202
 
-
+V66.87
+GE 3.5 — Complete Movement Execution
+271227 Sun 1218
 
 
 
