@@ -1,78 +1,87 @@
-GE 2.4K COMPLETE
+GE 3.1 implementation complete.
 
-Files modified:
-• Main_GridLayoutValidation.swift
-• Main_Screen.swift
+Files created:
+• ESP32BLE/ESP32BLE/Scrns/Main_Screen/Main_GridOperationExecutor.swift
 
-An unrelated pre-existing modification to codex 1.txt was preserved and not changed.
+Project registration was performed automatically by Xcode. No project file was edited manually.
 
-Removed diagnostic infrastructure:
-• GridEditorAvailabilityValidator.diagnosticReport
-• Temporary GE-2.4G through GE-2.4I report output
-• Diagnostic formatting helpers:
-footprintText, sectionText, scopeText, movementPlanText, operationGroupText, deletionPlanText, movementCandidateReason, duplicationCandidateText, outlineText
-• Main_Screen.emitGridEditorDiagnosticsIfNeeded
-• Main_Screen.ge22ePrint
-• ge22eLastDiagnosticKey
-• Temporary lifecycle, selection, document, availability, and UI logging calls
+Existing production validation/UI files were not changed during this stage.
 
-Approximate source removed:
-• Main_GridLayoutValidation.swift: 352 lines
-• Main_Screen.swift: 62 lines
-• Total: 414 lines
+New infrastructure:
+• GridEditorCommand: lines 3-12
+• GridEditorValidatedPlan: lines 14-18
+• GridEditorExecutionFailure: lines 20-30
+• GridEditorPreparedMutation: lines 32-40
+• GridEditorValidationResult.validatedPlan(for:): lines 42-63
+• GridEditorOperationExecutor: lines 65-397
 
-Current source locations:
-• GridEditorAvailabilityValidator: Main_GridLayoutValidation.swift:213
-• validationResult: Main_GridLayoutValidation.swift:324
-• sourceScope: Main_GridLayoutValidation.swift:2136
-• Grid Editor entry availability: Main_Screen.swift:2174
-• Grid Editor entry guard: Main_Screen.swift:2299-2315
-• Validator integration: Main_Screen.swift:2317-2333
-• Eight empty Grid Editor buttons: Main_GridActionMenuViews.swift:218-282
-• Empty default button action: Main_GridActionMenuViews.swift:327
+Implemented capabilities:
+• Strongly typed command mapping for all eight commands.
+• Immediate validation through prepareCurrent(_:): lines 66-95.
+• Grid Editor mode and document identity guards.
+• Immutable original slot-line snapshot.
+• Movement, duplication and deletion plan consumption.
+• Shared logical-cell mapping.
+• Overlapping movement support.
+• Unequal-dimension exchange support through existing validated mappings.
+• Raw slot-line preservation.
+• Proposed mutation result with affected indexes and selection mapping.
+• Typed preparation failures.
+• Slot-count, bounds, duplicate-mapping, continuation and unrelated-change validation.
 
-Preserved:
-• GridEditorAvailability and all plan types
-• Authoritative group recognition
-• Movement, exchange, duplication, and deletion validation
-• Unequal-dimension exchanges
-• Blank-cell handling
-• Independent-section and crossing-footprint protection
-• sourceScope, rowScope, and columnScope production dependencies
-• Outline geometry and appearance constants
-• Grid Editor entry availability and guard
-• Mini Editor and Soft Editor behavior
-• All eight Grid Editor handlers remain empty and nonfunctional
+Persistence and undo:
+• No persistence or undo mutation was activated.
+• GridEditorPreparedMutation is the integration point for a future handler.
+• Future integration should call the existing restoreFunctionKeySlotLines/persistSlotLines path once, then register one existing popup undo snapshot only after persistence succeeds.
+• Existing persistence and undo architecture remains unchanged.
 
-Temporary prefix search:
-• No [GE-2.2E]
-• No GE-2.4G
-• No GE-2.4H
-• No GE-2.4I
-• No remaining temporary Grid Editor diagnostic emission calls in Swift source
+Existing integration points inspected:
+• ContentView.applySlotLines: line 834
+• ContentView.persistSlotLines: line 875
+• currentFunctionKeySlotLines closure: Main_Screen.swift line 1221
+• restoreFunctionKeySlotLines closure: Main_Screen.swift line 1222
+• recordPopupUndoSnapshot: Main_Screen.swift line 3016
+• Grid Editor entry guard: Main_Screen.swift line 2299
+• Eight operation buttons: Main_GridActionMenuViews.swift lines 218-282
+• Empty handler default: Main_GridActionMenuViews.swift line 319
 
-Validation comparison:
-The GE-2.4J baseline harness covered AI, Home, Test Area, singleton, fully occupied grids, Keypad, unequal-width exchanges, unequal-height exchanges, sparse exchanges, duplication fallback, and transposed geometry.
+Validation architecture was preserved:
+• GridEditorDeletionPlan: Main_GridLayoutValidation.swift line 81
+• GridEditorMovementPlan: line 123
+• GridEditorDuplicationPlan: line 155
+• GridEditorValidationResult: line 174
+• validationResult: line 324
+• resolvedMovementPlan: line 561
+• translationMovementPlan: line 878
+• exchangeMovementPlan: line 999
 
-The cleanup diff removes only diagnostic code and Main_Screen logging calls. No validator or plan-construction code changed, so production validation source paths and results remain identical.
+Executed pure transformation checks:
+• Synthetic row duplication: passed.
+• Singleton source rejection: passed.
+• Invalid slot count rejection: passed.
+• Sparse exchange transformation: passed.
+• Overlapping translation: passed.
+• Immutable input preservation: passed.
+• Deletion to canonical blank slots: passed.
+• Multi-cell continuation preservation: passed.
+• Source clearing after movement: passed.
 
-Representative baseline results preserved:
-• AI Copy Selected Row Dup unavailable.
-• AI Copy Selected Col Dup uses the left fallback.
-• Home Calculator Col Left remains available through unequal-width exchange.
-• Test Area mod 0 Row Dup uses the above fallback.
-• Test Area right-hand blue button Col Dup uses the left fallback.
-• Singleton groups have no commands and cannot enter Grid Editor.
-• Fully occupied grids retain boundary movement behavior and unavailable duplication.
-• Keypad logical bounds remain complete.
-• Unequal-width and unequal-height exchange plans remain unchanged.
+A final runtime precondition snippet could not launch the simulator application within the timeout. This was an environment limitation; no production document was modified.
 
 Build:
-• Xcode BuildProject completed successfully.
+• ESP32BLE application target built successfully.
+• Xcode code-issue refresh reported no issues in the new executor, validation file, Main_Screen.swift, or Grid Editor menu file.
 • No build errors were reported.
-• Xcode source diagnostics reported no issues in either modified Swift file.
 
-Runtime console verification:
-• Not performed. Source inspection confirms that temporary Grid Editor emission paths are gone; the application was not launched for console observation.
-
-No backups or Git commits were created.
+Preserved:
+• Validation results.
+• Logical groups and outlines.
+• Appearance constants.
+• Persistence architecture.
+• Undo/redo architecture.
+• Mini Editor and Soft Editor.
+• All eight Grid Editor handlers remain empty and nonfunctional.
+• Close remains functional.
+• No actual operation execution was connected.
+• No live user documents were modified.
+• No backups or Git commits were created.
