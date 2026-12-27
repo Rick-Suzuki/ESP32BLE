@@ -1310,10 +1310,11 @@ struct ContentView: View {
         return functionKeyGridDimensions(for: minimumRequiredCount)
     }
 
-    private func saveGridDimensions(_ gridDimensions: GridDimensions, for documentName: String) {
+    @discardableResult
+    private func saveGridDimensions(_ gridDimensions: GridDimensions, for documentName: String) -> Bool {
         let trimmedDocumentName = documentName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedDocumentName.isEmpty else {
-            return
+            return false
         }
 
         let sanitizedGridDimensions = (
@@ -1321,18 +1322,11 @@ struct ContentView: View {
             rows: max(gridDimensions.rows, 1)
         )
 
-        var mappings = loadDocumentGridDimensions()
-        mappings[trimmedDocumentName] = StoredGridDimensions(
-            columns: sanitizedGridDimensions.columns,
-            rows: sanitizedGridDimensions.rows
-        )
-        saveDocumentGridDimensions(mappings)
-
         guard let documentURL = existingScreenDocumentURLForConfigWrite(
             documentName: trimmedDocumentName,
             caller: "saveGridDimensions"
         ) else {
-            return
+            return false
         }
 
         var updatedConfig: ScreenConfig
@@ -1353,11 +1347,22 @@ struct ContentView: View {
             columns: sanitizedGridDimensions.columns
         )
 
+        guard saveScreenConfig(updatedConfig, for: documentURL) else {
+            return false
+        }
+
+        var mappings = loadDocumentGridDimensions()
+        mappings[trimmedDocumentName] = StoredGridDimensions(
+            columns: sanitizedGridDimensions.columns,
+            rows: sanitizedGridDimensions.rows
+        )
+        saveDocumentGridDimensions(mappings)
+
         if trimmedDocumentName == selectedDocumentName {
             loadedScreenConfig = updatedConfig
         }
 
-        _ = saveScreenConfig(updatedConfig, for: documentURL)
+        return true
     }
 
     private func updateScreenConfig(for documentName: String, mutate: (inout ScreenConfig) -> Void) {

@@ -224,13 +224,28 @@ extension MainScreen {
 
         let updatedGridDimensions = (columns: sanitizedColumns, rows: sanitizedRows)
 
+        guard updatedGridDimensions.columns != currentGridDimensions.columns ||
+                updatedGridDimensions.rows != currentGridDimensions.rows,
+              let beforeSnapshot = currentPopupGridStateSnapshot(),
+              beforeSnapshot.isConsistent else {
+            return false
+        }
+
         guard resizeVisibleBoxCount(currentGridDimensions, updatedGridDimensions) else {
+            return false
+        }
+
+        guard saveGridDimensions(selectedDocumentName, updatedGridDimensions) else {
+            _ = restoreCompleteGridStateInContentView(beforeSnapshot) {
+                self.visibleGridDimensions = currentGridDimensions
+                self.visibleBoxCount = currentGridDimensions.columns * currentGridDimensions.rows
+            }
             return false
         }
 
         visibleGridDimensions = updatedGridDimensions
         visibleBoxCount = candidateBoxCount
-        saveGridDimensions(selectedDocumentName, updatedGridDimensions)
+        recordCurrentPopupUndoSnapshot(beforeSnapshot)
         return true
     }
 	//

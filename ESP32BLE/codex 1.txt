@@ -1,25 +1,35 @@
-Implemented the narrowly scoped drag Undo/Redo fix.
+Implemented grid-dimension Undo/Redo history.
 
-Changed:
+Changed files:
+
+ESP32BLE/Scrns/Main_Screen/Main_DocumentActions.swift
+• Captures a complete pre-change snapshot before remapping.
+• Records exactly one Undo entry after successful persistence.
+• No-op, rejected, invalid, or failed changes create no history entry or clear Redo.
+• Configuration-save failure attempts complete restoration of the prior grid state.
+
+ESP32BLE/Scrns/ContentView.swift
+• Dimension/config persistence now returns success or failure.
+• In-memory configuration updates only after successful config persistence.
+
 ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
+• Updated the dimension-save callback to return Bool.
+• Added a narrow wrapper for recording the captured snapshot.
 
-Behavior:
+Persistence limitations:
+• Slot-line persistence and configuration persistence are checked separately.
+• If recovery after a configuration failure also fails, the existing restore path reports the failure; no Undo entry is recorded.
 
-• Captures a complete pre-drag GridStateSnapshot before mutation.
-• Records one Undo entry only after the move succeeds.
-• Failed, cancelled, invalid, and no-op drags create no history entry and do not clear Redo.
-• Successful drags clear Redo through the existing history API.
-• Existing selection, action-menu, animation, and frame-refresh behavior remain intact.
-• Undo/Redo use the existing complete-state restoration path.
+Verification:
+• Xcode build succeeded.
+• git diff --check passed.
+• No device or simulator testing performed.
 
-No changes were made to grid-dimension history, row/column operations, resizing, preview settings, or the AnyView fix.
+Preserved unrelated changes:
+• ESP32BLE.xcodeproj/project.pbxproj
+• codex 1.txt
+• consoles/console m2.txt
 
-Checks:
+No commit, backup, reset, or unrelated source changes were made.
 
-• Xcode diagnostics: no issues found.
-• BuildProject: succeeded with zero errors.
-• Diff check: passed.
-• Existing unrelated modifications were preserved.
-• No commit, backup, preview, device, or simulator was used.
-
-Suggested device test: drag a button, Undo, then Redo; repeat with an action-menu selection, multiple drags, and a drag after Undo to confirm Redo is cleared.
+Suggested device test: expand and reduce rows and columns, then test Undo/Redo after each change, including mixed sequences with button dragging and resizing.

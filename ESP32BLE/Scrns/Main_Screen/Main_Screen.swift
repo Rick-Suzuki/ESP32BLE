@@ -1230,7 +1230,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     let restoreFunctionKeySlotLines: ([String]) -> Bool
     let restoreCompleteGridStateInContentView: (GridStateSnapshot, () -> Void) -> Bool
     let loadGridDimensions: (String, Int) -> GridDimensions
-    let saveGridDimensions: (String, GridDimensions) -> Void
+    let saveGridDimensions: (String, GridDimensions) -> Bool
     let openKeyboardScreen: () -> Void
     let openSettingsScreen: () -> Void
     let isSettingsScreenPresented: Bool
@@ -3306,7 +3306,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         return snapshot.isConsistent ? snapshot : nil
     }
 
-    private func currentPopupGridStateSnapshot() -> GridStateSnapshot? {
+    func currentPopupGridStateSnapshot() -> GridStateSnapshot? {
         makePopupGridStateSnapshot(
             slotLines: currentFunctionKeySlotLines(),
             gridDimensions: visibleGridDimensions
@@ -3341,6 +3341,10 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         if clearsRedoHistory {
             clearPopupRedoHistory()
         }
+    }
+
+    func recordCurrentPopupUndoSnapshot(_ gridState: GridStateSnapshot) {
+        recordPopupUndoSnapshot(gridState)
     }
 
     private func recordPopupUndoSnapshot(
