@@ -197,6 +197,8 @@ struct MainScreenGridSection<ButtonLabel: View>: View {
                             buttonFrame: buttonFrame,
                             gridDimensions: gridDimensions
                         )
+                        .id("main-grid-button-\(index)-\(entry.rawLine)")
+                        .transition(.opacity)
                         .frame(width: resolvedButtonWidth, height: resolvedButtonHeight)
                         .modifier(MainGridButtonBoundsClip(cornerRadius: mainGridButtonCornerRadius, isEnabled: clipsButtonContentToBounds))
                         .overlay {

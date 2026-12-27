@@ -87,6 +87,8 @@ private struct PopupUndoEntry {
     let slotLines: [String]
     let duplicateSourceTarget: MainGridActionMenuTarget?
     let resizeTarget: PopupResizeUndoTarget?
+    let gridEditorSelectionTarget: MainGridActionMenuTarget?
+    let gridEditorSelectionRequiresButton: Bool
 }
 
 private struct PopupResizeUndoTarget {
@@ -238,6 +240,7 @@ struct MainScreen: View {
 
     @AppStorage(MIDIChannelSettings.storageKey) private var midiDefaultChannel = MIDIChannelSettings.defaultChannel
     @Environment(\.scenePhase) private var midiScenePhase
+    @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
     @State private var midiActivations = MainMIDIActivationRegistry()
     @State private var midiCCDisplayValues: [MainGridMIDICCDisplayKey: UInt8] = [:]
 
@@ -1073,6 +1076,10 @@ This command requires an ESP32 connection. Not all pins will work, it will depen
     @State private var directionalDeleteLastFootprint: MainGridDeleteFootprint?
     @State private var directionalDeleteDirection: MainGridDirectionalDeleteDirection?
     @State private var directionalDeleteExpectedAnchor: Int?
+
+    // MARK: - BM:🅱️ Controls the Grid Editor deletion, Undo and Redo fade duration.
+    private let gridEditorMutationFadeDuration: Double = 0.15
+
     // MARK: - BM:🅱️ ADD COMMENTS HERE
     // Increase or decrease this value to adjust how many popup edits Undo retains.
     private let popupUndoHistoryLimit = 20
@@ -2364,13 +2371,38 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             return
         }
 
-        guard restoreFunctionKeySlotLines(preparedMutation.proposedSlotLines) else {
+        guard restoreGridEditorSlotLines(preparedMutation.proposedSlotLines) else {
             return
         }
 
-        recordPopupUndoSnapshot(preparedMutation.originalSlotLines)
-        cancelSlotEditing()
-        dismissMainGridActionMenu()
+        recordPopupUndoSnapshot(
+            preparedMutation.originalSlotLines,
+            gridEditorSelectionTarget: target,
+            gridEditorSelectionRequiresButton: true
+        )
+
+        mainGridActionMenuTarget = MainGridActionMenuTarget(
+            index: preparedMutation.originalSelectedAnchor,
+            buttonFrame: target.buttonFrame,
+            gridDimensions: target.gridDimensions
+        )
+        mainGridActionMenuMode = .actions
+        beginPendingActionMenuFrameRefresh(
+            to: preparedMutation.originalSelectedAnchor,
+            requiresButton: false
+        )
+    }
+
+    private func restoreGridEditorSlotLines(_ slotLines: [String]) -> Bool {
+        guard !accessibilityReduceMotion else {
+            return restoreFunctionKeySlotLines(slotLines)
+        }
+
+        var didRestore = false
+        withAnimation(.easeInOut(duration: gridEditorMutationFadeDuration)) {
+            didRestore = restoreFunctionKeySlotLines(slotLines)
+        }
+        return didRestore
     }
 
     private func openMainGridResizeActionMenu() {
@@ -2973,7 +3005,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         }
 
         let redoSnapshot = currentFunctionKeySlotLines()
-        guard restoreFunctionKeySlotLines(undoEntry.slotLines) else {
+        let currentSelectionTarget = mainGridActionMenuTarget
+        guard restoreGridEditorSlotLines(undoEntry.slotLines) else {
             return
         }
 
@@ -2981,18 +3014,27 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         recordPopupRedoSnapshot(
             redoSnapshot,
             duplicateSourceTarget: undoEntry.duplicateSourceTarget,
-            resizeTarget: undoEntry.resizeTarget
+            resizeTarget: undoEntry.resizeTarget,
+            gridEditorSelectionTarget: currentSelectionTarget,
+            gridEditorSelectionRequiresButton: false
         )
         resetDirectionalDeleteState()
 
-        if let duplicateSourceTarget = undoEntry.duplicateSourceTarget {
-            mainGridActionMenuTarget = MainGridActionMenuTarget(
-                index: duplicateSourceTarget.index,
-                buttonFrame: duplicateSourceTarget.buttonFrame,
-                gridDimensions: duplicateSourceTarget.gridDimensions
+        if let gridEditorSelectionTarget = undoEntry.gridEditorSelectionTarget {
+            restoreGridEditorSelectionTarget(
+                gridEditorSelectionTarget,
+                requiresButton: undoEntry.gridEditorSelectionRequiresButton
             )
+        } else {
+            if let duplicateSourceTarget = undoEntry.duplicateSourceTarget {
+                mainGridActionMenuTarget = MainGridActionMenuTarget(
+                    index: duplicateSourceTarget.index,
+                    buttonFrame: duplicateSourceTarget.buttonFrame,
+                    gridDimensions: duplicateSourceTarget.gridDimensions
+                )
+            }
+            refreshMainGridActionMenuTargetAfterSnapshotRestore(preferredButtonAnchor: undoEntry.resizeTarget?.beforeAnchor)
         }
-        refreshMainGridActionMenuTargetAfterSnapshotRestore(preferredButtonAnchor: undoEntry.resizeTarget?.beforeAnchor)
     }
 
     private func redoMainGridActionMenuOperation() {
@@ -3007,7 +3049,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         }
 
         let undoSnapshot = currentFunctionKeySlotLines()
-        guard restoreFunctionKeySlotLines(redoEntry.slotLines) else {
+        let currentSelectionTarget = mainGridActionMenuTarget
+        guard restoreGridEditorSlotLines(redoEntry.slotLines) else {
             return
         }
 
@@ -3016,10 +3059,20 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             undoSnapshot,
             duplicateSourceTarget: redoEntry.duplicateSourceTarget,
             resizeTarget: redoEntry.resizeTarget,
+            gridEditorSelectionTarget: currentSelectionTarget,
+            gridEditorSelectionRequiresButton: redoEntry.gridEditorSelectionRequiresButton,
             clearsRedoHistory: false
         )
         resetDirectionalDeleteState()
-        refreshMainGridActionMenuTargetAfterSnapshotRestore(preferredButtonAnchor: redoEntry.resizeTarget?.afterAnchor)
+
+        if let gridEditorSelectionTarget = redoEntry.gridEditorSelectionTarget {
+            restoreGridEditorSelectionTarget(
+                gridEditorSelectionTarget,
+                requiresButton: redoEntry.gridEditorSelectionRequiresButton
+            )
+        } else {
+            refreshMainGridActionMenuTargetAfterSnapshotRestore(preferredButtonAnchor: redoEntry.resizeTarget?.afterAnchor)
+        }
     }
 
     private func deleteAllButtonsOnCurrentScreen() {
@@ -3058,13 +3111,17 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         _ slotLines: [String],
         duplicateSourceTarget: MainGridActionMenuTarget? = nil,
         resizeTarget: PopupResizeUndoTarget? = nil,
+        gridEditorSelectionTarget: MainGridActionMenuTarget? = nil,
+        gridEditorSelectionRequiresButton: Bool = false,
         clearsRedoHistory: Bool = true
     ) {
         popupUndoHistory.append(PopupUndoEntry(
             documentName: selectedDocumentName,
             slotLines: slotLines,
             duplicateSourceTarget: duplicateSourceTarget,
-            resizeTarget: resizeTarget
+            resizeTarget: resizeTarget,
+            gridEditorSelectionTarget: gridEditorSelectionTarget,
+            gridEditorSelectionRequiresButton: gridEditorSelectionRequiresButton
         ))
 
         if popupUndoHistory.count > popupUndoHistoryLimit {
@@ -3079,13 +3136,17 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     private func recordPopupRedoSnapshot(
         _ slotLines: [String],
         duplicateSourceTarget: MainGridActionMenuTarget? = nil,
-        resizeTarget: PopupResizeUndoTarget? = nil
+        resizeTarget: PopupResizeUndoTarget? = nil,
+        gridEditorSelectionTarget: MainGridActionMenuTarget? = nil,
+        gridEditorSelectionRequiresButton: Bool = false
     ) {
         popupRedoHistory.append(PopupUndoEntry(
             documentName: selectedDocumentName,
             slotLines: slotLines,
             duplicateSourceTarget: duplicateSourceTarget,
-            resizeTarget: resizeTarget
+            resizeTarget: resizeTarget,
+            gridEditorSelectionTarget: gridEditorSelectionTarget,
+            gridEditorSelectionRequiresButton: gridEditorSelectionRequiresButton
         ))
 
         if popupRedoHistory.count > popupUndoHistoryLimit {
@@ -3100,6 +3161,24 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
     private func clearPopupRedoHistory() {
         popupRedoHistory.removeAll()
+    }
+
+    private func restoreGridEditorSelectionTarget(
+        _ target: MainGridActionMenuTarget,
+        requiresButton: Bool
+    ) {
+        guard target.index >= 0,
+              target.index < visibleBoxCount else {
+            dismissMainGridActionMenu()
+            return
+        }
+
+        mainGridActionMenuTarget = target
+        mainGridActionMenuMode = .actions
+        beginPendingActionMenuFrameRefresh(
+            to: target.index,
+            requiresButton: requiresButton
+        )
     }
 
     private func refreshMainGridActionMenuTargetAfterSnapshotRestore(preferredButtonAnchor: Int? = nil) {

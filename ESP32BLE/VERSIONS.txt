@@ -1182,5 +1182,10 @@ V66.83
 initial delete row/col
 271227 Sun 1008
 
+V66.84
+GE 3.2A — Deletion, Undo and Redo UI Refinement
+271227 Sun 1038
+
+
 
 
