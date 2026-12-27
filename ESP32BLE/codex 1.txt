@@ -1,117 +1,25 @@
-GE 3.7C implementation complete.
+Targeted fix completed.
 
-A. Files changed
+Changed only the five IPadSmartCommandKeypad closure results in Main_Screen.swift:
 
-ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
-ESP32BLE/Scrns/ScreenConfig.swift
+Lines 4565-4587 now wrap each result in AnyView:
 
-No backups or Git commits created.
+placeholderButton
+escapeCodeToggleButton
+dismissKeyboardButton
+commandColonButton
+modifierButton
 
-B. Snapshot representation
+The existing child views, arguments, callbacks, bindings, state handling, layout, and iPhone branch were unchanged.
 
-Added immutable GridStateSnapshot containing:
+Verification:
 
-Document identity
-Column count
-Row count
-Complete raw slot-line array
-ScreenConfig.Grid structural configuration
+XcodeRefreshCodeIssuesInFile: no issues found.
 
-PopupUndoEntry now stores GridStateSnapshot plus existing selection and resize metadata.
+BuildProject: succeeded.
 
-C. Captured structural configuration
+The build log shows an iphoneos build and no sandbox_apply, swift-plugin-server, or compiler errors.
 
-Only ScreenConfig.Grid rows and columns are captured.
+No previews were launched. ESP was not installed or run. No devices or simulators were connected or started.
 
-Font size, background image, background opacity, and button appearance settings are excluded because they are unrelated to grid structure.
-
-D. Snapshot timing
-
-Original operation snapshots capture the pre-mutation raw lines together with the target’s current grid dimensions.
-
-Undo and Redo capture the current raw lines and current visible dimensions before restoration.
-
-Sparse documents remain supported. Raw lines may be fewer than logical grid cells; they are not padded, truncated, or reinterpreted.
-
-E. Undo integration
-
-Preserved all existing registration points:
-
-Grid Editor movement
-Grid Editor duplication
-Grid Editor deletion
-Button resizing
-Button duplication
-Button deletion
-Cut
-Paste
-Delete-all
-
-The history limit remains 20 entries.
-
-F. Redo integration
-
-Redo now uses the same GridStateSnapshot representation and preserves the existing chronological behavior and history limit.
-
-G. Consistency validation
-
-Validation checks:
-
-Non-empty document identity
-Rows and columns within supported limits
-Maximum grid cell count
-Raw slot count not exceeding logical cells
-Structural configuration matching captured dimensions
-
-H. Temporary incompatible-dimension guard
-
-Undo and Redo now refuse restoration when either row count or column count differs.
-
-Incompatible entries:
-
-Do not modify the document
-Do not modify dimensions
-Do not remove history entries
-Do not modify the opposite history
-Do not change selection or menu state
-Do not start restoration animation
-
-Document identity mismatches retain the existing history-clearing behavior.
-
-I. Verification
-
-Executed isolated fixtures for:
-
-Valid sparse snapshots
-Same-dimension compatibility
-Grid Editor-style snapshots
-8 x 9 versus 11 x 11 incompatibility
-8 x 9 versus 9 x 8 equal-cell-count incompatibility
-Unchanged Undo and Redo history arrays after blocked restoration
-
-All fixtures passed.
-
-Source inspection confirmed the existing Undo registration points and movement animation identity correction remain intact.
-
-No live user documents were modified. Full live UI Undo/Redo testing remains for user approval.
-
-J. Build result
-
-ESP application target built successfully.
-
-Build errors: none
-Build warnings reported by BuildProject: none
-
-Xcode live diagnostics found no issues in Main_Screen.swift.
-
-ScreenConfig.swift still reports the pre-existing unused existedBeforeSave warning in saveScreenConfig; this warning was not introduced by this change.
-
-K. Remaining limitations
-
-Cross-dimension restoration is not implemented.
-
-Grid resizing is not Undoable.
-
-Undo history is not persistent across launches or document switching.
-
-GE 3.7D must restore dimensions, structural configuration, and raw lines atomically, including visible grid state and persistence handling.
+Existing unrelated uncommitted changes were preserved. No commits or backups were created.

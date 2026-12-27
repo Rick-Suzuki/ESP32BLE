@@ -1205,6 +1205,13 @@ GE 3.7B.1 — Movement Animation Identity Correction
 V66.89 - quick backup
 271227 Sun 1402
 
+V66.90
+GE 3.7D — Safe Complete-State Restoration
+ipad mini crash - fixed
+271227 Sun 1632
+
+
+
 
 
 

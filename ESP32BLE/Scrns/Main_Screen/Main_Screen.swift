@@ -1228,6 +1228,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     let updateFunctionKeySlot: (Int, String) -> Bool
     let currentFunctionKeySlotLines: () -> [String]
     let restoreFunctionKeySlotLines: ([String]) -> Bool
+    let restoreCompleteGridStateInContentView: (GridStateSnapshot, () -> Void) -> Bool
     let loadGridDimensions: (String, Int) -> GridDimensions
     let saveGridDimensions: (String, GridDimensions) -> Void
     let openKeyboardScreen: () -> Void
@@ -2502,6 +2503,47 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         return didRestore
     }
 
+    private func restoreCompleteGridState(_ snapshot: GridStateSnapshot) -> Bool {
+        guard snapshot.isConsistent,
+              snapshot.documentName == selectedDocumentName else {
+            return false
+        }
+
+        var didRestore = false
+        let publishVisibleGridState = {
+            self.visibleGridDimensions = snapshot.gridDimensions
+            self.visibleBoxCount = snapshot.columns * snapshot.rows
+        }
+
+        let restoreBody = {
+            didRestore = self.restoreCompleteGridStateInContentView(
+                snapshot,
+                publishVisibleGridState
+            )
+        }
+
+        if accessibilityReduceMotion {
+            withAnimation(nil, restoreBody)
+        } else if snapshot.isCompatible(with: visibleGridDimensions) {
+            withAnimation(.easeInOut(duration: gridEditorMutationFadeDuration), restoreBody)
+        } else {
+            withAnimation(nil, restoreBody)
+        }
+
+        return didRestore
+    }
+
+    private func rebasedMainGridActionMenuTarget(
+        _ target: MainGridActionMenuTarget,
+        gridDimensions: GridDimensions
+    ) -> MainGridActionMenuTarget {
+        MainGridActionMenuTarget(
+            index: target.index,
+            buttonFrame: .zero,
+            gridDimensions: gridDimensions
+        )
+    }
+
     private func openMainGridResizeActionMenu() {
         guard isGridEditModeEnabled,
               let target = mainGridActionMenuTarget,
@@ -3114,18 +3156,15 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             return
         }
 
-        guard undoEntry.gridState.isConsistent,
-              undoEntry.gridState.isCompatible(with: visibleGridDimensions),
-              let redoSnapshot = currentPopupGridStateSnapshot(),
-              redoSnapshot.isConsistent else {
-            return
-        }
-
         let currentSelectionTarget = mainGridActionMenuTarget
         let currentSelectionRequiresButton = currentSelectionTarget.map {
             mainGridIndexContainsButton($0.index)
         } ?? false
-        guard restoreGridEditorSlotLines(undoEntry.gridState.slotLines) else {
+
+        guard undoEntry.gridState.isConsistent,
+              let redoSnapshot = currentPopupGridStateSnapshot(),
+              redoSnapshot.isConsistent,
+              restoreCompleteGridState(undoEntry.gridState) else {
             return
         }
 
@@ -3139,20 +3178,30 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         )
         resetDirectionalDeleteState()
 
+        let restoredDimensions = undoEntry.gridState.gridDimensions
         if let gridEditorSelectionTarget = undoEntry.gridEditorSelectionTarget {
             restoreGridEditorSelectionTarget(
-                gridEditorSelectionTarget,
+                rebasedMainGridActionMenuTarget(
+                    gridEditorSelectionTarget,
+                    gridDimensions: restoredDimensions
+                ),
                 requiresButton: undoEntry.gridEditorSelectionRequiresButton
             )
         } else {
             if let duplicateSourceTarget = undoEntry.duplicateSourceTarget {
-                mainGridActionMenuTarget = MainGridActionMenuTarget(
-                    index: duplicateSourceTarget.index,
-                    buttonFrame: duplicateSourceTarget.buttonFrame,
-                    gridDimensions: duplicateSourceTarget.gridDimensions
+                mainGridActionMenuTarget = rebasedMainGridActionMenuTarget(
+                    duplicateSourceTarget,
+                    gridDimensions: restoredDimensions
+                )
+            } else if let currentSelectionTarget {
+                mainGridActionMenuTarget = rebasedMainGridActionMenuTarget(
+                    currentSelectionTarget,
+                    gridDimensions: restoredDimensions
                 )
             }
-            refreshMainGridActionMenuTargetAfterSnapshotRestore(preferredButtonAnchor: undoEntry.resizeTarget?.beforeAnchor)
+            refreshMainGridActionMenuTargetAfterSnapshotRestore(
+                preferredButtonAnchor: undoEntry.resizeTarget?.beforeAnchor
+            )
         }
     }
 
@@ -3167,18 +3216,15 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             return
         }
 
-        guard redoEntry.gridState.isConsistent,
-              redoEntry.gridState.isCompatible(with: visibleGridDimensions),
-              let undoSnapshot = currentPopupGridStateSnapshot(),
-              undoSnapshot.isConsistent else {
-            return
-        }
-
         let currentSelectionTarget = mainGridActionMenuTarget
         let currentSelectionRequiresButton = currentSelectionTarget.map {
             mainGridIndexContainsButton($0.index)
         } ?? false
-        guard restoreGridEditorSlotLines(redoEntry.gridState.slotLines) else {
+
+        guard redoEntry.gridState.isConsistent,
+              let undoSnapshot = currentPopupGridStateSnapshot(),
+              undoSnapshot.isConsistent,
+              restoreCompleteGridState(redoEntry.gridState) else {
             return
         }
 
@@ -3193,13 +3239,25 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         )
         resetDirectionalDeleteState()
 
+        let restoredDimensions = redoEntry.gridState.gridDimensions
         if let gridEditorSelectionTarget = redoEntry.gridEditorSelectionTarget {
             restoreGridEditorSelectionTarget(
-                gridEditorSelectionTarget,
+                rebasedMainGridActionMenuTarget(
+                    gridEditorSelectionTarget,
+                    gridDimensions: restoredDimensions
+                ),
                 requiresButton: redoEntry.gridEditorSelectionRequiresButton
             )
         } else {
-            refreshMainGridActionMenuTargetAfterSnapshotRestore(preferredButtonAnchor: redoEntry.resizeTarget?.afterAnchor)
+            if let currentSelectionTarget {
+                mainGridActionMenuTarget = rebasedMainGridActionMenuTarget(
+                    currentSelectionTarget,
+                    gridDimensions: restoredDimensions
+                )
+            }
+            refreshMainGridActionMenuTargetAfterSnapshotRestore(
+                preferredButtonAnchor: redoEntry.resizeTarget?.afterAnchor
+            )
         }
     }
 
@@ -4505,22 +4563,24 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                     keyCellWidth: keyCellWidth,
                     debugEditorGeometry: debugEditorGeometry,
                     placeholderButton: { systemName in
-                        smartPlaceholderButton(systemName: systemName)
+                        AnyView(smartPlaceholderButton(systemName: systemName))
                     },
                     escapeCodeToggleButton: {
-                        smartEscapeCodeToggleButton
+                        AnyView(smartEscapeCodeToggleButton)
                     },
                     dismissKeyboardButton: {
-                        dismissKeyboardButton
+                        AnyView(dismissKeyboardButton)
                     },
                     commandColonButton: {
-                        smartCommandColonButton
+                        AnyView(smartCommandColonButton)
                     },
                     modifierButton: { systemName, accessibilityLabel, prefix in
-                        smartModifierButton(
-                            systemName: systemName,
-                            accessibilityLabel: accessibilityLabel,
-                            prefix: prefix
+                        AnyView(
+                            smartModifierButton(
+                                systemName: systemName,
+                                accessibilityLabel: accessibilityLabel,
+                                prefix: prefix
+                            )
                         )
                     }
                 )

@@ -302,6 +302,12 @@ struct ContentView: View {
                         restoreFunctionKeySlotLines: { slotLines in
                             return persistSlotLines(slotLines)
                         },
+                        restoreCompleteGridStateInContentView: { snapshot, publishVisibleGridState in
+                            restoreCompleteGridState(
+                                snapshot,
+                                publishVisibleGridState: publishVisibleGridState
+                            )
+                        },
                         loadGridDimensions: loadStoredGridDimensions,
                         saveGridDimensions: { documentName, gridDimensions in
                             saveGridDimensions(gridDimensions, for: documentName)
@@ -901,6 +907,139 @@ struct ContentView: View {
             )
             return false
         }
+    }
+
+    @discardableResult
+    private func restoreCompleteGridState(
+        _ snapshot: GridStateSnapshot,
+        publishVisibleGridState: () -> Void
+    ) -> Bool {
+        guard snapshot.isConsistent,
+              snapshot.documentName == selectedDocumentName,
+              let documentURL = selectedDocumentURL(),
+              let loadedScreenBaselineURL,
+              loadedScreenBaselineURL.standardizedFileURL == documentURL.standardizedFileURL,
+              let loadedScreenBaselineText else {
+            return false
+        }
+
+        let fileManager = FileManager.default
+        let configFileURL = configURL(forDocumentURL: documentURL)
+        let currentRawText: String
+        do {
+            currentRawText = try String(contentsOf: documentURL, encoding: .utf8)
+        } catch {
+            presentMainScreenSaveAlert(
+                title: "Grid State Could Not Be Restored",
+                message: "The screen document could not be read."
+            )
+            return false
+        }
+
+        guard currentRawText == loadedScreenBaselineText else {
+            presentMainScreenSaveAlert(
+                title: "File Changed Externally",
+                message: "This screen was changed outside ESP.\nUndo or Redo was not applied."
+            )
+            return false
+        }
+
+        let configFilePreviouslyExisted = fileManager.fileExists(atPath: configFileURL.path)
+        guard configFilePreviouslyExisted == (loadedScreenConfig != nil) else {
+            presentMainScreenSaveAlert(
+                title: "File Changed Externally",
+                message: "The screen configuration changed outside ESP.\nUndo or Redo was not applied."
+            )
+            return false
+        }
+
+        let previousConfigData: Data?
+        if configFilePreviouslyExisted {
+            guard let data = try? Data(contentsOf: configFileURL),
+                  let diskConfig = try? JSONDecoder().decode(ScreenConfig.self, from: data),
+                  let loadedScreenConfig,
+                  diskConfig == loadedScreenConfig else {
+                presentMainScreenSaveAlert(
+                    title: "File Changed Externally",
+                    message: "The screen configuration changed outside ESP.\nUndo or Redo was not applied."
+                )
+                return false
+            }
+            previousConfigData = data
+        } else {
+            previousConfigData = nil
+        }
+
+        var restoredConfig = loadedScreenConfig ?? screenConfigFromAppStorageFallback(
+            for: selectedDocumentName,
+            requiredBoxCount: max(snapshot.slotLines.count, 1)
+        )
+        restoredConfig.grid = snapshot.structuralConfiguration
+
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard let restoredConfigData = try? encoder.encode(restoredConfig) else {
+            presentMainScreenSaveAlert(
+                title: "Grid State Could Not Be Restored",
+                message: "The screen configuration could not be prepared."
+            )
+            return false
+        }
+
+        let restoredRawText = snapshot.slotLines
+            .map(escapedSlotLineForPersistence)
+            .joined(separator: "\n")
+        let previousRawData = Data(currentRawText.utf8)
+
+        do {
+            try restoredConfigData.write(to: configFileURL, options: [.atomic])
+        } catch {
+            presentMainScreenSaveAlert(
+                title: "Grid State Could Not Be Restored",
+                message: "The screen configuration could not be saved."
+            )
+            return false
+        }
+
+        do {
+            try Data(restoredRawText.utf8).write(to: documentURL, options: [.atomic])
+        } catch {
+            let rawRecoverySucceeded = (try? previousRawData.write(to: documentURL, options: [.atomic])) != nil
+            let configRecoverySucceeded: Bool
+
+            if let previousConfigData {
+                configRecoverySucceeded = (try? previousConfigData.write(to: configFileURL, options: [.atomic])) != nil
+            } else {
+                do {
+                    try fileManager.removeItem(at: configFileURL)
+                    configRecoverySucceeded = true
+                } catch {
+                    configRecoverySucceeded = false
+                }
+            }
+
+            let recoveryMessage = rawRecoverySucceeded && configRecoverySucceeded
+                ? "Undo or Redo was not applied."
+                : "The original state could not be fully recovered."
+            presentMainScreenSaveAlert(
+                title: "Grid State Could Not Be Restored",
+                message: recoveryMessage
+            )
+            return false
+        }
+
+        loadedScreenConfig = restoredConfig
+        var storedGridDimensions = loadDocumentGridDimensions()
+        storedGridDimensions[selectedDocumentName] = StoredGridDimensions(
+            columns: snapshot.columns,
+            rows: snapshot.rows
+        )
+        saveDocumentGridDimensions(storedGridDimensions)
+        applySlotLines(snapshot.slotLines)
+        self.loadedScreenBaselineURL = documentURL
+        self.loadedScreenBaselineText = restoredRawText
+        publishVisibleGridState()
+        return true
     }
 
     private func saveMainScreenText(_ text: String) -> MainScreenSaveResult {
