@@ -319,6 +319,7 @@ struct MainScreenGridSection<ButtonLabel: View>: View {
         let candidateShapes = [
             ButtonGridShape(width: 3, height: 3),
             ButtonGridShape(width: 3, height: 2),
+            ButtonGridShape(width: 2, height: 3),
             ButtonGridShape(width: 2, height: 2),
             ButtonGridShape(width: 1, height: 3),
             ButtonGridShape(width: 3, height: 1),

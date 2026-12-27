@@ -1,35 +1,28 @@
-Implemented grid-dimension Undo/Redo history.
+Implemented the narrow span-9 conversion fix.
 
-Changed files:
-
-ESP32BLE/Scrns/Main_Screen/Main_DocumentActions.swift
-• Captures a complete pre-change snapshot before remapping.
-• Records exactly one Undo entry after successful persistence.
-• No-op, rejected, invalid, or failed changes create no history entry or clear Redo.
-• Configuration-save failure attempts complete restoration of the prior grid state.
-
-ESP32BLE/Scrns/ContentView.swift
-• Dimension/config persistence now returns success or failure.
-• In-memory configuration updates only after successful config persistence.
+Changed file:
 
 ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
-• Updated the dimension-save callback to return Bool.
-• Added a narrow wrapper for recording the captured snapshot.
 
-Persistence limitations:
-• Slot-line persistence and configuration persistence are checked separately.
-• If recovery after a configuration failure also fails, the existing restore path reports the failure; no Undo entry is recorded.
+Added:
+
+span 9 -> width 2, height 3
+
+Existing mappings for spans 4, 5, 6, 7 and 8 remain unchanged.
+
+Caller review:
+
+• Delete footprint uses the converted width and height, so 2×3 now covers exactly six cells.
+• Move popup-frame calculation uses width 2 and height 3.
+• Duplicate popup-frame calculations use the existing width/height path and remain compatible.
+• No broader caller change was required.
 
 Verification:
-• Xcode build succeeded.
+
+• Source inspection confirmed the 2×3 footprint is width × height = six cells.
 • git diff --check passed.
-• No device or simulator testing performed.
+• Xcode build succeeded.
+• No automated UI or footprint test was run.
+• No device testing was performed.
 
-Preserved unrelated changes:
-• ESP32BLE.xcodeproj/project.pbxproj
-• codex 1.txt
-• consoles/console m2.txt
-
-No commit, backup, reset, or unrelated source changes were made.
-
-Suggested device test: expand and reduce rows and columns, then test Undo/Redo after each change, including mixed sequences with button dragging and resizing.
+All existing uncommitted menu, 2×3 support and codex text changes were preserved.

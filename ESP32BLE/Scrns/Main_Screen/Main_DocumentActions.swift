@@ -76,6 +76,7 @@ struct MainGridPopupButtonShape: Equatable, Identifiable {
         MainGridPopupButtonShape(width: 2, height: 2),
         MainGridPopupButtonShape(width: 3, height: 2),
         MainGridPopupButtonShape(width: 1, height: 3),
+        MainGridPopupButtonShape(width: 2, height: 3),
         MainGridPopupButtonShape(width: 3, height: 3)
     ]
 }
@@ -1112,7 +1113,7 @@ extension MainScreen {
 	//----------------------------------------
 	//
     private func resizeCandidateSpans(after currentSpan: Int) -> [Int] {
-        let orderedSpans = [1, 2, 3, 4, 5]
+        let orderedSpans = [1, 2, 3, 4, 5, 9]
         let currentIndex = orderedSpans.firstIndex(of: currentSpan) ?? 0
         let nextSpans = Array(orderedSpans.dropFirst(currentIndex + 1))
 
@@ -1393,6 +1394,10 @@ extension MainScreen {
             return 8
         }
 
+        if shape.width == 2 && shape.height == 3 {
+            return 9
+        }
+
         if shape.width == 1 && shape.height == 3 {
             return 7
         }
@@ -1417,6 +1422,10 @@ extension MainScreen {
 
         if span == 8 {
             return ButtonGridShape(width: 3, height: 2)
+        }
+
+        if span == 9 {
+            return ButtonGridShape(width: 2, height: 3)
         }
 
         if span == 7 {
@@ -1462,7 +1471,7 @@ extension MainScreen {
 
     private func isSupportedShape(width: Int, height: Int) -> Bool {
         switch (width, height) {
-        case (1, 1), (2, 1), (3, 1), (1, 2), (2, 2), (3, 2), (1, 3), (3, 3):
+        case (1, 1), (2, 1), (3, 1), (1, 2), (2, 2), (3, 2), (1, 3), (2, 3), (3, 3):
             return true
         default:
             return false
@@ -1475,6 +1484,7 @@ extension MainScreen {
         let candidateShapes = [
             ButtonGridShape(width: 3, height: 3),
             ButtonGridShape(width: 3, height: 2),
+            ButtonGridShape(width: 2, height: 3),
             ButtonGridShape(width: 2, height: 2),
             ButtonGridShape(width: 1, height: 3),
             ButtonGridShape(width: 3, height: 1),

@@ -2217,14 +2217,12 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                             selectedShape: currentMainGridActionMenuShape(),
                             isShapeEnabled: { shape in
                                 isMainGridResizeShapeAvailable(shape, for: mainGridActionMenuTarget)
-                            }
-                        ) {
-                            
-                            mainGridActionMenuMode = .actions
-                        } onSelectShape: { shape in
+                            },
+                            onSelectShape: { shape in
                             
                             resizeMainGridActionMenuSelection(to: shape)
-                        }
+                            }
+                        )
                     case .layout:
                         MainGridLayoutActionMenu(
                             cornerRadius: menuCornerRadius,
@@ -3768,6 +3766,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             return (3, 3)
         case 8:
             return (3, 2)
+        case 9:
+            return (2, 3)
         case 7:
             return (1, 3)
         case 6:

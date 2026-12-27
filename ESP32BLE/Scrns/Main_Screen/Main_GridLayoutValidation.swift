@@ -301,6 +301,7 @@ struct GridEditorAvailabilityValidator {
     private static let candidateShapes = [
         Shape(width: 3, height: 3),
         Shape(width: 3, height: 2),
+        Shape(width: 2, height: 3),
         Shape(width: 2, height: 2),
         Shape(width: 1, height: 3),
         Shape(width: 3, height: 1),

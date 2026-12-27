@@ -89,16 +89,15 @@ struct MainGridEditActionMenu: View {
 }
 
 struct MainGridResizeActionMenu: View {
-    private let rows: [[MainGridPopupButtonShape?]] = [
-        [nil, MainGridPopupButtonShape(width: 1, height: 1), MainGridPopupButtonShape(width: 2, height: 1)],
-        [MainGridPopupButtonShape(width: 3, height: 1), MainGridPopupButtonShape(width: 1, height: 2), MainGridPopupButtonShape(width: 2, height: 2)],
-        [MainGridPopupButtonShape(width: 3, height: 2), MainGridPopupButtonShape(width: 1, height: 3), MainGridPopupButtonShape(width: 3, height: 3)]
+    private let rows: [[MainGridPopupButtonShape]] = [
+        [MainGridPopupButtonShape(width: 1, height: 1), MainGridPopupButtonShape(width: 2, height: 1), MainGridPopupButtonShape(width: 3, height: 1)],
+        [MainGridPopupButtonShape(width: 1, height: 2), MainGridPopupButtonShape(width: 2, height: 2), MainGridPopupButtonShape(width: 3, height: 2)],
+        [MainGridPopupButtonShape(width: 1, height: 3), MainGridPopupButtonShape(width: 2, height: 3), MainGridPopupButtonShape(width: 3, height: 3)]
     ]
 
     let cornerRadius: CGFloat
     let selectedShape: MainGridPopupButtonShape?
     let isShapeEnabled: (MainGridPopupButtonShape) -> Bool
-    let onCancel: () -> Void
     let onSelectShape: (MainGridPopupButtonShape) -> Void
 
     var body: some View {
@@ -106,11 +105,7 @@ struct MainGridResizeActionMenu: View {
             ForEach(rows.indices, id: \.self) { rowIndex in
                 HStack(spacing: MainGridEditActionMenu.Metrics.spacing) {
                     ForEach(rows[rowIndex].indices, id: \.self) { columnIndex in
-                        if let shape = rows[rowIndex][columnIndex] {
-                            shapeButton(shape)
-                        } else {
-                            cancelButton
-                        }
+                        shapeButton(rows[rowIndex][columnIndex])
                     }
                 }
             }
@@ -123,19 +118,6 @@ struct MainGridResizeActionMenu: View {
         }
         .clipShape(.rect(cornerRadius: cornerRadius))
         .shadow(color: .black.opacity(0.35), radius: 8, x: 0, y: 3)
-    }
-
-    private var cancelButton: some View {
-        Button(action: onCancel) {
-            Image(systemName: "xmark")
-                .font(.system(size: 21, weight: .semibold))
-                .foregroundStyle(MainGridEditActionMenu.SymbolColor.close)
-                .frame(width: MainGridEditActionMenu.Metrics.buttonSize, height: MainGridEditActionMenu.Metrics.buttonSize)
-                .background(Color.white.opacity(0.13))
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Back to action menu")
     }
 
     private func shapeButton(_ shape: MainGridPopupButtonShape) -> some View {

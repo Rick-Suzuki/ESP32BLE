@@ -2654,6 +2654,7 @@ struct ContentView: View {
         let candidateShapes = [
             ButtonStorageShape(width: 3, height: 3),
             ButtonStorageShape(width: 3, height: 2),
+            ButtonStorageShape(width: 2, height: 3),
             ButtonStorageShape(width: 2, height: 2),
             ButtonStorageShape(width: 1, height: 3),
             ButtonStorageShape(width: 3, height: 1),
@@ -2679,6 +2680,7 @@ struct ContentView: View {
         let candidateShapes = [
             ButtonStorageShape(width: 3, height: 3),
             ButtonStorageShape(width: 3, height: 2),
+            ButtonStorageShape(width: 2, height: 3),
             ButtonStorageShape(width: 2, height: 2),
             ButtonStorageShape(width: 1, height: 3),
             ButtonStorageShape(width: 3, height: 1),
