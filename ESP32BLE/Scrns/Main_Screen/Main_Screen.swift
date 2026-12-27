@@ -2685,7 +2685,6 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             buttonFrame: renderedTarget.buttonFrame,
             gridDimensions: renderedTarget.gridDimensions
         )
-        mainGridActionMenuMode = .actions
         cancelPendingActionMenuFrameRefresh()
         return true
     }

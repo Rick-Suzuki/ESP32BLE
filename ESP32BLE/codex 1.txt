@@ -1,191 +1,81 @@
-GE 3.4A investigation result
+GE 3.7B.1 FINAL REPORT
 
-Confirmed root cause
+Implementation
 
-The four movement buttons are enabled visually, but their actions are empty.
+Modified only:
 
-Main_GridActionMenuViews.swift:
+ESP32BLE/Scrns/Main_Screen/Main_GridSection.swift
 
-• row up: lines 222-229
-• row dn: lines 230-237
-• col L: lines 249-256
-• col R: lines 257-264
+Changed line 198 from forward-first lookup to:
 
-Each call supplies availability but omits an action closure.
+movementSourceByDestination[index]
 
-The shared helper at lines 327-335 defines:
+No other production logic was changed.
 
-action: @escaping () -> Void = {}
+Animation handling
 
-Therefore, each movement button uses the default empty closure.
+Main_Screen.swift continues to create the forward source-to-destination mapping at lines 2450-2468.
 
-Main_Screen.swift supplies closures only for:
+Main_GridSection.swift creates the reverse destination-to-source mapping at lines 157-159.
 
-• Row Dup: lines 2235-2237
-• Col Dup: lines 2238-2240
-• Row Delete: lines 2241-2243
-• Col Delete: lines 2244-2246
+Final rendered buttons now use the reverse mapping at line 198.
 
-There are no movement closures passed to MainGridLayoutActionMenu.
+The executor, validation, persistence, Undo/Redo, selection mapping, animation duration, Reduce Motion handling and animation token lifecycle remain unchanged.
 
-The only current callers of executeGridEditorCommand are the duplication and deletion closures plus the function declaration itself. No movement command reaches the executor.
+The existing continuation-cell behavior is preserved. Continuation cells render as EmptyView and do not receive independent animation identities.
 
-This explains why:
+Focused identity checks
 
-• Movement commands appear enabled.
-• Duplication and deletion work.
-• Pressing row up, row dn, col L or col R produces no result.
-• No persistence, undo, selection refresh, or animation code runs for movement.
+Executed synthetic checks produced unique destination identities for:
 
-Execution path comparison
+• Row Up translation
+• Row Down translation
+• Col Left translation
+• Col Right translation
+• Equal column exchange
+• Unequal column exchange
+• Equal row exchange
+• Unequal row exchange
 
-Working duplication path:
+For the windows_1 case, corrected row 0 identities are:
 
-MainGridActionMenuViews.swift
-row dup button
--> onDuplicateRow
+• Final c5: original c6
+• Final c6: original c7
+• Final c7: original c8
 
-  -> Main_Screen.swift executeGridEditorCommand(.rowDuplicate)
+The previous duplicate c5/c7 identity is eliminated.
 
-    -> prepareCurrent
+The six previously disappearing buttons now retain distinct identities:
 
-    -> persistence
+• TR
+• R
+• BR
+• TR3
+• RM3
+• BR3
 
-    -> undo registration
+The raw movement transformation was not changed.
 
-    -> selection refresh
+Ruby verification
 
+The original Ruby command did not complete before the tool call was interrupted. Process inspection was unavailable because the local sysmond service was unavailable.
 
-Broken movement path:
+The verification was rerun successfully using an Xcode Swift snippet instead. It completed and confirmed unique identities for all requested movement and exchange cases.
 
-MainGridActionMenuViews.swift
-row up / row dn / col L / col R
--> default action: {}
+Build
 
-  -> stops here
+The active Xcode project built successfully.
 
+Build result: successful
+Errors: none
+Warnings reported by BuildProject: none
 
-No movement command is currently passed to executeGridEditorCommand.
+Runtime verification
 
-Executor inspection
+No physical-device or visual runtime test was performed during this turn.
 
-The executor itself accepts all four movement commands.
+The correction is source-verified and supported by executed focused identity checks.
 
-Main_GridOperationExecutor.swift:
+Remaining limitations
 
-• GridEditorCommand: lines 3-12
-• validatedPlan(for:): lines 44-64
-• prepareCurrent(_:): lines 68-97
-• prepare(_:): lines 99-182
-• transformMovement(_:): lines 184-214
-• translatedBoundsMapping(_:): lines 259-291
-• applyMapping(_:): lines 293-331
-
-The executor would:
-
-1. Recalculate validation.
-2. Resolve the command-specific movement plan.
-3. Map every source logical cell to its translated destination.
-4. Capture the original contents.
-5. Clear source and destination indexes safely.
-6. Write captured contents to final indexes.
-7. Preserve overlapping translations.
-8. Return the moved selected anchor.
-
-No executor defect was found that explains the observed no-op before the action closure is invoked.
-
-Movement-specific executor guards
-
-Main_Screen.swift:
-
-• Lines 2358-2371:
-rejects invalid command, mode, target, or target index.
-• Lines 2384-2389:
-rejects preparation failure, command mismatch, snapshot mismatch, or document mutation during preparation.
-• Lines 2396-2400:
-accepts only translation plans for movement and requires a proposed selected anchor.
-• Lines 2465-2468:
-rejects persistence failure.
-
-These guards are appropriate when execution is actually invoked.
-
-An exchange plan would be rejected at lines 2396-2400 because GE 3.4 intentionally supports only translation plans. That is not the cause of the reported Test Area failures if those cases resolve to translations.
-
-One secondary source observation: Main_Screen.swift contains a second duplicate movement switch case at lines 2437-2438. It is unreachable because lines 2396-2400 already match all four movement commands. It does not explain the no-op.
-
-Validation findings
-
-The displayed availability is calculated through:
-
-Main_Screen.swift, lines 2340-2355:
-
-• current raw slot lines
-• current grid dimensions
-• selected anchor
-
-The executor independently recalculates the same validation in Main_GridOperationExecutor.swift, lines 83-87.
-
-No mismatch was found in the source path itself.
-
-The movement plan resolution is correct:
-
-• row up -> operationEffects.moveUp
-• row dn -> operationEffects.moveDown
-• col L -> operationEffects.moveLeft
-• col R -> operationEffects.moveRight
-
-The translation transformation uses:
-
-• complete sourceLogicalBounds
-• complete destinationLogicalBounds
-• validated rowDelta
-• validated columnDelta
-
-It does not independently discover a destination.
-
-Animation findings
-
-Main_GridSection.swift contains the GE 3.4 matched-geometry animation:
-
-• movementAnimationMapping: lines 112 and 198
-• movementAnimationToken: lines 113 and 215
-• matchedGeometryEffect: lines 214-217
-• selection outline explicitly disables hit testing: lines 234-237
-
-The animation is downstream of successful execution. It is not placed over the Grid Editor action menu and does not intercept its taps.
-
-Because the movement button action is empty, the animation state is never populated and no animation or document refresh is attempted.
-
-Git diff comparison
-
-The GE 3.4 diff shows:
-
-• Movement commands were added to executeGridEditorCommand.
-• Movement type and mapping metadata were added to GridEditorPreparedMutation.
-• Movement animation state and matched geometry were added.
-• Translation handling was added to the execution switch.
-
-However, MainGridLayoutActionMenu was not given movement action properties, and Main_Screen did not pass movement closures. This is the missing integration step.
-
-Pure fixture execution
-
-No runtime device test was performed.
-
-No standalone Test Area document fixture was available for unchanged production validator/executor execution during this probe. The source-level failure is nevertheless conclusive because the movement buttons terminate at the empty default closure before validation or execution can run.
-
-No production source files were modified.
-
-No backups or Git commits were created.
-
-Recommended narrowly scoped fix
-
-Add four explicit movement action closures to MainGridLayoutActionMenu and pass:
-
-• .rowUp
-• .rowDown
-• .colLeft
-• .colRight
-
-from Main_Screen through executeGridEditorCommand.
-
-No validation, executor, persistence, undo, animation, or geometry changes are indicated by this investigation.
+A live device test of windows_1 should still be performed by the user to confirm the visual result. No changes were made to GE BUG 001 or Undo snapshot dimensions.

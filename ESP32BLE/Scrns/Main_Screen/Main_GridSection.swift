@@ -195,7 +195,7 @@ struct MainScreenGridSection<ButtonLabel: View>: View {
                             width: resolvedButtonWidth,
                             height: resolvedButtonHeight
                         )
-                        let movementPair = movementAnimationMapping?[index] ?? movementSourceByDestination[index]
+                        let movementPair = movementSourceByDestination[index]
                         let isMovementButton = !isButtonContinuationEntry(entry) &&
                             !entry.isBlankPlaceholder &&
                             !isEmptyEntry(entry)
