@@ -1,25 +1,25 @@
-Targeted fix completed.
+Implemented the narrowly scoped drag Undo/Redo fix.
 
-Changed only the five IPadSmartCommandKeypad closure results in Main_Screen.swift:
+Changed:
+ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
 
-Lines 4565-4587 now wrap each result in AnyView:
+Behavior:
 
-placeholderButton
-escapeCodeToggleButton
-dismissKeyboardButton
-commandColonButton
-modifierButton
+• Captures a complete pre-drag GridStateSnapshot before mutation.
+• Records one Undo entry only after the move succeeds.
+• Failed, cancelled, invalid, and no-op drags create no history entry and do not clear Redo.
+• Successful drags clear Redo through the existing history API.
+• Existing selection, action-menu, animation, and frame-refresh behavior remain intact.
+• Undo/Redo use the existing complete-state restoration path.
 
-The existing child views, arguments, callbacks, bindings, state handling, layout, and iPhone branch were unchanged.
+No changes were made to grid-dimension history, row/column operations, resizing, preview settings, or the AnyView fix.
 
-Verification:
+Checks:
 
-XcodeRefreshCodeIssuesInFile: no issues found.
+• Xcode diagnostics: no issues found.
+• BuildProject: succeeded with zero errors.
+• Diff check: passed.
+• Existing unrelated modifications were preserved.
+• No commit, backup, preview, device, or simulator was used.
 
-BuildProject: succeeded.
-
-The build log shows an iphoneos build and no sandbox_apply, swift-plugin-server, or compiler errors.
-
-No previews were launched. ESP was not installed or run. No devices or simulators were connected or started.
-
-Existing unrelated uncommitted changes were preserved. No commits or backups were created.
+Suggested device test: drag a button, Undo, then Redo; repeat with an action-menu selection, multiple drags, and a drag after Undo to confirm Redo is cleared.

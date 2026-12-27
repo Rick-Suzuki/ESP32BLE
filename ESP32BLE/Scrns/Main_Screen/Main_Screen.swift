@@ -7623,6 +7623,10 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             return
         }
 
+        guard let preDragState = currentPopupGridStateSnapshot() else {
+            return
+        }
+
         let preservedActionMenuTarget = mainGridActionMenuTarget
         let sourceSpan = slotSpan(startingAt: sourceIndex, gridDimensions: gridDimensions)
         guard let finalAnchorIndex = moveFunctionKeySlot(sourceIndex, targetIndex, sourceSpan, gridDimensions) else {
@@ -7631,6 +7635,12 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         }
 
         resetDirectionalDeleteState()
+        recordPopupUndoSnapshot(
+            preDragState,
+            gridEditorSelectionTarget: preservedActionMenuTarget,
+            gridEditorSelectionRequiresButton: preservedActionMenuTarget != nil
+        )
+
         if let preservedActionMenuTarget {
             mainGridActionMenuTarget = MainGridActionMenuTarget(
                 index: finalAnchorIndex,
