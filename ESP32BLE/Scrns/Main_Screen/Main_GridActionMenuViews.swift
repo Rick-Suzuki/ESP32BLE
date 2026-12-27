@@ -205,6 +205,8 @@ struct MainGridLayoutActionMenu: View {
     let cornerRadius: CGFloat
     let availability: GridEditorAvailability
     let onClose: () -> Void
+    let onDuplicateRow: () -> Void
+    let onDuplicateColumn: () -> Void
     let onDeleteRow: () -> Void
     let onDeleteColumn: () -> Void
 
@@ -241,7 +243,8 @@ struct MainGridLayoutActionMenu: View {
                     rotation: 90,
                     accessibilityLabel: "Duplicate row",
                     symbolColor: LayoutColor.duplicate,
-                    isEnabled: availability.canDuplicateRow
+                    isEnabled: availability.canDuplicateRow,
+                    action: onDuplicateRow
                 )
                 labeledLayoutButton(
                     systemName: "arrow.left",
@@ -267,7 +270,8 @@ struct MainGridLayoutActionMenu: View {
                     rotation: 0,
                     accessibilityLabel: "Duplicate column",
                     symbolColor: LayoutColor.duplicate,
-                    isEnabled: availability.canDuplicateColumn
+                    isEnabled: availability.canDuplicateColumn,
+                    action: onDuplicateColumn
                 )
                 labeledLayoutButton(
                     label: "row del",

@@ -2228,6 +2228,12 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                             onClose: {
                                 mainGridActionMenuMode = .actions
                             },
+                            onDuplicateRow: {
+                                executeGridEditorCommand(.rowDuplicate)
+                            },
+                            onDuplicateColumn: {
+                                executeGridEditorCommand(.columnDuplicate)
+                            },
                             onDeleteRow: {
                                 executeGridEditorCommand(.rowDelete)
                             },
@@ -2346,7 +2352,10 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     }
 
     private func executeGridEditorCommand(_ command: GridEditorCommand) {
-        guard command == .rowDelete || command == .columnDelete,
+        guard command == .rowDuplicate ||
+                command == .columnDuplicate ||
+                command == .rowDelete ||
+                command == .columnDelete,
               isGridEditModeEnabled,
               let target = mainGridActionMenuTarget,
               target.index >= 0,
@@ -2371,6 +2380,39 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             return
         }
 
+        let postMutationTarget: MainGridActionMenuTarget
+        let postMutationRequiresButton: Bool
+        let postMutationKeepsGridEditorOpen: Bool
+
+        switch command {
+        case .rowDuplicate, .columnDuplicate:
+            guard let proposedSelectedAnchor = preparedMutation.proposedSelectedAnchor else {
+                return
+            }
+            postMutationTarget = MainGridActionMenuTarget(
+                index: proposedSelectedAnchor,
+                buttonFrame: target.buttonFrame,
+                gridDimensions: target.gridDimensions
+            )
+            postMutationRequiresButton = true
+            let postValidation = GridEditorAvailabilityValidator.validationResult(
+                slotLines: preparedMutation.proposedSlotLines,
+                gridDimensions: target.gridDimensions,
+                selectedAnchorIndex: proposedSelectedAnchor
+            )
+            postMutationKeepsGridEditorOpen = postValidation.availability.hasAvailableOperations
+        case .rowDelete, .columnDelete:
+            postMutationTarget = MainGridActionMenuTarget(
+                index: preparedMutation.originalSelectedAnchor,
+                buttonFrame: target.buttonFrame,
+                gridDimensions: target.gridDimensions
+            )
+            postMutationRequiresButton = false
+            postMutationKeepsGridEditorOpen = false
+        case .rowUp, .rowDown, .colLeft, .colRight:
+            return
+        }
+
         guard restoreGridEditorSlotLines(preparedMutation.proposedSlotLines) else {
             return
         }
@@ -2381,15 +2423,11 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             gridEditorSelectionRequiresButton: true
         )
 
-        mainGridActionMenuTarget = MainGridActionMenuTarget(
-            index: preparedMutation.originalSelectedAnchor,
-            buttonFrame: target.buttonFrame,
-            gridDimensions: target.gridDimensions
-        )
-        mainGridActionMenuMode = .actions
+        mainGridActionMenuTarget = postMutationTarget
+        mainGridActionMenuMode = postMutationKeepsGridEditorOpen ? .layout : .actions
         beginPendingActionMenuFrameRefresh(
-            to: preparedMutation.originalSelectedAnchor,
-            requiresButton: false
+            to: postMutationTarget.index,
+            requiresButton: postMutationRequiresButton
         )
     }
 
@@ -3006,6 +3044,9 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
         let redoSnapshot = currentFunctionKeySlotLines()
         let currentSelectionTarget = mainGridActionMenuTarget
+        let currentSelectionRequiresButton = currentSelectionTarget.map {
+            mainGridIndexContainsButton($0.index)
+        } ?? false
         guard restoreGridEditorSlotLines(undoEntry.slotLines) else {
             return
         }
@@ -3016,7 +3057,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             duplicateSourceTarget: undoEntry.duplicateSourceTarget,
             resizeTarget: undoEntry.resizeTarget,
             gridEditorSelectionTarget: currentSelectionTarget,
-            gridEditorSelectionRequiresButton: false
+            gridEditorSelectionRequiresButton: currentSelectionRequiresButton
         )
         resetDirectionalDeleteState()
 
@@ -3050,6 +3091,9 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
         let undoSnapshot = currentFunctionKeySlotLines()
         let currentSelectionTarget = mainGridActionMenuTarget
+        let currentSelectionRequiresButton = currentSelectionTarget.map {
+            mainGridIndexContainsButton($0.index)
+        } ?? false
         guard restoreGridEditorSlotLines(redoEntry.slotLines) else {
             return
         }
@@ -3060,7 +3104,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             duplicateSourceTarget: redoEntry.duplicateSourceTarget,
             resizeTarget: redoEntry.resizeTarget,
             gridEditorSelectionTarget: currentSelectionTarget,
-            gridEditorSelectionRequiresButton: redoEntry.gridEditorSelectionRequiresButton,
+            gridEditorSelectionRequiresButton: currentSelectionRequiresButton,
             clearsRedoHistory: false
         )
         resetDirectionalDeleteState()

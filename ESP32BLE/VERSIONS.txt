@@ -1186,6 +1186,9 @@ V66.84
 GE 3.2A — Deletion, Undo and Redo UI Refinement
 271227 Sun 1038
 
+V66.85
+GE 3.3 — Row and Column Duplication
+271227 Sun 1130
 
 
 
