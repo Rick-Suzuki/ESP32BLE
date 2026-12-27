@@ -2220,6 +2220,12 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                             availability: gridEditorAvailability,
                             onClose: {
                                 mainGridActionMenuMode = .actions
+                            },
+                            onDeleteRow: {
+                                executeGridEditorCommand(.rowDelete)
+                            },
+                            onDeleteColumn: {
+                                executeGridEditorCommand(.columnDelete)
                             }
                         )
                     }
@@ -2330,6 +2336,41 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             gridDimensions: target.gridDimensions,
             selectedAnchorIndex: target.index
         )
+    }
+
+    private func executeGridEditorCommand(_ command: GridEditorCommand) {
+        guard command == .rowDelete || command == .columnDelete,
+              isGridEditModeEnabled,
+              let target = mainGridActionMenuTarget,
+              target.index >= 0,
+              target.index < visibleBoxCount else {
+            return
+        }
+
+        let originalSlotLines = currentFunctionKeySlotLines()
+        let preparation = GridEditorOperationExecutor.prepareCurrent(
+            command: command,
+            documentIdentity: selectedDocumentName,
+            isGridEditorModeEnabled: isGridEditModeEnabled,
+            slotLines: originalSlotLines,
+            gridDimensions: target.gridDimensions,
+            selectedAnchor: target.index
+        )
+
+        guard case .success(let preparedMutation) = preparation,
+              preparedMutation.command == command,
+              preparedMutation.originalSlotLines == originalSlotLines,
+              currentFunctionKeySlotLines() == originalSlotLines else {
+            return
+        }
+
+        guard restoreFunctionKeySlotLines(preparedMutation.proposedSlotLines) else {
+            return
+        }
+
+        recordPopupUndoSnapshot(preparedMutation.originalSlotLines)
+        cancelSlotEditing()
+        dismissMainGridActionMenu()
     }
 
     private func openMainGridResizeActionMenu() {

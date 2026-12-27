@@ -1178,3 +1178,9 @@ V66.82
 GE 3.1 — Shared Atomic Operation Executor
 271227 Sun 0942
 
+V66.83
+initial delete row/col
+271227 Sun 1008
+
+
+

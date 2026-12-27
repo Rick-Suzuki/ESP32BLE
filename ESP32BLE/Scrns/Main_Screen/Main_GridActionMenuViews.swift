@@ -205,6 +205,8 @@ struct MainGridLayoutActionMenu: View {
     let cornerRadius: CGFloat
     let availability: GridEditorAvailability
     let onClose: () -> Void
+    let onDeleteRow: () -> Void
+    let onDeleteColumn: () -> Void
 
     var body: some View {
         VStack(spacing: MainGridEditActionMenu.Metrics.spacing) {
@@ -272,14 +274,16 @@ struct MainGridLayoutActionMenu: View {
                     rotation: 90,
                     accessibilityLabel: "Delete row",
                     symbolColor: LayoutColor.delete,
-                    isEnabled: availability.canDeleteRow
+                    isEnabled: availability.canDeleteRow,
+                    action: onDeleteRow
                 )
                 labeledLayoutButton(
                     label: "col del",
                     rotation: 0,
                     accessibilityLabel: "Delete column",
                     symbolColor: LayoutColor.delete,
-                    isEnabled: availability.canDeleteColumn
+                    isEnabled: availability.canDeleteColumn,
+                    action: onDeleteColumn
                 )
             }
         }
