@@ -1,81 +1,117 @@
-GE 3.7B.1 FINAL REPORT
+GE 3.7C implementation complete.
 
-Implementation
+A. Files changed
 
-Modified only:
+ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
+ESP32BLE/Scrns/ScreenConfig.swift
 
-ESP32BLE/Scrns/Main_Screen/Main_GridSection.swift
+No backups or Git commits created.
 
-Changed line 198 from forward-first lookup to:
+B. Snapshot representation
 
-movementSourceByDestination[index]
+Added immutable GridStateSnapshot containing:
 
-No other production logic was changed.
+Document identity
+Column count
+Row count
+Complete raw slot-line array
+ScreenConfig.Grid structural configuration
 
-Animation handling
+PopupUndoEntry now stores GridStateSnapshot plus existing selection and resize metadata.
 
-Main_Screen.swift continues to create the forward source-to-destination mapping at lines 2450-2468.
+C. Captured structural configuration
 
-Main_GridSection.swift creates the reverse destination-to-source mapping at lines 157-159.
+Only ScreenConfig.Grid rows and columns are captured.
 
-Final rendered buttons now use the reverse mapping at line 198.
+Font size, background image, background opacity, and button appearance settings are excluded because they are unrelated to grid structure.
 
-The executor, validation, persistence, Undo/Redo, selection mapping, animation duration, Reduce Motion handling and animation token lifecycle remain unchanged.
+D. Snapshot timing
 
-The existing continuation-cell behavior is preserved. Continuation cells render as EmptyView and do not receive independent animation identities.
+Original operation snapshots capture the pre-mutation raw lines together with the target’s current grid dimensions.
 
-Focused identity checks
+Undo and Redo capture the current raw lines and current visible dimensions before restoration.
 
-Executed synthetic checks produced unique destination identities for:
+Sparse documents remain supported. Raw lines may be fewer than logical grid cells; they are not padded, truncated, or reinterpreted.
 
-• Row Up translation
-• Row Down translation
-• Col Left translation
-• Col Right translation
-• Equal column exchange
-• Unequal column exchange
-• Equal row exchange
-• Unequal row exchange
+E. Undo integration
 
-For the windows_1 case, corrected row 0 identities are:
+Preserved all existing registration points:
 
-• Final c5: original c6
-• Final c6: original c7
-• Final c7: original c8
+Grid Editor movement
+Grid Editor duplication
+Grid Editor deletion
+Button resizing
+Button duplication
+Button deletion
+Cut
+Paste
+Delete-all
 
-The previous duplicate c5/c7 identity is eliminated.
+The history limit remains 20 entries.
 
-The six previously disappearing buttons now retain distinct identities:
+F. Redo integration
 
-• TR
-• R
-• BR
-• TR3
-• RM3
-• BR3
+Redo now uses the same GridStateSnapshot representation and preserves the existing chronological behavior and history limit.
 
-The raw movement transformation was not changed.
+G. Consistency validation
 
-Ruby verification
+Validation checks:
 
-The original Ruby command did not complete before the tool call was interrupted. Process inspection was unavailable because the local sysmond service was unavailable.
+Non-empty document identity
+Rows and columns within supported limits
+Maximum grid cell count
+Raw slot count not exceeding logical cells
+Structural configuration matching captured dimensions
 
-The verification was rerun successfully using an Xcode Swift snippet instead. It completed and confirmed unique identities for all requested movement and exchange cases.
+H. Temporary incompatible-dimension guard
 
-Build
+Undo and Redo now refuse restoration when either row count or column count differs.
 
-The active Xcode project built successfully.
+Incompatible entries:
 
-Build result: successful
-Errors: none
-Warnings reported by BuildProject: none
+Do not modify the document
+Do not modify dimensions
+Do not remove history entries
+Do not modify the opposite history
+Do not change selection or menu state
+Do not start restoration animation
 
-Runtime verification
+Document identity mismatches retain the existing history-clearing behavior.
 
-No physical-device or visual runtime test was performed during this turn.
+I. Verification
 
-The correction is source-verified and supported by executed focused identity checks.
+Executed isolated fixtures for:
 
-Remaining limitations
+Valid sparse snapshots
+Same-dimension compatibility
+Grid Editor-style snapshots
+8 x 9 versus 11 x 11 incompatibility
+8 x 9 versus 9 x 8 equal-cell-count incompatibility
+Unchanged Undo and Redo history arrays after blocked restoration
 
-A live device test of windows_1 should still be performed by the user to confirm the visual result. No changes were made to GE BUG 001 or Undo snapshot dimensions.
+All fixtures passed.
+
+Source inspection confirmed the existing Undo registration points and movement animation identity correction remain intact.
+
+No live user documents were modified. Full live UI Undo/Redo testing remains for user approval.
+
+J. Build result
+
+ESP application target built successfully.
+
+Build errors: none
+Build warnings reported by BuildProject: none
+
+Xcode live diagnostics found no issues in Main_Screen.swift.
+
+ScreenConfig.swift still reports the pre-existing unused existedBeforeSave warning in saveScreenConfig; this warning was not introduced by this change.
+
+K. Remaining limitations
+
+Cross-dimension restoration is not implemented.
+
+Grid resizing is not Undoable.
+
+Undo history is not persistent across launches or document switching.
+
+GE 3.7D must restore dimensions, structural configuration, and raw lines atomically, including visible grid state and persistence handling.

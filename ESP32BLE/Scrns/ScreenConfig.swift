@@ -82,6 +82,58 @@ struct ScreenConfig: Codable, Equatable {
     }
 }
 
+struct GridStateSnapshot: Equatable {
+    let documentName: String
+    let columns: Int
+    let rows: Int
+    let slotLines: [String]
+    let structuralConfiguration: ScreenConfig.Grid
+
+    init(
+        documentName: String,
+        columns: Int,
+        rows: Int,
+        slotLines: [String],
+        structuralConfiguration: ScreenConfig.Grid? = nil
+    ) {
+        self.documentName = documentName
+        self.columns = columns
+        self.rows = rows
+        self.slotLines = slotLines
+        self.structuralConfiguration = structuralConfiguration ?? ScreenConfig.Grid(
+            rows: rows,
+            columns: columns
+        )
+    }
+
+    var gridDimensions: GridDimensions {
+        (columns: columns, rows: rows)
+    }
+
+    var isConsistent: Bool {
+        let cellCount = columns * rows
+
+        guard !documentName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              columns >= 1,
+              columns <= maxGridDimension,
+              rows >= 1,
+              rows <= maxGridDimension,
+              cellCount <= maxFunctionKeyCount,
+              structuralConfiguration.columns == columns,
+              structuralConfiguration.rows == rows,
+              slotLines.count <= cellCount else {
+            return false
+        }
+
+        return true
+    }
+
+    func isCompatible(with currentDimensions: GridDimensions) -> Bool {
+        columns == currentDimensions.columns &&
+            rows == currentDimensions.rows
+    }
+}
+
 func configFileName(forDocumentName documentName: String) -> String {
     let baseName = URL(fileURLWithPath: documentName)
         .deletingPathExtension()

@@ -83,8 +83,7 @@ private struct PendingMainGridPasteSmall {
 }
 
 private struct PopupUndoEntry {
-    let documentName: String
-    let slotLines: [String]
+    let gridState: GridStateSnapshot
     let duplicateSourceTarget: MainGridActionMenuTarget?
     let resizeTarget: PopupResizeUndoTarget?
     let gridEditorSelectionTarget: MainGridActionMenuTarget?
@@ -2478,6 +2477,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
         recordPopupUndoSnapshot(
             preparedMutation.originalSlotLines,
+            gridDimensions: target.gridDimensions,
             gridEditorSelectionTarget: target,
             gridEditorSelectionRequiresButton: true
         )
@@ -2751,7 +2751,10 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             return
         }
 
-        recordPopupUndoSnapshot(beforeSnapshot)
+        recordPopupUndoSnapshot(
+            beforeSnapshot,
+            gridDimensions: target.gridDimensions
+        )
 
         let resolvedDirection = previousDirection ?? previousFootprint.flatMap {
             directionalDeleteDirection(from: $0, to: deletedFootprint)
@@ -2824,7 +2827,10 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
         resetDirectionalDeleteState()
         mainGridEditClipboardText = cutResult.clipboardText
-        recordPopupUndoSnapshot(beforeSnapshot)
+        recordPopupUndoSnapshot(
+            beforeSnapshot,
+            gridDimensions: target.gridDimensions
+        )
         beginPendingActionMenuFrameRefresh(to: target.index, requiresButton: false)
         showMainGridActionMenuMessage("Button cut")
     }
@@ -2931,7 +2937,10 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         resetDirectionalDeleteState()
         mainGridActionMenuTarget = mainGridActionMenuTargetForPaste(from: target, result: pasteResult)
         beginPendingActionMenuFrameRefresh(to: pasteResult.targetIndex, requiresButton: true)
-        recordPopupUndoSnapshot(beforeSnapshot)
+        recordPopupUndoSnapshot(
+            beforeSnapshot,
+            gridDimensions: target.gridDimensions
+        )
         showMainGridActionMenuMessage("Button pasted")
     }
 
@@ -2982,7 +2991,11 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         )
 
         resetDirectionalDeleteState()
-        recordPopupUndoSnapshot(beforeSnapshot, duplicateSourceTarget: sourceTarget)
+        recordPopupUndoSnapshot(
+            beforeSnapshot,
+            gridDimensions: target.gridDimensions,
+            duplicateSourceTarget: sourceTarget
+        )
         mainGridActionMenuTarget = duplicateTarget
         showMainGridActionMenuMessage("Button duplicated")
     }
@@ -3057,6 +3070,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         resetDirectionalDeleteState()
         recordPopupUndoSnapshot(
             beforeSnapshot,
+            gridDimensions: target.gridDimensions,
             resizeTarget: PopupResizeUndoTarget(
                 beforeAnchor: resizeResult.sourceIndex,
                 afterAnchor: resizeResult.targetIndex
@@ -3095,17 +3109,23 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             return
         }
 
-        guard undoEntry.documentName == selectedDocumentName else {
+        guard undoEntry.gridState.documentName == selectedDocumentName else {
             clearPopupUndoHistory()
             return
         }
 
-        let redoSnapshot = currentFunctionKeySlotLines()
+        guard undoEntry.gridState.isConsistent,
+              undoEntry.gridState.isCompatible(with: visibleGridDimensions),
+              let redoSnapshot = currentPopupGridStateSnapshot(),
+              redoSnapshot.isConsistent else {
+            return
+        }
+
         let currentSelectionTarget = mainGridActionMenuTarget
         let currentSelectionRequiresButton = currentSelectionTarget.map {
             mainGridIndexContainsButton($0.index)
         } ?? false
-        guard restoreGridEditorSlotLines(undoEntry.slotLines) else {
+        guard restoreGridEditorSlotLines(undoEntry.gridState.slotLines) else {
             return
         }
 
@@ -3142,17 +3162,23 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             return
         }
 
-        guard redoEntry.documentName == selectedDocumentName else {
+        guard redoEntry.gridState.documentName == selectedDocumentName else {
             clearPopupUndoHistory()
             return
         }
 
-        let undoSnapshot = currentFunctionKeySlotLines()
+        guard redoEntry.gridState.isConsistent,
+              redoEntry.gridState.isCompatible(with: visibleGridDimensions),
+              let undoSnapshot = currentPopupGridStateSnapshot(),
+              undoSnapshot.isConsistent else {
+            return
+        }
+
         let currentSelectionTarget = mainGridActionMenuTarget
         let currentSelectionRequiresButton = currentSelectionTarget.map {
             mainGridIndexContainsButton($0.index)
         } ?? false
-        guard restoreGridEditorSlotLines(redoEntry.slotLines) else {
+        guard restoreGridEditorSlotLines(redoEntry.gridState.slotLines) else {
             return
         }
 
@@ -3209,17 +3235,41 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         }
     }
 
+    private func makePopupGridStateSnapshot(
+        slotLines: [String],
+        gridDimensions: GridDimensions
+    ) -> GridStateSnapshot? {
+        let snapshot = GridStateSnapshot(
+            documentName: selectedDocumentName,
+            columns: gridDimensions.columns,
+            rows: gridDimensions.rows,
+            slotLines: slotLines
+        )
+        return snapshot.isConsistent ? snapshot : nil
+    }
+
+    private func currentPopupGridStateSnapshot() -> GridStateSnapshot? {
+        makePopupGridStateSnapshot(
+            slotLines: currentFunctionKeySlotLines(),
+            gridDimensions: visibleGridDimensions
+        )
+    }
+
     private func recordPopupUndoSnapshot(
-        _ slotLines: [String],
+        _ gridState: GridStateSnapshot,
         duplicateSourceTarget: MainGridActionMenuTarget? = nil,
         resizeTarget: PopupResizeUndoTarget? = nil,
         gridEditorSelectionTarget: MainGridActionMenuTarget? = nil,
         gridEditorSelectionRequiresButton: Bool = false,
         clearsRedoHistory: Bool = true
     ) {
+        guard gridState.isConsistent,
+              gridState.documentName == selectedDocumentName else {
+            return
+        }
+
         popupUndoHistory.append(PopupUndoEntry(
-            documentName: selectedDocumentName,
-            slotLines: slotLines,
+            gridState: gridState,
             duplicateSourceTarget: duplicateSourceTarget,
             resizeTarget: resizeTarget,
             gridEditorSelectionTarget: gridEditorSelectionTarget,
@@ -3235,16 +3285,46 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         }
     }
 
-    private func recordPopupRedoSnapshot(
+    private func recordPopupUndoSnapshot(
         _ slotLines: [String],
+        gridDimensions: GridDimensions? = nil,
+        duplicateSourceTarget: MainGridActionMenuTarget? = nil,
+        resizeTarget: PopupResizeUndoTarget? = nil,
+        gridEditorSelectionTarget: MainGridActionMenuTarget? = nil,
+        gridEditorSelectionRequiresButton: Bool = false,
+        clearsRedoHistory: Bool = true
+    ) {
+        guard let gridState = makePopupGridStateSnapshot(
+            slotLines: slotLines,
+            gridDimensions: gridDimensions ?? visibleGridDimensions
+        ) else {
+            return
+        }
+
+        recordPopupUndoSnapshot(
+            gridState,
+            duplicateSourceTarget: duplicateSourceTarget,
+            resizeTarget: resizeTarget,
+            gridEditorSelectionTarget: gridEditorSelectionTarget,
+            gridEditorSelectionRequiresButton: gridEditorSelectionRequiresButton,
+            clearsRedoHistory: clearsRedoHistory
+        )
+    }
+
+    private func recordPopupRedoSnapshot(
+        _ gridState: GridStateSnapshot,
         duplicateSourceTarget: MainGridActionMenuTarget? = nil,
         resizeTarget: PopupResizeUndoTarget? = nil,
         gridEditorSelectionTarget: MainGridActionMenuTarget? = nil,
         gridEditorSelectionRequiresButton: Bool = false
     ) {
+        guard gridState.isConsistent,
+              gridState.documentName == selectedDocumentName else {
+            return
+        }
+
         popupRedoHistory.append(PopupUndoEntry(
-            documentName: selectedDocumentName,
-            slotLines: slotLines,
+            gridState: gridState,
             duplicateSourceTarget: duplicateSourceTarget,
             resizeTarget: resizeTarget,
             gridEditorSelectionTarget: gridEditorSelectionTarget,
