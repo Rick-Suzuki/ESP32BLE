@@ -15,6 +15,11 @@ let hiddenButtonMetadataToken = "@@hidden"
 let wideButtonContinuationToken = "@@wide"
 let blockButtonContinuationToken = "@@block"
 
+struct TSVScreenCreationResult {
+    let createdFileNames: [String]
+    let errorMessage: String?
+}
+
 // True on iPad, false on iPhone.
 var isPad: Bool {
     UIDevice.current.userInterfaceIdiom == .pad
@@ -525,6 +530,228 @@ struct ContentView: View {
 
         refreshDocumentFiles()
         selectInitialDocument()
+    }
+
+    private func createScreensFromImportedTSV(
+        _ importedLines: [String],
+        sourceBaseName: String,
+        gridDimensions: GridDimensions?
+    ) -> TSVScreenCreationResult {
+        guard !importedLines.isEmpty else {
+            return TSVScreenCreationResult(createdFileNames: [], errorMessage: "The imported TSV contains no entries.")
+        }
+
+        guard let directoryURL = documentsDirectoryURL() else {
+            return TSVScreenCreationResult(createdFileNames: [], errorMessage: "Couldn't access the documents folder.")
+        }
+
+        let resolvedDimensions = gridDimensions ?? functionKeyGridDimensions(for: min(importedLines.count, maxFunctionKeyCount))
+        guard (1...maxGridDimension).contains(resolvedDimensions.columns),
+              (1...maxGridDimension).contains(resolvedDimensions.rows) else {
+            return TSVScreenCreationResult(createdFileNames: [], errorMessage: "The imported TSV could not be assigned a valid grid.")
+        }
+
+        let cellCount = resolvedDimensions.columns * resolvedDimensions.rows
+        let chunks: [[String]]
+        if gridDimensions == nil {
+            guard importedLines.count <= maxFunctionKeyCount,
+                  cellCount >= importedLines.count else {
+                return TSVScreenCreationResult(createdFileNames: [], errorMessage: "The imported TSV must contain between 1 and 400 entries.")
+            }
+            chunks = [importedLines]
+        } else {
+            chunks = stride(from: 0, to: importedLines.count, by: cellCount).map { start in
+                Array(importedLines[start..<min(start + cellCount, importedLines.count)])
+            }
+        }
+
+        var createdURLs: [URL] = []
+        for (chunkIndex, chunk) in chunks.enumerated() {
+            let targetURL: URL
+            if gridDimensions == nil {
+                targetURL = nextAvailableImportedScreenURL(
+                    in: directoryURL,
+                    sourceBaseName: sourceBaseName
+                )
+            } else {
+                targetURL = nextAvailableSplitScreenURL(
+                    in: directoryURL,
+                    sourceBaseName: sourceBaseName,
+                    startingOrdinal: chunkIndex + 1
+                )
+            }
+
+            let fileResult = createImportedScreenFile(
+                lines: chunk,
+                targetURL: targetURL,
+                gridDimensions: resolvedDimensions,
+                directoryURL: directoryURL
+            )
+            if let createdURL = fileResult.url {
+                createdURLs.append(createdURL)
+            } else {
+                let fileManager = FileManager.default
+                for createdURL in createdURLs {
+                    try? fileManager.removeItem(at: createdURL)
+                    try? fileManager.removeItem(at: configURL(forDocumentURL: createdURL))
+                }
+                return TSVScreenCreationResult(
+                    createdFileNames: [],
+                    errorMessage: fileResult.errorMessage ?? "Couldn't create the imported screen."
+                )
+            }
+        }
+
+        guard let firstCreatedURL = createdURLs.first else {
+            return TSVScreenCreationResult(createdFileNames: [], errorMessage: "The imported TSV contains no entries.")
+        }
+
+        refreshDocumentFiles()
+        loadFunctionKeys(from: firstCreatedURL)
+        return TSVScreenCreationResult(
+            createdFileNames: createdURLs.map(\.lastPathComponent),
+            errorMessage: nil
+        )
+    }
+
+    private func createImportedScreenFile(
+        lines: [String],
+        targetURL: URL,
+        gridDimensions: GridDimensions,
+        directoryURL: URL
+    ) -> (url: URL?, errorMessage: String?) {
+        let targetConfigURL = configURL(forDocumentURL: targetURL)
+        let cellCount = gridDimensions.columns * gridDimensions.rows
+        let storedLines = lines + Array(repeating: "_", count: cellCount - lines.count)
+        let screenContents = storedLines
+            .map(escapedSlotLineForPersistence)
+            .joined(separator: "\n")
+        var config = defaultScreenConfig(
+            for: targetURL.lastPathComponent,
+            requiredBoxCount: lines.count
+        )
+        config.grid = ScreenConfig.Grid(
+            rows: gridDimensions.rows,
+            columns: gridDimensions.columns
+        )
+
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+
+        guard let configData = try? encoder.encode(config) else {
+            return (nil, "The imported screen configuration could not be prepared.")
+        }
+
+        let stagedScreenURL = directoryURL
+            .appendingPathComponent(".\(UUID().uuidString).screen-import")
+        let stagedConfigURL = directoryURL
+            .appendingPathComponent(".\(UUID().uuidString).config-import")
+        let fileManager = FileManager.default
+        var createdScreen = false
+
+        defer {
+            try? fileManager.removeItem(at: stagedScreenURL)
+            try? fileManager.removeItem(at: stagedConfigURL)
+        }
+
+        do {
+            try screenContents.write(to: stagedScreenURL, atomically: true, encoding: .utf8)
+            try configData.write(to: stagedConfigURL, options: [.atomic])
+            try fileManager.moveItem(at: stagedScreenURL, to: targetURL)
+            createdScreen = true
+
+            do {
+                try fileManager.moveItem(at: stagedConfigURL, to: targetConfigURL)
+            } catch {
+                if createdScreen {
+                    try? fileManager.removeItem(at: targetURL)
+                }
+                throw error
+            }
+
+            return (targetURL, nil)
+        } catch {
+            if createdScreen {
+                try? fileManager.removeItem(at: targetURL)
+            }
+            return (nil, "Couldn't create the imported screen: \(error.localizedDescription)")
+        }
+    }
+
+    private func nextAvailableSplitScreenURL(
+        in directoryURL: URL,
+        sourceBaseName: String,
+        startingOrdinal: Int
+    ) -> URL {
+        let trimmedSourceBaseName = sourceBaseName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let safeBaseName = isValidImportedScreenBaseName(trimmedSourceBaseName)
+            ? trimmedSourceBaseName
+            : "imported"
+        let existingFileNameKeys = existingDocumentDirectoryFileNameKeys(in: directoryURL)
+        var ordinal = max(startingOrdinal, 1)
+
+        while true {
+            let baseName = "\(safeBaseName)_\(ordinal)"
+            let candidateFileName = screenDocumentFileName(forBaseName: baseName)
+            let candidateURL = directoryURL.appendingPathComponent(candidateFileName)
+            let candidateConfigURL = configURL(forDocumentURL: candidateURL)
+
+            if !existingFileNameKeys.contains(candidateFileName.lowercased()),
+               !existingFileNameKeys.contains(candidateConfigURL.lastPathComponent.lowercased()) {
+                return candidateURL
+            }
+
+            ordinal += 1
+        }
+    }
+
+    private func nextAvailableImportedScreenURL(
+        in directoryURL: URL,
+        sourceBaseName: String
+    ) -> URL {
+        let trimmedSourceBaseName = sourceBaseName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let safeBaseName = isValidImportedScreenBaseName(trimmedSourceBaseName)
+            ? trimmedSourceBaseName
+            : "imported"
+        let existingFileNameKeys = existingDocumentDirectoryFileNameKeys(in: directoryURL)
+        var suffix = 0
+
+        while true {
+            let baseName = suffix == 0 ? safeBaseName : "\(safeBaseName)_\(suffix)"
+            let candidateFileName = screenDocumentFileName(forBaseName: baseName)
+            let candidateURL = directoryURL.appendingPathComponent(candidateFileName)
+            let candidateConfigURL = configURL(forDocumentURL: candidateURL)
+
+            if !existingFileNameKeys.contains(candidateFileName.lowercased()),
+               !existingFileNameKeys.contains(candidateConfigURL.lastPathComponent.lowercased()) {
+                return candidateURL
+            }
+
+            suffix += 1
+        }
+    }
+
+    private func isValidImportedScreenBaseName(_ baseName: String) -> Bool {
+        guard !baseName.isEmpty,
+              baseName != ".",
+              baseName != "..",
+              !baseName.contains("/"),
+              !baseName.contains("\\"),
+              !baseName.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else {
+            return false
+        }
+
+        return true
+    }
+
+    private func existingDocumentDirectoryFileNameKeys(in directoryURL: URL) -> Set<String> {
+        let urls = (try? FileManager.default.contentsOfDirectory(
+            at: directoryURL,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        )) ?? []
+
+        return Set(urls.map { $0.lastPathComponent.lowercased() })
     }
 
     private func refreshDocumentFiles() {
@@ -3106,6 +3333,7 @@ struct ContentView: View {
             createTemplate: createTemplateFromSelectedDocument,
             applyTemplate: applyTemplateToSelectedDocument,
             saveSelectedDocumentAndReload: saveSelectedDocumentAndReload,
+            createScreensFromImportedTSV: createScreensFromImportedTSV,
             renameScreenDocument: renameScreenDocument,
             deleteDocument: deleteDocument,
             duplicateDocument: duplicateDocument,

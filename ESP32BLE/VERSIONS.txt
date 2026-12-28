@@ -1236,3 +1236,14 @@ V66.96
 speech selection improved
 271228 Mon 1500
 
+
+V66.97
+ESP — IMPORT TSV AS A NEW SCREEN
+import large TSVs can split them
+271228 Mon 1946
+
+
+
+
+
+

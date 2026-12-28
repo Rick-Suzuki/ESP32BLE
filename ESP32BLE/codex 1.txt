@@ -1,49 +1,59 @@
-Implemented the first-stage voice dropdown improvement.
+Implemented TSV import as a new screen.
 
-Changed files:
+Files changed:
 
 • ESP32BLE/Scrns/Set_Screen/Set_Screen.swift
-• ESP32BLE/Scrns/Main_Screen/Main_ButtonBehavior.swift
+• ESP32BLE/Scrns/ContentView.swift
 
-Unrelated existing changes were preserved:
+Existing unrelated changes were preserved:
 
-• ESP32BLE.xcodeproj/project.pbxproj
 • ESP32BLE/VERSIONS.txt
 • ESP32BLE/codex 1.txt
 
-Changes:
+Features:
 
-• Removed preferred English/Japanese voice promotion.
-• Removed selected-voice promotion to the first row.
-• Voices now sort by:
-   1. Localized base language name
-   2. Language code fallback
-   3. Localized region name
-   4. Region code fallback
-   5. Voice name
-   6. Locale identifier
-   7. Voice identifier
-• Script variants use the same base language code and remain grouped.
-• The existing checkmark remains beside the selected voice in its normal sorted position.
-• Selecting a voice no longer reorders the list.
-• The saved voice identifier is unchanged.
+• Added “Import TSV as New Screen” to the existing Settings import menu on iPad and iPhone.
+• Uses coordinated file access through the existing importer path.
+• Accepts UTF-8 with or without BOM.
+• Handles LF, CRLF and CR line endings.
+• Ignores blank lines.
+• Supports mixed two- and three-column rows.
+• Supports ordinary quoted fields and escaped double quotes.
+• Rejects quoted tabs and multiline quoted fields with clear errors.
+• Rejects empty cells, colon-containing cells, malformed quotes, invalid column counts, unsupported encodings, empty files and more than 400 entries.
+• Reports the first invalid row and column where applicable.
+• Does not infer headers.
 
-Fallback consistency:
+Screen creation:
 
-Settings and main-screen speech now use the same fallback order:
+• Generates imported.screen, imported 2.screen, imported 3.screen, and so on without overwriting existing files.
+• Creates one button per imported row in row-major order.
+• Fills unused cells with “_”.
+• Uses the existing functionKeyGridDimensions(for:) algorithm.
+• Examples:
+   • 2 entries: 2×1
+   • 3 entries: 3×1
+   • 4 entries: 2×2
+   • 5 entries: 3×2
+   • 10 entries: 5×2
+   • 400 entries: 20×20
+• Creates a default .config.json containing the generated grid dimensions.
+• The current screen is not changed until both the screen and configuration files have been created successfully.
+• The new screen is selected after creation.
 
-1. Saved voice identifier, if available.
-2. Voice matching the current full locale.
-3. Voice matching the current language code.
-4. First system-provided speech voice.
+Failure handling:
 
-An unavailable saved identifier is not overwritten. Settings displays the checkmark beside the resolved fallback voice, while the unavailable identifier remains stored.
+• The input is fully parsed and validated before file creation.
+• Staging files are used before moving them into their final locations.
+• If configuration creation fails after the screen file is moved, the created screen file is removed.
+• A sudden process termination between the two final moves could still theoretically leave one file temporarily; normal thrown failures are cleaned up.
 
 Verification:
 
-• Main_ButtonBehavior.swift live diagnostics: no issues found.
-• Settings live diagnostics timed out.
+• ContentView.swift live diagnostics: no issues found.
+• Set_Screen.swift live diagnostics timed out.
 • Full Xcode build: succeeded with no errors.
-• No device or runtime testing was performed.
+• Source inspection covered two-column, three-column, mixed rows, Unicode, blank-line handling, validation, grid sizing and name collision logic.
+• No automated parser test or device test was added.
 
-The existing SwiftUI Menu remains unchanged. Its initial scroll position is still system-managed, so whether it opens near the checked row requires testing on the supported iPhone and iPad devices.
+Device testing should cover UTF-8 files from Numbers and Excel, Japanese text, quoted fields, invalid rows, imported 2×3 and 5×2 cases, and repeated imports producing imported 2, imported 3, and later names.

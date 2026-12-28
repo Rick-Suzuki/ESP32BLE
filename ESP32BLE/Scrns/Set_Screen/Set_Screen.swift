@@ -2,6 +2,59 @@ import SwiftUI
 import UIKit
 import AVFoundation
 import UniformTypeIdentifiers
+
+private struct TSVImportDialogsModifier: ViewModifier {
+    @Binding var isChoicePresented: Bool
+    @Binding var isSplitPresetPresented: Bool
+    let pendingEntryCount: Int?
+    let importAsOneScreen: () -> Void
+    let importAsSplitScreens: (Int, Int) -> Void
+    let cancel: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .confirmationDialog(
+                "Import TSV",
+                isPresented: $isChoicePresented,
+                titleVisibility: .visible
+            ) {
+                Button("Split into multiple screens") {
+                    isChoicePresented = false
+                    isSplitPresetPresented = true
+                }
+                Button("Import as one screen") {
+                    importAsOneScreen()
+                }
+                Button("Cancel", role: .cancel) {
+                    cancel()
+                }
+            } message: {
+                if let pendingEntryCount {
+                    Text("This file contains \(pendingEntryCount) entries.")
+                }
+            }
+            .confirmationDialog(
+                "Split TSV into Screens",
+                isPresented: $isSplitPresetPresented,
+                titleVisibility: .visible
+            ) {
+                Button("3 × 3 — 9") { importAsSplitScreens(3, 3) }
+                Button("4 × 3 — 12") { importAsSplitScreens(4, 3) }
+                Button("4 × 4 — 16") { importAsSplitScreens(4, 4) }
+                Button("5 × 4 — 20") { importAsSplitScreens(5, 4) }
+                Button("6 × 4 — 24 (default)") { importAsSplitScreens(6, 4) }
+                Button("5 × 5 — 25") { importAsSplitScreens(5, 5) }
+                Button("6 × 5 — 30") { importAsSplitScreens(6, 5) }
+                Button("8 × 4 — 32") { importAsSplitScreens(8, 4) }
+                Button("6 × 6 — 36") { importAsSplitScreens(6, 6) }
+                Button("Cancel", role: .cancel) {
+                    cancel()
+                }
+            } message: {
+                Text("Choose the grid size for each screen.")
+            }
+    }
+}
 import WebKit
 
 struct SettingsScreen: View {
@@ -130,6 +183,7 @@ struct SettingsScreen: View {
         case screen
         case files
         case allFiles
+        case tsvNewScreen
     }
 
     private enum ImportConflictResolution {
@@ -210,6 +264,49 @@ struct SettingsScreen: View {
                 return "Couldn't read \(fileName)."
             }
         }
+    }
+
+    private enum TSVImportError: LocalizedError {
+        case unsupportedEncoding
+        case emptyFile
+        case tooFewColumns(row: Int)
+        case emptyCell(row: Int, column: Int)
+        case colonInCell(row: Int, column: Int)
+        case quotedTab(row: Int)
+        case multilineQuotedField(row: Int)
+        case malformedQuotes(row: Int)
+
+        var errorDescription: String? {
+            switch self {
+            case .unsupportedEncoding:
+                return "Unsupported encoding. Use a UTF-8 text or TSV file."
+            case .emptyFile:
+                return "The TSV file contains no nonblank rows."
+            case .tooFewColumns(let row):
+                return "Row \(row) has no importable columns."
+            case .emptyCell(let row, let column):
+                return "Row \(row), column \(column) is empty. Empty cells are not supported."
+            case .colonInCell(let row, let column):
+                return "Row \(row), column \(column) contains a colon. Colons are reserved by ESP button syntax."
+            case .quotedTab(let row):
+                return "Row \(row) contains a quoted tab. Quoted tabs are not supported in this import."
+            case .multilineQuotedField(let row):
+                return "Row \(row) starts a quoted multiline field. Multiline fields are not supported in this import."
+            case .malformedQuotes(let row):
+                return "Row \(row) contains malformed quoted text."
+            }
+        }
+    }
+
+    private struct ParsedTSVImport {
+        let slotLines: [String]
+        let omittedEntryCount: Int
+    }
+
+    private struct PendingTSVImport {
+        let data: Data
+        let sourceBaseName: String
+        let nonblankEntryCount: Int
     }
 
     private struct PendingImportConflict {
@@ -504,6 +601,7 @@ struct SettingsScreen: View {
     let createTemplate: (String, String?, String) throws -> TemplateCreationResult
     let applyTemplate: (URL, String) throws -> TemplateApplicationResult
     let saveSelectedDocumentAndReload: (String) -> Void
+    let createScreensFromImportedTSV: ([String], String, GridDimensions?) -> TSVScreenCreationResult
     let renameScreenDocument: (URL, String) -> (targetURL: URL?, errorMessage: String?)
     let deleteDocument: (URL) -> Void
     let duplicateDocument: (URL) -> Void
@@ -560,6 +658,9 @@ struct SettingsScreen: View {
     @State private var activeImportMode: SettingsImportMode?
     @State private var pendingImportedSelection: PendingImportedSelection?
     @State private var pendingImportSession: PendingImportSession?
+    @State private var pendingTSVImport: PendingTSVImport?
+    @State private var isTSVImportChoicePresented = false
+    @State private var isTSVSplitPresetPresented = false
     @State private var pendingImportConflict: PendingImportConflict?
     @State private var isImportConflictDialogPresented = false
     @State private var pendingOrdinaryFileImportSession: PendingImportSession?
@@ -1346,6 +1447,16 @@ struct SettingsScreen: View {
         } message: {
             Text("Some filenames already exist. Choose how to handle them.")
         }
+        .modifier(TSVImportDialogsModifier(
+            isChoicePresented: $isTSVImportChoicePresented,
+            isSplitPresetPresented: $isTSVSplitPresetPresented,
+            pendingEntryCount: pendingTSVImport?.nonblankEntryCount,
+            importAsOneScreen: importPendingTSVAsSingleScreen,
+            importAsSplitScreens: { columns, rows in
+                importPendingTSVAsSplitScreens(columns: columns, rows: rows)
+            },
+            cancel: cancelPendingTSVImport
+        ))
         .fileImporter(
             isPresented: isImporting,
             allowedContentTypes: activeImportContentTypes,
@@ -1517,6 +1628,9 @@ struct SettingsScreen: View {
             Button("Import Screen(s)") {
                 beginScreenImport()
             }
+            Button("Import TSV as New Screen") {
+                beginTSVNewScreenImport()
+            }
             Button("Import File(s)") {
                 beginOrdinaryFileImport()
             }
@@ -1556,6 +1670,10 @@ struct SettingsScreen: View {
             iphoneSettingsMenuActionRow(title: "Import Screen(s)") {
                 isIPhoneSettingsImportPopoverPresented = false
                 beginScreenImport()
+            }
+            iphoneSettingsMenuActionRow(title: "Import TSV as New Screen") {
+                isIPhoneSettingsImportPopoverPresented = false
+                beginTSVNewScreenImport()
             }
             iphoneSettingsMenuActionRow(title: "Import File(s)") {
                 isIPhoneSettingsImportPopoverPresented = false
@@ -1708,6 +1826,11 @@ struct SettingsScreen: View {
         pendingImportMode = .screen
     }
 
+    private func beginTSVNewScreenImport() {
+        activeImportMode = .tsvNewScreen
+        pendingImportMode = .tsvNewScreen
+    }
+
     private func handleFileImporterResult(_ result: Result<[URL], Error>) {
         let importMode = activeImportMode
         let shouldDeferScreenImport = isScreenImportMode(
@@ -1717,6 +1840,11 @@ struct SettingsScreen: View {
         pendingImportListMode = nil
         pendingImportMode = nil
         activeImportMode = nil
+
+        if importMode == .tsvNewScreen {
+            handleTSVNewScreenImport(result)
+            return
+        }
 
         if shouldDeferScreenImport {
             pendingImportedSelection = PendingImportedSelection(
@@ -1759,6 +1887,240 @@ struct SettingsScreen: View {
         
         activeImportMode = .files
         pendingImportMode = .files
+    }
+
+    private func handleTSVNewScreenImport(_ result: Result<[URL], Error>) {
+        guard case let .success(urls) = result else {
+            if case let .failure(error) = result,
+               (error as NSError).code != CocoaError.Code.userCancelled.rawValue {
+                renameAlertMessage = "Couldn't import the TSV file: \(error.localizedDescription)"
+            }
+            return
+        }
+
+        guard urls.count == 1, let sourceURL = urls.first else {
+            renameAlertMessage = "Select exactly one TSV or text file."
+            return
+        }
+
+        do {
+            let data = try readImportedFileData(from: sourceURL)
+            let sourceBaseName = sourceURL.deletingPathExtension().lastPathComponent
+            let nonblankEntryCount = try nonblankTSVEntryCount(from: data)
+            guard nonblankEntryCount > 0 else {
+                throw TSVImportError.emptyFile
+            }
+
+            if nonblankEntryCount > 32 {
+                pendingTSVImport = PendingTSVImport(
+                    data: data,
+                    sourceBaseName: sourceBaseName,
+                    nonblankEntryCount: nonblankEntryCount
+                )
+                isTSVImportChoicePresented = true
+            } else {
+                importTSVAsSingleScreen(data: data, sourceBaseName: sourceBaseName)
+            }
+        } catch {
+            renameAlertMessage = error.localizedDescription
+        }
+    }
+
+    private func importTSVAsSingleScreen(data: Data, sourceBaseName: String) {
+        do {
+            let parsedImport = try importedSlotLinesFromTSV(data, maximumEntries: maxFunctionKeyCount)
+            let creationResult = createScreensFromImportedTSV(
+                parsedImport.slotLines,
+                sourceBaseName,
+                nil
+            )
+            if let errorMessage = creationResult.errorMessage {
+                renameAlertMessage = errorMessage
+            } else if parsedImport.omittedEntryCount > 0 {
+                renameAlertMessage = "Imported \(parsedImport.slotLines.count) entries into \(creationResult.createdFileNames.first ?? "the new screen"). Omitted \(parsedImport.omittedEntryCount) additional nonblank entries."
+            } else {
+                showSettingsFeedback("Imported \(creationResult.createdFileNames.first ?? "new screen")")
+            }
+        } catch {
+            renameAlertMessage = error.localizedDescription
+        }
+    }
+
+    private func importPendingTSVAsSingleScreen() {
+        guard let pendingTSVImport else { return }
+        self.pendingTSVImport = nil
+        isTSVImportChoicePresented = false
+        importTSVAsSingleScreen(
+            data: pendingTSVImport.data,
+            sourceBaseName: pendingTSVImport.sourceBaseName
+        )
+    }
+
+    private func importPendingTSVAsSplitScreens(columns: Int, rows: Int) {
+        guard let pendingTSVImport else { return }
+        self.pendingTSVImport = nil
+        isTSVSplitPresetPresented = false
+
+        do {
+            let parsedImport = try importedSlotLinesFromTSV(pendingTSVImport.data, maximumEntries: nil)
+            let creationResult = createScreensFromImportedTSV(
+                parsedImport.slotLines,
+                pendingTSVImport.sourceBaseName,
+                (columns: columns, rows: rows)
+            )
+            if let errorMessage = creationResult.errorMessage {
+                renameAlertMessage = errorMessage
+            } else {
+                renameAlertMessage = "Created screens: \(creationResult.createdFileNames.joined(separator: ", "))."
+            }
+        } catch {
+            renameAlertMessage = error.localizedDescription
+        }
+    }
+
+    private func cancelPendingTSVImport() {
+        pendingTSVImport = nil
+        isTSVImportChoicePresented = false
+        isTSVSplitPresetPresented = false
+    }
+
+    private func normalizedTSVText(from data: Data) throws -> String {
+        guard !data.isEmpty else {
+            throw TSVImportError.emptyFile
+        }
+
+        if data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF]) {
+            throw TSVImportError.unsupportedEncoding
+        }
+
+        guard var text = String(data: data, encoding: .utf8) else {
+            throw TSVImportError.unsupportedEncoding
+        }
+
+        if text.first == "\u{FEFF}" {
+            text.removeFirst()
+        }
+
+        return text
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+    }
+
+    private func nonblankTSVEntryCount(from data: Data) throws -> Int {
+        let normalizedText = try normalizedTSVText(from: data)
+        return normalizedText
+            .components(separatedBy: "\n")
+            .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            .count
+    }
+
+    private func importedSlotLinesFromTSV(
+        _ data: Data,
+        maximumEntries: Int?
+    ) throws -> ParsedTSVImport {
+        let normalizedText = try normalizedTSVText(from: data)
+        let physicalLines = normalizedText.components(separatedBy: "\n")
+        var importedLines: [String] = []
+        var omittedEntryCount = 0
+
+        for (lineOffset, line) in physicalLines.enumerated() {
+            let rowNumber = lineOffset + 1
+            guard !line.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                continue
+            }
+
+            if let maximumEntries, importedLines.count >= maximumEntries {
+                omittedEntryCount += 1
+                continue
+            }
+
+            let cells = try parseTSVRow(line, rowNumber: rowNumber)
+            guard !cells.isEmpty else {
+                throw TSVImportError.tooFewColumns(row: rowNumber)
+            }
+
+            let importedCells = Array(cells.prefix(3))
+
+            for (columnOffset, cell) in importedCells.enumerated() {
+                let columnNumber = columnOffset + 1
+                guard !cell.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    throw TSVImportError.emptyCell(row: rowNumber, column: columnNumber)
+                }
+                guard !cell.contains(":") else {
+                    throw TSVImportError.colonInCell(row: rowNumber, column: columnNumber)
+                }
+            }
+
+            if importedCells.count == 1 {
+                importedLines.append("::\(importedCells[0])")
+            } else if importedCells.count == 2 {
+                importedLines.append("\(importedCells[0])::\(importedCells[1])")
+            } else {
+                importedLines.append("\(importedCells[0])::\(importedCells[1]):\(importedCells[2])")
+            }
+
+        }
+
+        guard !importedLines.isEmpty else {
+            throw TSVImportError.emptyFile
+        }
+
+        return ParsedTSVImport(
+            slotLines: importedLines,
+            omittedEntryCount: omittedEntryCount
+        )
+    }
+
+    private func parseTSVRow(_ line: String, rowNumber: Int) throws -> [String] {
+        let characters = Array(line)
+        var cells: [String] = []
+        var currentCell = ""
+        var isQuoted = false
+        var closedQuote = false
+        var index = 0
+
+        while index < characters.count {
+            let character = characters[index]
+
+            if isQuoted {
+                if character == "\"" {
+                    if index + 1 < characters.count, characters[index + 1] == "\"" {
+                        currentCell.append("\"")
+                        index += 2
+                        continue
+                    }
+                    isQuoted = false
+                    closedQuote = true
+                } else if character == "\t" {
+                    throw TSVImportError.quotedTab(row: rowNumber)
+                } else {
+                    currentCell.append(character)
+                }
+            } else if character == "\"" {
+                guard currentCell.isEmpty, !closedQuote else {
+                    throw TSVImportError.malformedQuotes(row: rowNumber)
+                }
+                isQuoted = true
+            } else if character == "\t" {
+                cells.append(currentCell)
+                currentCell = ""
+                closedQuote = false
+            } else {
+                guard !closedQuote else {
+                    throw TSVImportError.malformedQuotes(row: rowNumber)
+                }
+                currentCell.append(character)
+            }
+
+            index += 1
+        }
+
+        guard !isQuoted else {
+            throw TSVImportError.multilineQuotedField(row: rowNumber)
+        }
+
+        cells.append(currentCell)
+        return cells
     }
 
     private func beginFullBackupRestore() {
@@ -1969,6 +2331,8 @@ struct SettingsScreen: View {
             return ordinaryFileImportContentTypes
         case .allFiles:
             return [zipImportType]
+        case .tsvNewScreen:
+            return [tsvImportType, plainTextImportType]
         case nil:
             return [.data]
         }
@@ -7154,6 +7518,10 @@ struct SettingsScreen: View {
         UTType(filenameExtension: "txt") ?? .plainText
     }
 
+    private var tsvImportType: UTType {
+        UTType(filenameExtension: "tsv") ?? .plainText
+    }
+
     private var screenDocumentImportType: UTType {
         UTType(filenameExtension: screenDocumentFileExtension) ?? .data
     }
@@ -7264,6 +7632,8 @@ struct SettingsScreen: View {
                     ? settingsUnsupportedFullBackupZIPMessage
                     : "Couldn't import full backup: \(error.localizedDescription)"
             }
+        case .tsvNewScreen:
+            return
         }
     }
 
