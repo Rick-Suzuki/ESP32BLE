@@ -50,6 +50,7 @@ struct MainScreenButtonLabelView: View {
     let imageForegroundText: String
     let isMainScreenVisible: Bool
     let isSpeechOnlyMode: Bool
+    let isLanguageDisplayScreen: Bool
     @Environment(\.displayScale) private var displayScale
     @Environment(\.scenePhase) private var scenePhase
     @State private var buttonImage: UIImage?
@@ -249,7 +250,11 @@ struct MainScreenButtonLabelView: View {
             case .right:
                 symbolContent(name: rightSymbolDisplay.name, subtitle: rightSymbolDisplay.subtitle)
             case .last:
-                textLabel(title: lastRightTitleComponent)
+                if isLanguageDisplayScreen {
+                    symbolContent(name: rightSymbolDisplay.name, subtitle: rightSymbolDisplay.subtitle)
+                } else {
+                    textLabel(title: lastRightTitleComponent)
+                }
             case .both:
                 VStack(spacing: 6) {
                     textLabel(title: leftTitle)
@@ -263,7 +268,11 @@ struct MainScreenButtonLabelView: View {
             case .right:
                 emojiContent(emoji: rightEmojiDisplay.emoji, subtitle: rightEmojiDisplay.subtitle)
             case .last:
-                textLabel(title: lastRightTitleComponent)
+                if isLanguageDisplayScreen {
+                    emojiContent(emoji: rightEmojiDisplay.emoji, subtitle: rightEmojiDisplay.subtitle)
+                } else {
+                    textLabel(title: lastRightTitleComponent)
+                }
             case .both:
                 VStack(spacing: 6) {
                     textLabel(title: leftTitle)
@@ -301,7 +310,15 @@ struct MainScreenButtonLabelView: View {
                 textLabel(title: imageForegroundText)
             }
         case .last:
-            if imageForegroundSymbolName == nil && imageForegroundText.isEmpty {
+            if isLanguageDisplayScreen {
+                if imageForegroundSymbolName == nil && imageForegroundText.isEmpty {
+                    EmptyView()
+                } else if let imageForegroundSymbolName {
+                    imageForegroundSymbolContent(name: imageForegroundSymbolName, text: imageForegroundText)
+                } else {
+                    textLabel(title: imageForegroundText)
+                }
+            } else if imageForegroundSymbolName == nil && imageForegroundText.isEmpty {
                 EmptyView()
             } else if let imageForegroundSymbolName {
                 imageForegroundSymbolContent(

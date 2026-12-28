@@ -470,6 +470,38 @@ extension MainScreen {
         ]
     }
 
+    var hasThreeFormMainGridEntries: Bool {
+        functionKeys.contains { entry in
+            languageButtonTextComponents(for: entry) != nil
+        }
+    }
+
+    private func languageButtonTextComponents(for entry: FunctionKeyEntry) -> [String]? {
+        guard !entry.isBlankPlaceholder,
+              entry.displayUsesAlternateText,
+              !entry.isHiddenInNormalMode,
+              !resolvedAlternateDisplayText(for: entry).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              targetWidgetDescriptorForGridEntry(entry) == nil,
+              !isMIDICommandForGridEntry(entry),
+              !isMIDIControlChangeCommandForGridEntry(entry),
+              parsedSFSymbolDisplay(for: entry) == nil,
+              parsedPlainImageDisplay(for: entry) == nil,
+              parsedEmojiDisplay(for: entry) == nil else {
+            return nil
+        }
+
+        let components = displayText(from: resolvedAlternateDisplayText(for: entry))
+            .components(separatedBy: ":")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+        guard components.count == 2,
+              components.allSatisfy({ !$0.isEmpty }) else {
+            return nil
+        }
+
+        return components
+    }
+
     func buttonTitle(for entry: FunctionKeyEntry, defaultMIDIChannel: Int) -> String {
         let commandDefaultLabel = commandDefaultLabel(for: entry, defaultMIDIChannel: defaultMIDIChannel)
         let alternateDisplayText = effectiveAlternateDisplayText(for: entry, defaultMIDIChannel: defaultMIDIChannel)
@@ -485,8 +517,20 @@ extension MainScreen {
         case .left:
             return displayKeyboardModifierSymbols(in: displayText(from: entry.primaryDisplayText))
         case .right:
+            if hasThreeFormMainGridEntries,
+               let components = languageButtonTextComponents(for: entry) {
+                return components[0]
+            }
             return displayText(from: alternateDisplayText)
         case .last:
+            if hasThreeFormMainGridEntries,
+               let components = languageButtonTextComponents(for: entry) {
+                return components[1]
+            }
+            if hasThreeFormMainGridEntries,
+               entry.displayUsesAlternateText {
+                return displayText(from: alternateDisplayText)
+            }
             return displayTextAfterLastColon(in: alternateDisplayText)
         case .both:
             return "\(displayText(from: entry.primaryDisplayText))\n\(displayText(from: alternateDisplayText))"
@@ -2672,6 +2716,7 @@ extension MainScreen {
             imageForegroundText: symbolDisplay == nil ? (plainImageDisplay?.foregroundText ?? "") : "",
             isMainScreenVisible: isMainScreenVisible,
             isSpeechOnlyMode: mainGridButtonMode == .speech,
+            isLanguageDisplayScreen: hasThreeFormMainGridEntries,
             displayMode: displayMode,
             widgetDescriptor: targetWidgetDescriptorForGridEntry(entry),
             widgetHeaderContent: widgetHeaderContent(for: entry),

@@ -1225,9 +1225,10 @@ V66.93
 
 V66.94
 fixed enter single chars before colon
-ESP — FIX SPEECH-ONLY BUTTON MODE
+fixed speech delay on 2 lines
 271228 Mon 1356
 
-
-
+V66.95
+speech btn working for languages
+271228 Mon 1423
 

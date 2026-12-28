@@ -30,7 +30,17 @@ extension MainScreen {
     }
 
     func advanceDisplayMode() {
-        displayMode = displayMode.next()
+        displayMode = displayMode.next(hasThreeFormEntries: hasThreeFormMainGridEntries)
+        savePersistedDisplayMode()
+    }
+
+    func normalizeDisplayModeForCurrentScreen() {
+        let normalizedMode = displayMode.normalized(hasThreeFormEntries: hasThreeFormMainGridEntries)
+        guard normalizedMode != displayMode else {
+            return
+        }
+
+        displayMode = normalizedMode
         savePersistedDisplayMode()
     }
 

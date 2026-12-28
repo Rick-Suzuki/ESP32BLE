@@ -269,6 +269,7 @@ struct MainScreenBottomBar: View {
     let isMediaOrWaitActive: Bool
     let mainGridButtonMode: MainGridButtonMode
     let displayMode: FunctionKeyDisplayMode
+    let hasThreeFormDisplayModes: Bool
     let displayModeButtonColor: Color
     let fontControlColor: Color
     let speechRecognitionActiveColor: Color
@@ -503,7 +504,7 @@ struct MainScreenBottomBar: View {
             Button {
                 onAdvanceDisplayMode()
             } label: {
-                Text(displayMode.title)
+                Text(displayMode.title(hasThreeFormEntries: hasThreeFormDisplayModes))
                     .font(bottomToolbarButtonFont)
                     .lineLimit(1)
                     .minimumScaleFactor(bottomToolbarMinimumScaleFactor)

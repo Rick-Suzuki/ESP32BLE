@@ -1,6 +1,6 @@
 import Foundation
 
-enum FunctionKeyDisplayMode: CaseIterable {
+enum FunctionKeyDisplayMode: CaseIterable, Equatable {
     case left
     case right
     case last
@@ -21,7 +21,16 @@ enum FunctionKeyDisplayMode: CaseIterable {
         }
     }
 
-    func next() -> Self {
+    func next(hasThreeFormEntries: Bool = true) -> Self {
+        guard hasThreeFormEntries else {
+            switch self {
+            case .left:
+                return .right
+            case .right, .last, .both:
+                return .left
+            }
+        }
+
         switch self {
         case .left:
             return .right
@@ -57,6 +66,41 @@ enum FunctionKeyDisplayMode: CaseIterable {
             return "Btn Text"
         case .both:
             return "All"
+        }
+    }
+
+    func title(hasThreeFormEntries: Bool) -> String {
+        guard hasThreeFormEntries else {
+            switch self {
+            case .left:
+                return "Command"
+            case .right, .last, .both:
+                return "Button"
+            }
+        }
+
+        switch self {
+        case .left:
+            return "Command"
+        case .right:
+            return "Button first"
+        case .last:
+            return "Button second"
+        case .both:
+            return "Button"
+        }
+    }
+
+    func normalized(hasThreeFormEntries: Bool) -> Self {
+        if hasThreeFormEntries {
+            return self == .both ? .right : self
+        }
+
+        switch self {
+        case .left, .right:
+            return self
+        case .last, .both:
+            return .right
         }
     }
 }

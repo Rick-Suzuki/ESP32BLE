@@ -1,92 +1,122 @@
 Read-only investigation complete. No files were modified.
 
-Working tree
+Relevant implementation
 
-Existing uncommitted changes remain unchanged, including the speech-mode fix and Smart Editor diagnostics.
+ESP Settings voice handling is in:
 
-Confirmed speech path
-
-Main_ButtonBehavior.swift:
-
-• sendMainGridEntry(_:defaultMIDIChannel:) calls speakMainGridEntry when the mode’s speaksText property is true.
-• Both speech and spk/active use this path.
-• Speech mode now returns before command processing; spk/active continues its normal command behavior.
-• speakMainGridEntry(:) obtains spokenTitle(for:), then creates one speech request through speakMainGridText(:).
-• speakMainGridText(:) creates exactly one AVSpeechUtterance and sends it to AVSpeechSynthesizer.speak(:).
-
-Line-break handling
-
-buttonTitle(for:) constructs the visible button label. In .both mode it explicitly combines the two display values with an actual newline:
-
-"\(command)\n\(buttonText)"
+ESP32BLE/Scrns/Set_Screen/Set_Screen.swift
 
 
-displayText(from:) converts stored escape sequences:
+The main speech fallback is in:
 
-\n -> actual newline
-
-\t -> tab
+ESP32BLE/Scrns/Main_Screen/Main_ButtonBehavior.swift
 
 
-The important speech code is currently:
+The dropdown is built by textToSpeechVoiceMenu. It displays availableSpeechVoices using each SpeechVoiceOption.menuTitle.
 
-let spokenText = spokenTitle(for: entry)
+Voice source
 
-    .replacingOccurrences(of: "\n", with: ", ")
+loadSpeechVoicesIfNeeded() calls:
 
-    .trimmingCharacters(in: .whitespacesAndNewlines)
-
-
-Therefore, the synthesizer does not receive an actual newline for this path. It receives text such as:
-
-test, area
+AVSpeechSynthesisVoice.speechVoices()
 
 
-That comma is the most likely source of the noticeable pause. The speech text is still one utterance, not two utterances.
+Every system-provided voice is converted into SpeechVoiceOption with:
 
-speakMainGridText(:) subsequently calls speechSynthesisText(:), which collapses whitespace using the regular expression "\s+" and trims the result. It does not remove punctuation, so the inserted comma remains.
+• identifier: AVSpeechSynthesisVoice.identifier
+• localeIdentifier: AVSpeechSynthesisVoice.language
+• languageCode: parsed language code such as es
+• languageDisplayName: Locale.current.localizedString(forIdentifier:)
+• name: AVSpeechSynthesisVoice.name
+• menuTitle: "(voice.name) ((localeName))"
 
-Other speech sources
+Voice quality is not read, stored, displayed or used for sorting. Enhanced, compact or otherwise different voice qualities are therefore not distinguished by ESP’s UI.
 
-spokenTitle(for:) first checks explicit spoken-text commands. If present, their resolved text also goes through speakMainGridEntry(_:) and therefore receives the same newline-to-comma conversion.
+Dropdown ordering
 
-If no explicit spoken text exists, speech normally prefers the alternate/button text, then falls back to the command text. speechMatchDisplayText may select the text after the final colon for existing symbol, emoji or colon-formatted entries.
+orderedSpeechVoices(_:, selectedIdentifier:) applies these rules:
 
-Other direct speakMainGridText callers already receive the general whitespace normalization without the newline-to-comma conversion.
+1. A fixed preferred-voice list is assigned priority:
+
+Eddy en-US
+Samantha en-US
+Daniel en-GB
+Shelley en-GB
+Karen en-AU
+Eddy ja-JP
+Kyoko ja-JP
+
+2. Preferred voices sort before all other voices in that exact priority order.
+
+3. All non-preferred voices are sorted by localized language name.
+
+4. If localized language names match, voices sort by voice name.
+
+5. If voice names also match, menuTitle is used as the final tie-breaker.
+
+6. If the stored selected identifier exists, that voice is removed from its sorted position and inserted at the top.
+
+There are no menu section headers or explicit language groups.
+
+Spanish behavior
+
+Spanish voices are not in the preferred list, so they receive the normal non-preferred priority.
+
+They are sorted using the localized language name first. Depending on the current locale, this may be displayed as a common “Spanish” label or as a regional label such as “Spanish (Spain)” or “Spanish (Mexico).”
+
+If the localized names are equal, the voice name is used next. If the selected Spanish voice is currently stored, it is moved to the very top of the entire dropdown, which can make the Spanish ordering appear unusual.
+
+Spanish regional variants are not explicitly grouped by language code or region. They may appear together because their localized language names match, but that grouping depends on the system’s localization data.
+
+Device and OS differences
+
+The available list can differ between devices and OS versions because it comes directly from AVSpeechSynthesisVoice.speechVoices(). Differences can result from:
+
+• Installed or downloaded speech voices.
+• Enhanced voice availability.
+• OS version changes.
+• Locale data and localized language names.
+• The device’s current language or regional settings.
+
+The fixed preferred ordering is deterministic once the system voice list is known, but the list itself and localized labels are device-dependent.
+
+Persistence and unavailable voices
+
+The selected identifier is stored in:
+
+@AppStorage("selectedTextToSpeechVoiceIdentifier")
+
+
+The stable value stored is AVSpeechSynthesisVoice.identifier, not the displayed name or array position.
+
+The Settings UI resolves the selected voice as follows:
+
+1. Use the stored identifier if it is present in availableSpeechVoices.
+2. Otherwise use AVSpeechSynthesisVoice(language: Locale.current.identifier).
+3. If that fails, use the first available voice.
+4. If no voices exist, display “voice”.
+
+The fallback does not appear to overwrite the stored identifier, so an unavailable identifier may remain persisted while a temporary fallback is shown.
+
+Main-screen speech uses a related but slightly different fallback in resolvedSpeechVoice():
+
+1. Use AVSpeechSynthesisVoice(identifier:) for the stored identifier.
+2. Otherwise use AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.currentLanguageCode()).
+3. It does not fall back to the first entry in availableSpeechVoices.
+
+The Settings fallback and main-screen fallback can therefore choose different voices in an unavailable-voice situation.
 
 Assessment
 
-Confirmed:
+The preferred English and Japanese voices are intentionally promoted, and the selected voice is intentionally moved to the top. That explains some unusual ordering and is source-confirmed.
 
-• The app makes one AVSpeechUtterance.
-• Main-grid multiline speech deliberately changes each newline to comma-plus-space.
-• The comma remains when speechSynthesisText normalizes whitespace.
-• The visible two-line layout is independent of the speech transformation.
+The general language/name sorting is reasonable, but Spanish regional grouping is incidental rather than explicit. Voice quality is also invisible, so users cannot tell why two similarly named voices may sound different.
 
-Likely but requiring device confirmation:
+A small compatible improvement would be to include the actual locale identifier in the menu label or use it as an additional sorting tie-breaker, for example:
 
-• Replacing the comma with a space will make “test area” sound more naturally connected.
-• Voice, language, rate and punctuation interpretation can still affect the exact pause.
+Voice Name (Spanish, es-MX)
 
-Recommended smallest change
 
-Remove the newline-to-“, ” replacement from speakMainGridEntry(:) and pass the spoken title directly to speakMainGridText(:). The existing speechSynthesisText(_:) will convert newlines, tabs and repeated whitespace to single spaces.
+That would make regional variants distinguishable and provide deterministic ordering without changing the stored identifier or selected-voice behavior. It would still be a UI change and should be device-checked with Spanish voices installed.
 
-This preserves:
-
-• Button appearance and line breaks.
-• One utterance per activation.
-• Explicit spoken-text command selection.
-• Voice and speech-rate selection.
-• Existing command and speech-mode behavior.
-
-Focused device tests:
-
-• Speech mode: a button stored with test\narea.
-• spk/active mode with the same button.
-• Two or more consecutive line breaks.
-• A normal one-line button such as “Close App”.
-• An explicit spoken-text command containing line breaks.
-• Existing emoji, SF Symbol and image buttons to confirm their speech text remains unchanged.
-
-No implementation was made in this stage.
+No device inspection or runtime voice-list comparison was performed, so the exact Spanish labels and installed choices remain device-dependent.

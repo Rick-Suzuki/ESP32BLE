@@ -1264,6 +1264,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             }
             .onChange(of: functionKeys.map(\.rawLine)) {
                 resetMIDIActivations()
+                normalizeDisplayModeForCurrentScreen()
             }
             .onChange(of: midiDefaultChannel) {
                 resetMIDIActivations()
@@ -4175,6 +4176,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             isMediaOrWaitActive: isMediaOrWaitActive,
             mainGridButtonMode: mainGridButtonMode,
             displayMode: displayMode,
+            hasThreeFormDisplayModes: hasThreeFormMainGridEntries,
             displayModeButtonColor: displayModeButtonColor,
             fontControlColor: fontControlColor,
             speechRecognitionActiveColor: speechRecognitionActiveColor,
@@ -7456,6 +7458,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
     private func handleSelectedDocumentDisplayNameChange() {
         restorePersistedMainScreenModes()
+        normalizeDisplayModeForCurrentScreen()
         restoreVisibleGridState()
         cancelDocumentRename()
         isGridEditModeEnabled = false
@@ -7532,6 +7535,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         }
 
         loadFunctionKeys(selectedDocumentURL)
+        normalizeDisplayModeForCurrentScreen()
         restoreVisibleGridState()
     }
 
