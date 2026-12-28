@@ -1,122 +1,49 @@
-Read-only investigation complete. No files were modified.
+Implemented the first-stage voice dropdown improvement.
 
-Relevant implementation
+Changed files:
 
-ESP Settings voice handling is in:
+• ESP32BLE/Scrns/Set_Screen/Set_Screen.swift
+• ESP32BLE/Scrns/Main_Screen/Main_ButtonBehavior.swift
 
-ESP32BLE/Scrns/Set_Screen/Set_Screen.swift
+Unrelated existing changes were preserved:
 
+• ESP32BLE.xcodeproj/project.pbxproj
+• ESP32BLE/VERSIONS.txt
+• ESP32BLE/codex 1.txt
 
-The main speech fallback is in:
+Changes:
 
-ESP32BLE/Scrns/Main_Screen/Main_ButtonBehavior.swift
+• Removed preferred English/Japanese voice promotion.
+• Removed selected-voice promotion to the first row.
+• Voices now sort by:
+   1. Localized base language name
+   2. Language code fallback
+   3. Localized region name
+   4. Region code fallback
+   5. Voice name
+   6. Locale identifier
+   7. Voice identifier
+• Script variants use the same base language code and remain grouped.
+• The existing checkmark remains beside the selected voice in its normal sorted position.
+• Selecting a voice no longer reorders the list.
+• The saved voice identifier is unchanged.
 
+Fallback consistency:
 
-The dropdown is built by textToSpeechVoiceMenu. It displays availableSpeechVoices using each SpeechVoiceOption.menuTitle.
+Settings and main-screen speech now use the same fallback order:
 
-Voice source
+1. Saved voice identifier, if available.
+2. Voice matching the current full locale.
+3. Voice matching the current language code.
+4. First system-provided speech voice.
 
-loadSpeechVoicesIfNeeded() calls:
+An unavailable saved identifier is not overwritten. Settings displays the checkmark beside the resolved fallback voice, while the unavailable identifier remains stored.
 
-AVSpeechSynthesisVoice.speechVoices()
+Verification:
 
+• Main_ButtonBehavior.swift live diagnostics: no issues found.
+• Settings live diagnostics timed out.
+• Full Xcode build: succeeded with no errors.
+• No device or runtime testing was performed.
 
-Every system-provided voice is converted into SpeechVoiceOption with:
-
-• identifier: AVSpeechSynthesisVoice.identifier
-• localeIdentifier: AVSpeechSynthesisVoice.language
-• languageCode: parsed language code such as es
-• languageDisplayName: Locale.current.localizedString(forIdentifier:)
-• name: AVSpeechSynthesisVoice.name
-• menuTitle: "(voice.name) ((localeName))"
-
-Voice quality is not read, stored, displayed or used for sorting. Enhanced, compact or otherwise different voice qualities are therefore not distinguished by ESP’s UI.
-
-Dropdown ordering
-
-orderedSpeechVoices(_:, selectedIdentifier:) applies these rules:
-
-1. A fixed preferred-voice list is assigned priority:
-
-Eddy en-US
-Samantha en-US
-Daniel en-GB
-Shelley en-GB
-Karen en-AU
-Eddy ja-JP
-Kyoko ja-JP
-
-2. Preferred voices sort before all other voices in that exact priority order.
-
-3. All non-preferred voices are sorted by localized language name.
-
-4. If localized language names match, voices sort by voice name.
-
-5. If voice names also match, menuTitle is used as the final tie-breaker.
-
-6. If the stored selected identifier exists, that voice is removed from its sorted position and inserted at the top.
-
-There are no menu section headers or explicit language groups.
-
-Spanish behavior
-
-Spanish voices are not in the preferred list, so they receive the normal non-preferred priority.
-
-They are sorted using the localized language name first. Depending on the current locale, this may be displayed as a common “Spanish” label or as a regional label such as “Spanish (Spain)” or “Spanish (Mexico).”
-
-If the localized names are equal, the voice name is used next. If the selected Spanish voice is currently stored, it is moved to the very top of the entire dropdown, which can make the Spanish ordering appear unusual.
-
-Spanish regional variants are not explicitly grouped by language code or region. They may appear together because their localized language names match, but that grouping depends on the system’s localization data.
-
-Device and OS differences
-
-The available list can differ between devices and OS versions because it comes directly from AVSpeechSynthesisVoice.speechVoices(). Differences can result from:
-
-• Installed or downloaded speech voices.
-• Enhanced voice availability.
-• OS version changes.
-• Locale data and localized language names.
-• The device’s current language or regional settings.
-
-The fixed preferred ordering is deterministic once the system voice list is known, but the list itself and localized labels are device-dependent.
-
-Persistence and unavailable voices
-
-The selected identifier is stored in:
-
-@AppStorage("selectedTextToSpeechVoiceIdentifier")
-
-
-The stable value stored is AVSpeechSynthesisVoice.identifier, not the displayed name or array position.
-
-The Settings UI resolves the selected voice as follows:
-
-1. Use the stored identifier if it is present in availableSpeechVoices.
-2. Otherwise use AVSpeechSynthesisVoice(language: Locale.current.identifier).
-3. If that fails, use the first available voice.
-4. If no voices exist, display “voice”.
-
-The fallback does not appear to overwrite the stored identifier, so an unavailable identifier may remain persisted while a temporary fallback is shown.
-
-Main-screen speech uses a related but slightly different fallback in resolvedSpeechVoice():
-
-1. Use AVSpeechSynthesisVoice(identifier:) for the stored identifier.
-2. Otherwise use AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.currentLanguageCode()).
-3. It does not fall back to the first entry in availableSpeechVoices.
-
-The Settings fallback and main-screen fallback can therefore choose different voices in an unavailable-voice situation.
-
-Assessment
-
-The preferred English and Japanese voices are intentionally promoted, and the selected voice is intentionally moved to the top. That explains some unusual ordering and is source-confirmed.
-
-The general language/name sorting is reasonable, but Spanish regional grouping is incidental rather than explicit. Voice quality is also invisible, so users cannot tell why two similarly named voices may sound different.
-
-A small compatible improvement would be to include the actual locale identifier in the menu label or use it as an additional sorting tie-breaker, for example:
-
-Voice Name (Spanish, es-MX)
-
-
-That would make regional variants distinguishable and provide deterministic ordering without changing the stored identifier or selected-voice behavior. It would still be a UI change and should be device-checked with Spanish voices installed.
-
-No device inspection or runtime voice-list comparison was performed, so the exact Spanish labels and installed choices remain device-dependent.
+The existing SwiftUI Menu remains unchanged. Its initial scroll position is still system-managed, so whether it opens near the checked row requires testing on the supported iPhone and iPad devices.

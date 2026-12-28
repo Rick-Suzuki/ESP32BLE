@@ -3244,11 +3244,10 @@ struct SettingsScreen: View {
 
     private var textToSpeechVoiceMenu: some View {
         Menu {
-            ForEach(availableSpeechVoices, id: \.identifier) { voice in
+            ForEach(menuSpeechVoices, id: \.identifier) { voice in
                 Button {
                     
                     selectedTextToSpeechVoiceIdentifier = voice.identifier
-                    availableSpeechVoices = orderedSpeechVoices(availableSpeechVoices, selectedIdentifier: voice.identifier)
                     previewSpeechVoice(voice)
                 } label: {
                     if voice.identifier == resolvedTextToSpeechVoiceIdentifier {
@@ -3279,6 +3278,19 @@ struct SettingsScreen: View {
         }
         .accessibilityLabel("Text to speech voice")
         .accessibilityValue(selectedSpeechVoiceDisplayName)
+    }
+
+    private var menuSpeechVoices: [SpeechVoiceOption] {
+        guard let selectedIndex = availableSpeechVoices.firstIndex(
+            where: { $0.identifier == resolvedTextToSpeechVoiceIdentifier }
+        ) else {
+            return availableSpeechVoices
+        }
+
+        var voices = availableSpeechVoices
+        let selectedVoice = voices.remove(at: selectedIndex)
+        voices.insert(selectedVoice, at: 0)
+        return voices
     }
 
     private var textToSpeechRateControl: some View {
@@ -9312,15 +9324,18 @@ struct SettingsScreen: View {
     }
 
     private var resolvedTextToSpeechVoiceIdentifier: String {
-        if availableSpeechVoices.contains(where: { $0.identifier == selectedTextToSpeechVoiceIdentifier }) {
-            return selectedTextToSpeechVoiceIdentifier
+        guard !availableSpeechVoices.isEmpty else { return "" }
+
+        let resolvedIdentifier = espResolvedSpeechVoice(
+            savedIdentifier: selectedTextToSpeechVoiceIdentifier
+        )?.identifier
+
+        if let resolvedIdentifier,
+           availableSpeechVoices.contains(where: { $0.identifier == resolvedIdentifier }) {
+            return resolvedIdentifier
         }
 
-        if let defaultVoice = AVSpeechSynthesisVoice(language: Locale.current.identifier) {
-            return defaultVoice.identifier
-        }
-
-        return availableSpeechVoices.first?.identifier ?? ""
+        return availableSpeechVoices[0].identifier
     }
 
     private var selectedSpeechVoiceDisplayName: String {
@@ -9336,47 +9351,55 @@ struct SettingsScreen: View {
 
         let loadedVoices = AVSpeechSynthesisVoice.speechVoices()
             .map { voice in
+                let locale = Locale(identifier: voice.language)
                 let localeName = Locale.current.localizedString(forIdentifier: voice.language) ?? voice.language
+                let languageCode = locale.language.languageCode?.identifier.lowercased() ?? voice.language.lowercased()
+                let regionCode = locale.region?.identifier.uppercased() ?? ""
+                let baseLanguageDisplayName = Locale.current.localizedString(forLanguageCode: languageCode) ?? languageCode
+                let regionDisplayName = regionCode.isEmpty
+                    ? ""
+                    : (Locale.current.localizedString(forRegionCode: regionCode) ?? regionCode)
+                let languageAndRegion = regionDisplayName.isEmpty
+                    ? baseLanguageDisplayName
+                    : "\(baseLanguageDisplayName) (\(regionDisplayName))"
                 return SpeechVoiceOption(
                     identifier: voice.identifier,
                     localeIdentifier: voice.language,
-                    languageCode: Locale(identifier: voice.language).language.languageCode?.identifier.lowercased() ?? "",
+                    languageCode: languageCode,
+                    regionCode: regionCode,
+                    baseLanguageDisplayName: baseLanguageDisplayName,
+                    regionDisplayName: regionDisplayName,
                     languageDisplayName: localeName,
                     name: voice.name,
-                    menuTitle: "\(voice.name) (\(localeName))"
+                    menuTitle: "\(languageAndRegion) — \(voice.name)"
                 )
             }
 
-        availableSpeechVoices = orderedSpeechVoices(
-            loadedVoices,
-            selectedIdentifier: selectedTextToSpeechVoiceIdentifier
-        )
+        availableSpeechVoices = orderedSpeechVoices(loadedVoices)
     }
 
-    private func orderedSpeechVoices(_ voices: [SpeechVoiceOption], selectedIdentifier: String) -> [SpeechVoiceOption] {
-        let preferredVoices: [(name: String, localePrefix: String)] = [
-            ("Eddy", "en-US"),
-            ("Samantha", "en-US"),
-            ("Daniel", "en-GB"),
-            ("Shelley", "en-GB"),
-            ("Karen", "en-AU"),
-            ("Eddy", "ja-JP"),
-            ("Kyoko", "ja-JP")
-        ]
-
-        let sortedVoices = voices.sorted { leftVoice, rightVoice in
-            let leftPriority = preferredVoicePriority(for: leftVoice, preferredVoices: preferredVoices)
-            let rightPriority = preferredVoicePriority(for: rightVoice, preferredVoices: preferredVoices)
-
-            if leftPriority != rightPriority {
-                return leftPriority < rightPriority
+    private func orderedSpeechVoices(_ voices: [SpeechVoiceOption]) -> [SpeechVoiceOption] {
+        voices.sorted { leftVoice, rightVoice in
+            let languageComparison = leftVoice.baseLanguageDisplayName.localizedCaseInsensitiveCompare(
+                rightVoice.baseLanguageDisplayName
+            )
+            if languageComparison != .orderedSame {
+                return languageComparison == .orderedAscending
             }
 
-            if leftPriority == preferredVoices.count {
-                let languageComparison = leftVoice.languageDisplayName.localizedCaseInsensitiveCompare(rightVoice.languageDisplayName)
-                if languageComparison != .orderedSame {
-                    return languageComparison == .orderedAscending
-                }
+            let languageCodeComparison = leftVoice.languageCode.localizedCaseInsensitiveCompare(rightVoice.languageCode)
+            if languageCodeComparison != .orderedSame {
+                return languageCodeComparison == .orderedAscending
+            }
+
+            let regionComparison = leftVoice.regionDisplayName.localizedCaseInsensitiveCompare(rightVoice.regionDisplayName)
+            if regionComparison != .orderedSame {
+                return regionComparison == .orderedAscending
+            }
+
+            let regionCodeComparison = leftVoice.regionCode.localizedCaseInsensitiveCompare(rightVoice.regionCode)
+            if regionCodeComparison != .orderedSame {
+                return regionCodeComparison == .orderedAscending
             }
 
             let nameComparison = leftVoice.name.localizedCaseInsensitiveCompare(rightVoice.name)
@@ -9384,27 +9407,13 @@ struct SettingsScreen: View {
                 return nameComparison == .orderedAscending
             }
 
-            return leftVoice.menuTitle.localizedCaseInsensitiveCompare(rightVoice.menuTitle) == .orderedAscending
+            let localeComparison = leftVoice.localeIdentifier.localizedCaseInsensitiveCompare(rightVoice.localeIdentifier)
+            if localeComparison != .orderedSame {
+                return localeComparison == .orderedAscending
+            }
+
+            return leftVoice.identifier.localizedCaseInsensitiveCompare(rightVoice.identifier) == .orderedAscending
         }
-
-        guard let selectedIndex = sortedVoices.firstIndex(where: { $0.identifier == selectedIdentifier }) else {
-            return sortedVoices
-        }
-
-        var reorderedVoices = sortedVoices
-        let selectedVoice = reorderedVoices.remove(at: selectedIndex)
-        reorderedVoices.insert(selectedVoice, at: 0)
-        return reorderedVoices
-    }
-
-    private func preferredVoicePriority(
-        for voice: SpeechVoiceOption,
-        preferredVoices: [(name: String, localePrefix: String)]
-    ) -> Int {
-        preferredVoices.firstIndex { preferredVoice in
-            voice.name.caseInsensitiveCompare(preferredVoice.name) == .orderedSame &&
-                voice.localeIdentifier.lowercased().hasPrefix(preferredVoice.localePrefix.lowercased())
-        } ?? preferredVoices.count
     }
 
     private func previewSpeechVoice(_ voice: SpeechVoiceOption) {
@@ -9462,6 +9471,9 @@ private struct SpeechVoiceOption: Identifiable, Equatable {
     let identifier: String
     let localeIdentifier: String
     let languageCode: String
+    let regionCode: String
+    let baseLanguageDisplayName: String
+    let regionDisplayName: String
     let languageDisplayName: String
     let name: String
     let menuTitle: String

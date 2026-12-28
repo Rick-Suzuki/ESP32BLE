@@ -15,6 +15,22 @@ import Combine
 import PDFKit
 import Observation
 
+func espResolvedSpeechVoice(savedIdentifier: String) -> AVSpeechSynthesisVoice? {
+    if let savedVoice = AVSpeechSynthesisVoice(identifier: savedIdentifier) {
+        return savedVoice
+    }
+
+    if let currentLocaleVoice = AVSpeechSynthesisVoice(language: Locale.current.identifier) {
+        return currentLocaleVoice
+    }
+
+    if let currentLanguageVoice = AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.currentLanguageCode()) {
+        return currentLanguageVoice
+    }
+
+    return AVSpeechSynthesisVoice.speechVoices().first
+}
+
 // MARK: - BM:🅱️ Runtime-only MIDI activations. Entries exist only after transport accepts the press message.
 struct MainMIDITouchContext: Equatable {
     let documentSession: UUID
@@ -1477,11 +1493,7 @@ extension MainScreen {
     }
 
     var resolvedSpeechVoice: AVSpeechSynthesisVoice? {
-        if let selectedVoice = AVSpeechSynthesisVoice(identifier: selectedTextToSpeechVoiceIdentifier) {
-            return selectedVoice
-        }
-
-        return AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.currentLanguageCode())
+        espResolvedSpeechVoice(savedIdentifier: selectedTextToSpeechVoiceIdentifier)
     }
 
     var clampedTextToSpeechRate: Double {

@@ -1232,3 +1232,7 @@ V66.95
 speech btn working for languages
 271228 Mon 1423
 
+V66.96
+speech selection improved
+271228 Mon 1500
+
