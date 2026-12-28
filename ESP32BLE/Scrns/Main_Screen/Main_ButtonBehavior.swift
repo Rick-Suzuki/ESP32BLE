@@ -744,6 +744,11 @@ extension MainScreen {
             return
         }
 
+        if mainGridButtonMode == .speech {
+            speakMainGridEntry(entry)
+            return
+        }
+
         if isMIDIControlChangeCommandForGridEntry(entry) {
             guard let command = midiControlChangeCommandForGridEntry(entry),
                   command.mode == .oneShot,
@@ -1342,7 +1347,6 @@ extension MainScreen {
 
     func speakMainGridEntry(_ entry: FunctionKeyEntry) {
         let spokenText = spokenTitle(for: entry)
-            .replacingOccurrences(of: "\n", with: ", ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
 
         speakMainGridText(spokenText)
@@ -1618,6 +1622,10 @@ extension MainScreen {
             speakMainGridEntry(entry)
         }
 
+        guard mainGridButtonMode != .speech else {
+            return
+        }
+
         playMainGridSound(
             named: request.filename,
             volumePercentage: request.volumePercentage,
@@ -1635,6 +1643,10 @@ extension MainScreen {
 
         if mainGridButtonMode.speaksText {
             speakMainGridEntry(entry)
+        }
+
+        guard mainGridButtonMode != .speech else {
+            return
         }
 
         let ownerID = mainGridOrdinarySoundGestureOwnerID(index: index)
@@ -2659,6 +2671,7 @@ extension MainScreen {
             imageForegroundSymbolName: symbolDisplay == nil ? plainImageDisplay?.symbolName : nil,
             imageForegroundText: symbolDisplay == nil ? (plainImageDisplay?.foregroundText ?? "") : "",
             isMainScreenVisible: isMainScreenVisible,
+            isSpeechOnlyMode: mainGridButtonMode == .speech,
             displayMode: displayMode,
             widgetDescriptor: targetWidgetDescriptorForGridEntry(entry),
             widgetHeaderContent: widgetHeaderContent(for: entry),
@@ -2684,10 +2697,20 @@ extension MainScreen {
             onOptionalClick: {
                 ButtonClickFeedback.playIfEnabled()
             },
-            playSoundNamed: { playMainGridSound(named: $0) },
-            playLoopingSoundNamed: { playMainGridSound(named: $0, repeats: true) },
-            stopSoundPlayback: stopMainGridSoundPlayback,
+            playSoundNamed: {
+                guard mainGridButtonMode != .speech else { return }
+                playMainGridSound(named: $0)
+            },
+            playLoopingSoundNamed: {
+                guard mainGridButtonMode != .speech else { return }
+                playMainGridSound(named: $0, repeats: true)
+            },
+            stopSoundPlayback: {
+                guard mainGridButtonMode != .speech else { return }
+                stopMainGridSoundPlayback()
+            },
             sendTimerCompletionAction: { entry in
+                guard mainGridButtonMode != .speech else { return false }
                 let bluetoothSendTexts = bluetoothSendTexts(for: entry)
                 return sendKeyboardOutputTokens(
                     bluetoothSendTexts,

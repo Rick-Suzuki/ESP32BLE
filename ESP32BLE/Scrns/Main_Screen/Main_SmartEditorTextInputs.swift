@@ -1,5 +1,35 @@
 import SwiftUI
 import UIKit
+import Foundation
+
+func espSmartEditorDiagnostic(_ message: String) {
+    let milliseconds = Int(Date().timeIntervalSince1970 * 1000)
+    print("🐞 [ESP-SMART-TEXT] \(milliseconds) \(message)")
+}
+
+func espSmartEditorDiagnosticEscaped(_ text: String) -> String {
+    let escaped = text
+        .replacingOccurrences(of: "\\", with: "\\\\")
+        .replacingOccurrences(of: "\r", with: "\\r")
+        .replacingOccurrences(of: "\n", with: "\\n")
+        .replacingOccurrences(of: "\t", with: "\\t")
+    return escaped.count > 160 ? String(escaped.prefix(160)) + "…" : escaped
+}
+
+func espSmartEditorDiagnosticRange(_ range: NSRange) -> String {
+    "\(range.location),\(range.length)"
+}
+
+func espSmartEditorDiagnosticMarkedRange(_ textView: UITextView) -> String {
+    guard let markedRange = textView.markedTextRange else {
+        return "none"
+    }
+
+    let location = textView.offset(from: textView.beginningOfDocument, to: markedRange.start)
+    let length = textView.offset(from: markedRange.start, to: markedRange.end)
+    let markedText = textView.text(in: markedRange) ?? ""
+    return "\(location),\(length):\"\(espSmartEditorDiagnosticEscaped(markedText))\""
+}
 
 @MainActor
 @Observable
@@ -250,6 +280,9 @@ struct SmartPreviewTextView: UIViewRepresentable {
         }
 
         if uiView.text != text {
+            espSmartEditorDiagnostic(
+                "update-text old=\"\(espSmartEditorDiagnosticEscaped(uiView.text ?? ""))\" new=\"\(espSmartEditorDiagnosticEscaped(text))\" liveSel=\(espSmartEditorDiagnosticRange(uiView.selectedRange)) storedSel=\(espSmartEditorDiagnosticRange(selectedRange)) marked=\(espSmartEditorDiagnosticMarkedRange(uiView))"
+            )
             uiView.text = text
         }
 
@@ -302,10 +335,16 @@ struct SmartPreviewTextView: UIViewRepresentable {
         func textViewDidChange(_ textView: UITextView) {
             updateFittedFont(for: textView)
             updateVerticalTextInsets(for: textView)
+            espSmartEditorDiagnostic(
+                "did-change text=\"\(espSmartEditorDiagnosticEscaped(textView.text ?? ""))\" liveSel=\(espSmartEditorDiagnosticRange(textView.selectedRange)) storedSel=\(espSmartEditorDiagnosticRange(parent.selectedRange)) marked=\(espSmartEditorDiagnosticMarkedRange(textView))"
+            )
             syncTextAndSelection(from: textView)
         }
 
         func textViewDidBeginEditing(_ textView: UITextView) {
+            espSmartEditorDiagnostic(
+                "begin-edit text=\"\(espSmartEditorDiagnosticEscaped(textView.text ?? ""))\" liveSel=\(espSmartEditorDiagnosticRange(textView.selectedRange)) storedSel=\(espSmartEditorDiagnosticRange(parent.selectedRange)) marked=\(espSmartEditorDiagnosticMarkedRange(textView))"
+            )
             parent.onBeginEditing?(textView)
             updateDisplayTruncation(for: textView)
             updateFittedFont(for: textView)
@@ -337,6 +376,9 @@ struct SmartPreviewTextView: UIViewRepresentable {
             }
 
             let newSelectedRange = textView.selectedRange
+            espSmartEditorDiagnostic(
+                "did-selection text=\"\(espSmartEditorDiagnosticEscaped(textView.text ?? ""))\" liveSel=\(espSmartEditorDiagnosticRange(newSelectedRange)) storedSel=\(espSmartEditorDiagnosticRange(parent.selectedRange)) marked=\(espSmartEditorDiagnosticMarkedRange(textView))"
+            )
             DispatchQueue.main.async {
                 self.parent.selectedRange = newSelectedRange
             }
@@ -546,9 +588,15 @@ struct SmartPreviewTextView: UIViewRepresentable {
 
             let newText = textView.text ?? ""
             let newSelectedRange = textView.selectedRange
+            espSmartEditorDiagnostic(
+                "sync-enqueue text=\"\(espSmartEditorDiagnosticEscaped(newText))\" liveSel=\(espSmartEditorDiagnosticRange(newSelectedRange)) storedSel=\(espSmartEditorDiagnosticRange(parent.selectedRange)) marked=\(espSmartEditorDiagnosticMarkedRange(textView))"
+            )
             DispatchQueue.main.async {
                 self.parent.text = newText
                 self.parent.selectedRange = newSelectedRange
+                espSmartEditorDiagnostic(
+                    "sync-apply text=\"\(espSmartEditorDiagnosticEscaped(newText))\" storedSel=\(espSmartEditorDiagnosticRange(newSelectedRange))"
+                )
             }
         }
     }

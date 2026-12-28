@@ -1,28 +1,92 @@
-Implemented the narrow span-9 conversion fix.
+Read-only investigation complete. No files were modified.
 
-Changed file:
+Working tree
 
-ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
+Existing uncommitted changes remain unchanged, including the speech-mode fix and Smart Editor diagnostics.
 
-Added:
+Confirmed speech path
 
-span 9 -> width 2, height 3
+Main_ButtonBehavior.swift:
 
-Existing mappings for spans 4, 5, 6, 7 and 8 remain unchanged.
+• sendMainGridEntry(_:defaultMIDIChannel:) calls speakMainGridEntry when the mode’s speaksText property is true.
+• Both speech and spk/active use this path.
+• Speech mode now returns before command processing; spk/active continues its normal command behavior.
+• speakMainGridEntry(:) obtains spokenTitle(for:), then creates one speech request through speakMainGridText(:).
+• speakMainGridText(:) creates exactly one AVSpeechUtterance and sends it to AVSpeechSynthesizer.speak(:).
 
-Caller review:
+Line-break handling
 
-• Delete footprint uses the converted width and height, so 2×3 now covers exactly six cells.
-• Move popup-frame calculation uses width 2 and height 3.
-• Duplicate popup-frame calculations use the existing width/height path and remain compatible.
-• No broader caller change was required.
+buttonTitle(for:) constructs the visible button label. In .both mode it explicitly combines the two display values with an actual newline:
 
-Verification:
+"\(command)\n\(buttonText)"
 
-• Source inspection confirmed the 2×3 footprint is width × height = six cells.
-• git diff --check passed.
-• Xcode build succeeded.
-• No automated UI or footprint test was run.
-• No device testing was performed.
 
-All existing uncommitted menu, 2×3 support and codex text changes were preserved.
+displayText(from:) converts stored escape sequences:
+
+\n -> actual newline
+
+\t -> tab
+
+
+The important speech code is currently:
+
+let spokenText = spokenTitle(for: entry)
+
+    .replacingOccurrences(of: "\n", with: ", ")
+
+    .trimmingCharacters(in: .whitespacesAndNewlines)
+
+
+Therefore, the synthesizer does not receive an actual newline for this path. It receives text such as:
+
+test, area
+
+
+That comma is the most likely source of the noticeable pause. The speech text is still one utterance, not two utterances.
+
+speakMainGridText(:) subsequently calls speechSynthesisText(:), which collapses whitespace using the regular expression "\s+" and trims the result. It does not remove punctuation, so the inserted comma remains.
+
+Other speech sources
+
+spokenTitle(for:) first checks explicit spoken-text commands. If present, their resolved text also goes through speakMainGridEntry(_:) and therefore receives the same newline-to-comma conversion.
+
+If no explicit spoken text exists, speech normally prefers the alternate/button text, then falls back to the command text. speechMatchDisplayText may select the text after the final colon for existing symbol, emoji or colon-formatted entries.
+
+Other direct speakMainGridText callers already receive the general whitespace normalization without the newline-to-comma conversion.
+
+Assessment
+
+Confirmed:
+
+• The app makes one AVSpeechUtterance.
+• Main-grid multiline speech deliberately changes each newline to comma-plus-space.
+• The comma remains when speechSynthesisText normalizes whitespace.
+• The visible two-line layout is independent of the speech transformation.
+
+Likely but requiring device confirmation:
+
+• Replacing the comma with a space will make “test area” sound more naturally connected.
+• Voice, language, rate and punctuation interpretation can still affect the exact pause.
+
+Recommended smallest change
+
+Remove the newline-to-“, ” replacement from speakMainGridEntry(:) and pass the spoken title directly to speakMainGridText(:). The existing speechSynthesisText(_:) will convert newlines, tabs and repeated whitespace to single spaces.
+
+This preserves:
+
+• Button appearance and line breaks.
+• One utterance per activation.
+• Explicit spoken-text command selection.
+• Voice and speech-rate selection.
+• Existing command and speech-mode behavior.
+
+Focused device tests:
+
+• Speech mode: a button stored with test\narea.
+• spk/active mode with the same button.
+• Two or more consecutive line breaks.
+• A normal one-line button such as “Close App”.
+• An explicit spoken-text command containing line breaks.
+• Existing emoji, SF Symbol and image buttons to confirm their speech text remains unchanged.
+
+No implementation was made in this stage.

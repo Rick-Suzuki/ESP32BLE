@@ -49,6 +49,7 @@ struct MainScreenButtonLabelView: View {
     let imageForegroundSymbolName: String?
     let imageForegroundText: String
     let isMainScreenVisible: Bool
+    let isSpeechOnlyMode: Bool
     @Environment(\.displayScale) private var displayScale
     @Environment(\.scenePhase) private var scenePhase
     @State private var buttonImage: UIImage?
@@ -564,7 +565,7 @@ struct MainScreenButtonLabelView: View {
                     showsTitle: false,
                     fontSize: boxFontSize,
                     foregroundColor: buttonTextColor,
-                    isInteractionEnabled: !isGridEditModeEnabled,
+                    isInteractionEnabled: !isGridEditModeEnabled && !isSpeechOnlyMode,
                     interactionSize: buttonSize
                 )
             }
@@ -580,7 +581,7 @@ struct MainScreenButtonLabelView: View {
                     volume: volume,
                     fontSize: boxFontSize,
                     foregroundColor: buttonTextColor,
-                    isInteractionEnabled: !isGridEditModeEnabled,
+                    isInteractionEnabled: !isGridEditModeEnabled && !isSpeechOnlyMode,
                     interactionSize: buttonSize,
                     sharedState: ambientSoundState,
                     onPress: onAmbientSoundPress,
@@ -604,10 +605,14 @@ struct MainScreenButtonLabelView: View {
                     fontSize: boxFontSize,
                     foregroundColor: buttonTextColor,
                     interactionSize: buttonSize,
+                    isInteractionEnabled: !isGridEditModeEnabled && !isSpeechOnlyMode,
                     onTimerCompletionAction: sendTimerCompletionAction,
                     onPlayCompletionSound: playLoopingSoundNamed,
                     onStopCompletionSound: stopSoundPlayback,
-                    onSpeakCompletionText: speakText
+                    onSpeakCompletionText: { text in
+                        guard !isSpeechOnlyMode else { return }
+                        speakText(text)
+                    }
                 )
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1749,6 +1754,7 @@ private struct MainGridTimerWidgetView: View {
     let fontSize: Double
     let foregroundColor: Color
     let interactionSize: CGSize
+    let isInteractionEnabled: Bool
     let onTimerCompletionAction: (FunctionKeyEntry) -> Bool
     let onPlayCompletionSound: (String) -> Void
     let onStopCompletionSound: () -> Void
@@ -1787,7 +1793,7 @@ private struct MainGridTimerWidgetView: View {
                             togglePlayback()
                         }
                 )
-        )
+        , including: isInteractionEnabled ? .all : .none)
         .onAppear {
             applyConfiguration()
         }

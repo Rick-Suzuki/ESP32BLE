@@ -1223,6 +1223,11 @@ V66.93
 2*3 btn added
 271227 Sun 2120
 
+V66.94
+fixed enter single chars before colon
+ESP — FIX SPEECH-ONLY BUTTON MODE
+271228 Mon 1356
+
 
 
 

@@ -7,6 +7,9 @@ import PDFKit
 import Darwin
 import ImageIO
 
+@MainActor
+private var espSmartEditorLastPreviewSourceDiagnostic = ""
+
 private enum ESP001MiniEditorTest: String {
     case empty
     case commandOnly
@@ -4779,6 +4782,9 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             return
         }
 
+        espSmartEditorDiagnostic(
+            "raw-edit before=\"\(espSmartEditorDiagnosticEscaped(editingSlotText))\" after=\"\(espSmartEditorDiagnosticEscaped(newText))\""
+        )
         markSlotEditorSessionModified()
         editingSlotText = newText
     }
@@ -4786,7 +4792,9 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     private var smartButtonTextBinding: Binding<String> {
         Binding(
             get: {
-                rightTextWithoutColorPrefix(smartRightTextBinding.wrappedValue)
+                let rightText = smartRightTextBinding.wrappedValue
+                let buttonText = rightTextWithoutColorPrefix(rightText)
+                return buttonText
             },
             set: { newButtonText in
                 if let colorPrefix = smartButtonColorHex {
@@ -4795,6 +4803,48 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                     smartRightTextBinding.wrappedValue = newButtonText
                 }
             }
+        )
+    }
+
+    private func logSmartButtonPreviewSource(
+        rawLine: String,
+        rightText: String,
+        buttonText: String,
+        colorHex: String?,
+        symbol: (name: String, subtitle: String)?,
+        image: (filename: String, symbolName: String?, foregroundText: String)?,
+        emoji: (emoji: String, subtitle: String?)?,
+        branch: String,
+        previewText: String
+    ) {
+        let symbolValue = symbol.map {
+            "name=\($0.name),suffix=\"\($0.subtitle)\""
+        } ?? "none"
+        let imageValue = image.map {
+            "file=\($0.filename),symbol=\($0.symbolName ?? "none"),suffix=\"\($0.foregroundText)\""
+        } ?? "none"
+        let emojiValue = emoji.map {
+            "value=\"\($0.emoji)\",suffix=\"\($0.subtitle ?? "")\""
+        } ?? "none"
+        let signature = [
+            rawLine,
+            rightText,
+            buttonText,
+            colorHex ?? "none",
+            symbolValue,
+            imageValue,
+            emojiValue,
+            branch,
+            previewText
+        ].joined(separator: "|")
+
+        guard signature != espSmartEditorLastPreviewSourceDiagnostic else {
+            return
+        }
+
+        espSmartEditorLastPreviewSourceDiagnostic = signature
+        espSmartEditorDiagnostic(
+            "preview-source raw=\"\(espSmartEditorDiagnosticEscaped(rawLine))\" right=\"\(espSmartEditorDiagnosticEscaped(rightText))\" button=\"\(espSmartEditorDiagnosticEscaped(buttonText))\" color=\(colorHex ?? "none") symbol=\(symbolValue) image=\(imageValue) emoji=\(emojiValue) branch=\(branch) result=\"\(espSmartEditorDiagnosticEscaped(previewText))\""
         )
     }
 
@@ -5568,15 +5618,48 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     private var smartButtonEditablePreviewTextBinding: Binding<String> {
         Binding(
             get: {
-                if let imageDisplay = smartButtonImageDisplayComponents(from: smartButtonTextBinding.wrappedValue) {
-                    return displayText(from: imageDisplay.foregroundText)
+                let rawLine = editingSlotText
+                let rightText = smartRightTextBinding.wrappedValue
+                let buttonText = smartButtonTextBinding.wrappedValue
+                let colorHex = smartButtonColorHex
+                let imageDisplay = smartButtonImageDisplayComponents(from: buttonText)
+                let symbolDisplay = smartButtonSFSymbolDisplay
+                let diagnosticEntry = FunctionKeyEntry(
+                    rawLine: rawLine,
+                    sendTexts: [],
+                    alternateDisplayText: buttonText,
+                    buttonColorCode: colorHex,
+                    isBlankPlaceholder: false,
+                    isHiddenInNormalMode: false
+                )
+                let emojiDisplay = parsedEmojiDisplay(for: diagnosticEntry)
+
+                let branch: String
+                let previewText: String
+                if let imageDisplay {
+                    branch = "image"
+                    previewText = imageDisplay.foregroundText
+                } else if let symbolDisplay {
+                    branch = "symbol"
+                    previewText = symbolDisplay.subtitle ?? ""
+                } else {
+                    branch = "ordinary"
+                    previewText = buttonText
                 }
 
-                if let symbolDisplay = smartButtonSFSymbolDisplay {
-                    return displayText(from: symbolDisplay.subtitle ?? "")
-                }
+                logSmartButtonPreviewSource(
+                    rawLine: rawLine,
+                    rightText: rightText,
+                    buttonText: buttonText,
+                    colorHex: colorHex,
+                    symbol: symbolDisplay.map { ($0.name, $0.subtitle ?? "") },
+                    image: imageDisplay,
+                    emoji: emojiDisplay,
+                    branch: branch,
+                    previewText: previewText
+                )
 
-                return displayText(from: smartButtonTextBinding.wrappedValue)
+                return displayText(from: previewText)
             },
             set: { newText in
                 let storedText = escapedPreviewTextForStorage(newText)
@@ -5792,6 +5875,11 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         let location = min(max(smartButtonPreviewSelectionRange.location, 0), textLength)
         let length = max(0, min(smartButtonPreviewSelectionRange.length, textLength - location))
         let replacementRange = NSRange(location: location, length: length)
+        let liveTextView = smartPasteTarget.editor == .button ? smartPasteTarget.textView : nil
+
+        espSmartEditorDiagnostic(
+            "insert-preview value=\"\(espSmartEditorDiagnosticEscaped(insertedText))\" previewBefore=\"\(espSmartEditorDiagnosticEscaped(previewText))\" storedSel=\(espSmartEditorDiagnosticRange(smartButtonPreviewSelectionRange)) replacement=\(espSmartEditorDiagnosticRange(replacementRange)) liveText=\"\(espSmartEditorDiagnosticEscaped(liveTextView?.text ?? "<none>"))\" liveSel=\(liveTextView.map { espSmartEditorDiagnosticRange($0.selectedRange) } ?? "<none>") marked=\(liveTextView.map { espSmartEditorDiagnosticMarkedRange($0) } ?? "<none>") rawBefore=\"\(espSmartEditorDiagnosticEscaped(editingSlotText))\""
+        )
 
         if let range = Range(replacementRange, in: previewText) {
             previewText.replaceSubrange(range, with: insertedText)
@@ -5801,6 +5889,10 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
         smartButtonEditablePreviewTextBinding.wrappedValue = previewText
         smartButtonPreviewSelectionRange = NSRange(location: location + insertedText.utf16.count, length: 0)
+
+        espSmartEditorDiagnostic(
+            "insert-preview result=\"\(espSmartEditorDiagnosticEscaped(previewText))\" storedSel=\(espSmartEditorDiagnosticRange(smartButtonPreviewSelectionRange)) rawAfter=\"\(espSmartEditorDiagnosticEscaped(editingSlotText))\""
+        )
     }
 
     private func smartButtonColorSwatch(
@@ -6114,18 +6206,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     }
 
     private func isColorPrefix(_ text: String) -> Bool {
-        isSixDigitHexColor(text) || isLegacyColorPrefix(text)
-    }
-
-    // Old button files used a single character color code, for example "c:calendar:draw".
-    private func isLegacyColorPrefix(_ text: String) -> Bool {
-        let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmedText.count == 1,
-              let scalar = trimmedText.unicodeScalars.first else {
-            return false
-        }
-
-        return CharacterSet.alphanumerics.contains(scalar)
+        isSixDigitHexColor(text)
     }
 
     private func isSixDigitHexColor(_ text: String) -> Bool {
