@@ -22,6 +22,7 @@ struct ScreenConfig: Codable, Equatable {
     var backgroundImageName: String?
     var backgroundOpacity: Double
     var buttonsBackgroundOpacity: Double?
+    var speechVoiceIdentifier: String?
 
     init(
         schemaVersion: Int = ScreenConfig.currentSchemaVersion,
@@ -29,7 +30,8 @@ struct ScreenConfig: Codable, Equatable {
         grid: Grid,
         backgroundImageName: String? = nil,
         backgroundOpacity: Double = ScreenConfig.defaultBackgroundOpacity,
-        buttonsBackgroundOpacity: Double? = ScreenConfig.defaultButtonsBackgroundOpacity
+        buttonsBackgroundOpacity: Double? = ScreenConfig.defaultButtonsBackgroundOpacity,
+        speechVoiceIdentifier: String? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.fontSize = fontSize
@@ -37,6 +39,7 @@ struct ScreenConfig: Codable, Equatable {
         self.backgroundImageName = backgroundImageName
         self.backgroundOpacity = min(max(backgroundOpacity, 0), 1)
         self.buttonsBackgroundOpacity = buttonsBackgroundOpacity.map { min(max($0, 0), 1) }
+        self.speechVoiceIdentifier = speechVoiceIdentifier
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -48,6 +51,7 @@ struct ScreenConfig: Codable, Equatable {
         case buttonsBackgroundOpacity
         case buttonBackgroundOpacity
         case gridOpacity
+        case speechVoiceIdentifier
     }
 
     init(from decoder: Decoder) throws {
@@ -67,7 +71,8 @@ struct ScreenConfig: Codable, Equatable {
             grid: grid,
             backgroundImageName: backgroundImageName,
             backgroundOpacity: backgroundOpacity,
-            buttonsBackgroundOpacity: buttonsBackgroundOpacity
+            buttonsBackgroundOpacity: buttonsBackgroundOpacity,
+            speechVoiceIdentifier: try container.decodeIfPresent(String.self, forKey: .speechVoiceIdentifier)
         )
     }
 
@@ -79,6 +84,7 @@ struct ScreenConfig: Codable, Equatable {
         try container.encodeIfPresent(backgroundImageName, forKey: .backgroundImageName)
         try container.encode(backgroundOpacity, forKey: .backgroundOpacity)
         try container.encodeIfPresent(buttonsBackgroundOpacity, forKey: .buttonsBackgroundOpacity)
+        try container.encodeIfPresent(speechVoiceIdentifier, forKey: .speechVoiceIdentifier)
     }
 }
 

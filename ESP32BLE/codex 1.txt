@@ -1,205 +1,36 @@
-Working tree
+Implemented the focused Settings performance fix.
 
-Read-only inspection completed. No files were changed.
+Changed files:
 
-Existing unrelated modifications remain:
+• ESP32BLE/Scrns/Main_Screen/Main_ButtonBehavior.swift
+• ESP32BLE/Scrns/Set_Screen/Set_Screen.swift
 
-• ESP32BLE.xcodeproj/project.pbxproj
-• ESP32BLE/VERSIONS.txt
+What changed:
 
-Current display-mode implementation
+• Added a resolver overload that accepts an already loaded voice array.
+• Settings now loads system voices once into state and reuses them.
+• The effective voice identifier is cached in state.
+• Menu rows compare against the cached identifier instead of resolving the voice independently.
+• Saved screen configuration is read once when:
+   • Settings opens
+   • The selected screen changes
+   • Settings becomes active again
+   • A voice is explicitly selected
+• Reopening Settings forces one fresh voice-catalog refresh.
+• Returning to the foreground while Settings is visible also refreshes the catalog, covering voice-pack changes made while ESP was backgrounded.
+• Saved unavailable identifiers remain unchanged.
+• The effective fallback and unavailable-voice status remain unchanged.
+• Main-screen speech behaviour outside Settings was not broadened or changed.
 
-The display mode is FunctionKeyDisplayMode in:
+This removes the repeated Settings pattern where every voice-menu row called the resolver, which previously re-enumerated and sorted all system voices.
 
-ESP32BLE/Scrns/Main_Screen/Toolbars/Main_BtmRightTxt.swift􀰓
+Verification:
 
-The enum already contains the required underlying modes:
+• Xcode build succeeded with no errors.
+• No app launch or device test was performed.
+• Existing unrelated working-tree changes remain intact, including the modified scheme, project file, VERSIONS.txt and codex 1.txt.
 
-• .left — Command
-• .right — Button
-• .last — previously “Btn Text”
-• .both — legacy combined mode
+Limitation:
 
-The earlier Button Text implementation still exists. It is the .last mode.
-
-Current problem
-
-FunctionKeyDisplayMode.next(hasThreeFormEntries:) currently does this when the screen has no three-form entries:
-
-• .left → .right
-• .right → .left
-• .last and .both → .left
-
-Therefore normal screens currently cycle only between Command and Button.
-
-title(hasThreeFormEntries:) also maps .last to “Button” when there are no three-form entries, so the existing Button Text mode is unavailable and not visibly labelled.
-
-The smallest restoration would change the normal-screen cycle to:
-
-• .left → .right
-• .right → .last
-• .last → .left
-
-and label .last as “Button Text” for normal screens.
-
-Three-form screens would retain their existing cycle:
-
-• Command
-• Button first
-• Button second
-
-Rendering behavior
-
-The main rendering path is:
-
-• Main_Screen.swift􀰓
-   • displayModeButtonSection
-   • advanceDisplayMode
-• Main_ButtonBehavior.swift􀰓
-   • buttonTitle(for:defaultMIDIChannel:displayModeOverride:)
-   • hasThreeFormMainGridEntries
-   • languageButtonTextComponents
-• Main_ButtonLabelView.swift􀰓
-   • buttonContent
-   • imageBackgroundForegroundContent
-
-For ordinary text:
-
-• Command uses the command-side text.
-• Button uses the complete alternate/button text.
-• Button Text currently uses displayTextAfterLastColon(in:), which returns the final colon-separated component.
-
-For a normal plain entry such as:
-
-close::Close App
-
-Button Text displays:
-
-Close App
-
-For special content:
-
-• SF Symbols:
-   • Button shows the symbol and subtitle.
-   • Button Text removes the symbol and shows the text suffix when present.
-• Emoji:
-   • Button shows the emoji and subtitle.
-   • Button Text shows the text suffix when the screen is not classified as a three-form screen.
-• Images:
-   • Button shows the image and foreground content.
-   • Button Text shows the final text component of the foreground content.
-• Colours:
-   • The six-digit colour prefix is excluded from displayed text before the final component is selected.
-• Plain multiline text:
-   • Existing display-text conversion preserves escaped line breaks, which remain available to Button Text.
-• Widgets:
-   • Most widgets render their widget-specific content for Button and Button Text.
-   • Some corrected widgets show their command text only in Command mode.
-   • Button Text is not a universal “strip everything” mode for widgets.
-• MIDI:
-   • Button Text generally uses the same automatic MIDI label as Button.
-   • It does not provide a separate ordinary button-text representation.
-
-Three-form detection
-
-hasThreeFormMainGridEntries is in Main_ButtonBehavior.swift􀰓.
-
-It uses languageButtonTextComponents(for:), which recognizes an ordinary entry when:
-
-• It has alternate button text.
-• It is visible and nonempty.
-• It is not a widget, MIDI entry, SF Symbol, image or emoji.
-• Its button text contains exactly two nonempty colon-separated components.
-
-For example:
-
-fish::魚:さかな
-
-is classified as a three-form entry and produces:
-
-• Command → fish
-• Button first → 魚
-• Button second → さかな
-
-For such a screen, the current .right and .last branches intentionally select the first and second components instead of using ordinary Button and Button Text behavior.
-
-Important ambiguity
-
-The current content-based detector cannot distinguish these two meanings:
-
-name:value
-
-could be:
-
-• an ordinary two-part button text; or
-• a command plus two-form practice entry.
-
-Both have two nonempty colon-separated components on the right side and therefore qualify the screen for the three-mode cycle.
-
-This is a confirmed ambiguity in the current design. Restoring Button Text for screens with no qualifying entries is safe within the existing rule, but a screen containing an ordinary colon-separated label may still be classified as a three-form screen.
-
-Persistence
-
-Display modes are persisted in:
-
-ESP32BLE/Scrns/Main_Screen/Main_ModePersistence.swift􀰓
-
-The file is:
-
-.main_screen_view_mode.cfg
-
-Values are keyed by screen name, so the mode is stored separately for each screen.
-
-Current persisted values include:
-
-• left cmd
-• right text
-• last text
-• both texts
-
-On startup, restorePersistedMainScreenModes() loads the value for the selected screen.
-
-On screen changes, handleSelectedDocumentDisplayNameChange() restores the saved mode for the newly selected screen.
-
-Returning from Settings reloads the selected document and normalizes the display mode.
-
-normalizeDisplayModeForCurrentScreen() currently converts .last and .both to .right on screens without three-form entries. That normalization would need to be changed so .last remains available for normal screens. Legacy .both should continue to normalize to a safe standard mode, probably .right.
-
-Recommended smallest change
-
-Modify only FunctionKeyDisplayMode in Main_BtmRightTxt.swift􀰓:
-
-1. For screens without three-form entries, cycle:
-   • .left → .right
-   • .right → .last
-   • .last → .left
-
-2. Label .last as “Button Text” for normal screens.
-
-3. Keep the existing three-form cycle unchanged.
-
-4. Update normalization so:
-   • .left, .right and .last remain valid on normal screens.
-   • legacy .both becomes .right.
-   • .both remains normalized away for three-form screens as it is now.
-
-No rendering rewrite appears necessary because the .last rendering branches already implement the desired Button Text behavior for ordinary text, emoji, symbols and images.
-
-Focused tests
-
-On iPhone and iPad:
-
-• Home or another normal screen:
-   • Command → Button → Button Text → Command.
-• Verify SF Symbol and emoji buttons:
-   • Button retains the complete formatted appearance.
-   • Button Text shows the text portion.
-• Verify image-backed buttons and colours.
-• Verify multiline button text remains intact.
-• Verify a three-form screen still cycles only:
-   • Command → Button first → Button second.
-• Switch between a normal and three-form screen and confirm each saved mode is normalized correctly.
-• Restart ESP and confirm each screen restores its persisted mode.
-• Test a screen containing an ambiguous ordinary name:value label and confirm the existing content-based classification behavior.
-
-The main remaining limitation is the existing ambiguity between ordinary colon-containing button text and language-learning forms. A future explicit marker or setting would be required to distinguish those cases reliably.
+• The main-screen resolver still enumerates voices when speech is actually triggered; this stage only targets repeated resolution during Settings rendering.
+• The reported delayed screen switching while Settings is closed remains unresolved and should be profiled separately after device testing.

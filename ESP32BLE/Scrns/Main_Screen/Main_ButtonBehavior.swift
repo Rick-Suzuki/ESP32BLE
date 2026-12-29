@@ -16,19 +16,69 @@ import PDFKit
 import Observation
 
 func espResolvedSpeechVoice(savedIdentifier: String) -> AVSpeechSynthesisVoice? {
-    if let savedVoice = AVSpeechSynthesisVoice(identifier: savedIdentifier) {
+    espResolvedSpeechVoice(
+        savedIdentifier: savedIdentifier,
+        availableVoices: AVSpeechSynthesisVoice.speechVoices()
+    )
+}
+
+func espResolvedSpeechVoice(
+    savedIdentifier: String,
+    availableVoices: [AVSpeechSynthesisVoice]
+) -> AVSpeechSynthesisVoice? {
+    if !savedIdentifier.isEmpty,
+       let savedVoice = AVSpeechSynthesisVoice(identifier: savedIdentifier) {
         return savedVoice
     }
 
-    if let currentLocaleVoice = AVSpeechSynthesisVoice(language: Locale.current.identifier) {
-        return currentLocaleVoice
+    func rankedVoice(_ voices: [AVSpeechSynthesisVoice]) -> AVSpeechSynthesisVoice? {
+        voices.sorted { left, right in
+            let leftQuality = speechVoiceQualityRank(left.quality)
+            let rightQuality = speechVoiceQualityRank(right.quality)
+            if leftQuality != rightQuality {
+                return leftQuality > rightQuality
+            }
+
+            let nameComparison = left.name.localizedCaseInsensitiveCompare(right.name)
+            if nameComparison != .orderedSame {
+                return nameComparison == .orderedAscending
+            }
+
+            return left.identifier.localizedCaseInsensitiveCompare(right.identifier) == .orderedAscending
+        }.first
     }
 
-    if let currentLanguageVoice = AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.currentLanguageCode()) {
-        return currentLanguageVoice
+    func namedEnglishVoice(_ name: String, locale: String) -> AVSpeechSynthesisVoice? {
+        rankedVoice(availableVoices.filter { voice in
+            voice.language.caseInsensitiveCompare(locale) == .orderedSame &&
+                voice.name.localizedCaseInsensitiveContains(name)
+        })
     }
 
-    return AVSpeechSynthesisVoice.speechVoices().first
+    if let samantha = namedEnglishVoice("Samantha", locale: "en-US") {
+        return samantha
+    }
+
+    if let daniel = namedEnglishVoice("Daniel", locale: "en-GB") {
+        return daniel
+    }
+
+    if let englishVoice = rankedVoice(availableVoices.filter { $0.language.lowercased().hasPrefix("en") }) {
+        return englishVoice
+    }
+
+    return rankedVoice(availableVoices)
+}
+
+private func speechVoiceQualityRank(_ quality: AVSpeechSynthesisVoiceQuality) -> Int {
+    switch quality {
+    case .premium:
+        return 3
+    case .enhanced:
+        return 2
+    default:
+        return 1
+    }
 }
 
 // MARK: - BM:🅱️ Runtime-only MIDI activations. Entries exist only after transport accepts the press message.

@@ -672,7 +672,10 @@ struct SettingsScreen: View {
     @State private var singleFileExportURL: URL?
     @State private var singleFileExportTemporaryURL: URL?
     @State private var availableSpeechVoices: [SpeechVoiceOption] = []
-    @AppStorage("selectedTextToSpeechVoiceIdentifier") private var selectedTextToSpeechVoiceIdentifier = ""
+    @State private var availableSystemSpeechVoices: [AVSpeechSynthesisVoice] = []
+    @State private var savedSpeechVoiceIdentifier = ""
+    @State private var resolvedSpeechVoiceIdentifier = ""
+    @State private var isSavedSpeechVoiceUnavailable = false
     @AppStorage("textToSpeechRate") private var textToSpeechRate = Double(AVSpeechUtteranceDefaultSpeechRate)
     @AppStorage("backgroundImageOpacity") private var opacitySliderValue = 0.5
     @AppStorage("selectedBackgroundImageIndex") var selectedImageIndex = 0
@@ -786,8 +789,11 @@ struct SettingsScreen: View {
                 stopSoundPreviewPlayback()
             }
             .onChange(of: scenePhase) { _, newScenePhase in
-                guard newScenePhase != .active else { return }
-                cancelDedicatedDocumentEditorOpeningIfNeeded()
+                if newScenePhase == .active {
+                    loadSpeechVoicesIfNeeded(forceRefresh: true)
+                } else {
+                    cancelDedicatedDocumentEditorOpeningIfNeeded()
+                }
             }
             .onChange(of: completedSoundPlaybackID) { _, playbackID in
                 guard let playbackID else { return }
@@ -802,6 +808,7 @@ struct SettingsScreen: View {
                 isIPhoneImagePreviewPresented = false
                 isIPhonePDFPreviewPresented = false
                 beginImagePreviewRestoration()
+                updateResolvedSpeechVoiceSelection()
             }
             .onChange(of: opacitySliderValue) { _, _ in
                 guard !isSoundsListActive,
@@ -1383,7 +1390,7 @@ struct SettingsScreen: View {
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = keepScreenAwake
             documentNameDraft = currentTitleDisplayName
-            loadSpeechVoicesIfNeeded()
+            loadSpeechVoicesIfNeeded(forceRefresh: true)
             prepareSelectedSoundPreviewIfNeeded()
         }
         .onChange(of: keepScreenAwake) {
@@ -3621,10 +3628,18 @@ struct SettingsScreen: View {
 
     private var textToSpeechVoiceMenu: some View {
         Menu {
+            if isSavedSpeechVoiceUnavailable {
+                Text(selectedSpeechVoiceDisplayName)
+                Divider()
+            }
+
             ForEach(menuSpeechVoices, id: \.identifier) { voice in
                 Button {
-                    
-                    selectedTextToSpeechVoiceIdentifier = voice.identifier
+                    guard saveSelectedTextToSpeechVoiceIdentifier(voice.identifier) else {
+                        renameAlertMessage = "Couldn't save the voice for this screen."
+                        return
+                    }
+
                     previewSpeechVoice(voice)
                 } label: {
                     if voice.identifier == resolvedTextToSpeechVoiceIdentifier {
@@ -3668,6 +3683,26 @@ struct SettingsScreen: View {
         let selectedVoice = voices.remove(at: selectedIndex)
         voices.insert(selectedVoice, at: 0)
         return voices
+    }
+
+    private func saveSelectedTextToSpeechVoiceIdentifier(_ identifier: String) -> Bool {
+        guard let documentURL = selectedDocumentFileURL else {
+            return false
+        }
+
+        let requiredBoxCount = requiredBoxCountForImportedDocument(at: documentURL)
+        var config = loadScreenConfig(for: documentURL) ?? defaultScreenConfig(
+            for: documentURL.lastPathComponent,
+            requiredBoxCount: requiredBoxCount
+        )
+        config.speechVoiceIdentifier = identifier
+        guard saveScreenConfig(config, for: documentURL) else {
+            return false
+        }
+
+        savedSpeechVoiceIdentifier = identifier
+        updateResolvedSpeechVoiceSelection()
+        return true
     }
 
     private var textToSpeechRateControl: some View {
@@ -9707,18 +9742,7 @@ struct SettingsScreen: View {
     }
 
     private var resolvedTextToSpeechVoiceIdentifier: String {
-        guard !availableSpeechVoices.isEmpty else { return "" }
-
-        let resolvedIdentifier = espResolvedSpeechVoice(
-            savedIdentifier: selectedTextToSpeechVoiceIdentifier
-        )?.identifier
-
-        if let resolvedIdentifier,
-           availableSpeechVoices.contains(where: { $0.identifier == resolvedIdentifier }) {
-            return resolvedIdentifier
-        }
-
-        return availableSpeechVoices[0].identifier
+        resolvedSpeechVoiceIdentifier
     }
 
     private var selectedSpeechVoiceDisplayName: String {
@@ -9726,13 +9750,22 @@ struct SettingsScreen: View {
             return "voice"
         }
 
+        if isSavedSpeechVoiceUnavailable {
+            return "Saved voice unavailable; using \(selectedVoice.name)"
+        }
+
         return selectedVoice.name
     }
 
-    private func loadSpeechVoicesIfNeeded() {
-        guard availableSpeechVoices.isEmpty else { return }
+    private func loadSpeechVoicesIfNeeded(forceRefresh: Bool = false) {
+        guard forceRefresh || availableSpeechVoices.isEmpty else {
+            updateResolvedSpeechVoiceSelection()
+            return
+        }
 
-        let loadedVoices = AVSpeechSynthesisVoice.speechVoices()
+        let loadedSystemVoices = AVSpeechSynthesisVoice.speechVoices()
+        availableSystemSpeechVoices = loadedSystemVoices
+        let loadedVoices = loadedSystemVoices
             .map { voice in
                 let locale = Locale(identifier: voice.language)
                 let localeName = Locale.current.localizedString(forIdentifier: voice.language) ?? voice.language
@@ -9759,6 +9792,31 @@ struct SettingsScreen: View {
             }
 
         availableSpeechVoices = orderedSpeechVoices(loadedVoices)
+        updateResolvedSpeechVoiceSelection()
+    }
+
+    private func updateResolvedSpeechVoiceSelection() {
+        guard !availableSystemSpeechVoices.isEmpty else {
+            savedSpeechVoiceIdentifier = ""
+            resolvedSpeechVoiceIdentifier = ""
+            isSavedSpeechVoiceUnavailable = false
+            return
+        }
+
+        let savedIdentifier: String
+        if let documentURL = selectedDocumentFileURL {
+            savedIdentifier = loadScreenConfig(for: documentURL)?.speechVoiceIdentifier ?? ""
+        } else {
+            savedIdentifier = ""
+        }
+
+        savedSpeechVoiceIdentifier = savedIdentifier
+        isSavedSpeechVoiceUnavailable = !savedIdentifier.isEmpty &&
+            !availableSystemSpeechVoices.contains(where: { $0.identifier == savedIdentifier })
+        resolvedSpeechVoiceIdentifier = espResolvedSpeechVoice(
+            savedIdentifier: savedIdentifier,
+            availableVoices: availableSystemSpeechVoices
+        )?.identifier ?? availableSpeechVoices.first?.identifier ?? ""
     }
 
     private func orderedSpeechVoices(_ voices: [SpeechVoiceOption]) -> [SpeechVoiceOption] {

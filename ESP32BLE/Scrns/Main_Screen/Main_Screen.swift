@@ -1201,7 +1201,13 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     private let iPadSFPreviewSizeMultiplier: CGFloat = 1.10
     private let iPhoneSFSymbolPreviewGroupMultiplier: CGFloat = 1.25
     @State var presentedPreviewFile: PreviewedFile?
-    @AppStorage("selectedTextToSpeechVoiceIdentifier") var selectedTextToSpeechVoiceIdentifier = ""
+    var selectedTextToSpeechVoiceIdentifier: String {
+        guard let documentURL = documentFiles.first(where: { $0.lastPathComponent == selectedDocumentName }) else {
+            return ""
+        }
+
+        return loadScreenConfig(for: documentURL)?.speechVoiceIdentifier ?? ""
+    }
     @AppStorage("textToSpeechRate") var textToSpeechRate = Double(AVSpeechUtteranceDefaultSpeechRate)
     @AppStorage("selectedBackgroundImageIndex") var selectedBackgroundImageIndex = 0
     @AppStorage("selectedBackgroundImageName") var selectedBackgroundImageName = ""
