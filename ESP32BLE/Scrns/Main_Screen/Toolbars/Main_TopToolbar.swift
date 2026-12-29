@@ -7,6 +7,7 @@ import SwiftUI
 // MARK: - BM:🟧 MAIN: TOP TOOLBAR
 //
 struct MainScreenToolbarContent: View {
+    @State private var isPracticeMenuPresented = false
     private let inactiveToolbarBackgroundColor = Color(red: 0.22, green: 0.22, blue: 0.24)
 	private let normalToolbarBackgroundColor = Color(red: 0.32, green: 0.32, blue: 0.34).opacity(0.4)
     private let inactiveToolbarBorderColor = Color(red: 0.30, green: 0.30, blue: 0.32)
@@ -45,7 +46,6 @@ struct MainScreenToolbarContent: View {
     let editingSlotIndex: Int?
     let canPracticeShuffle: Bool
     let isPracticeTapEnabled: Bool
-    let canPracticeTap: Bool
     let currentFileNumber: Int
     let totalFileCount: Int
     let currentBackgroundImageNumber: Int
@@ -296,25 +296,8 @@ struct MainScreenToolbarContent: View {
 			//----------------------------------------
 			// to keyboard btn
 			//
-			Menu {
-				Section("Practice") {
-					Button("Shuffle") {
-						togglePracticeShuffle()
-					}
-					.disabled(!canPracticeShuffle)
-					if isPracticeTapEnabled {
-						Button {
-							togglePracticeTap()
-						} label: {
-							Label("Tap", systemImage: "checkmark")
-						}
-					} else {
-						Button("Tap") {
-							togglePracticeTap()
-						}
-						.disabled(!canPracticeTap)
-					}
-				}
+			Button {
+				isPracticeMenuPresented = true
 			} label: {
 				Text("KB")
 					//.font(.headline)
@@ -330,15 +313,52 @@ struct MainScreenToolbarContent: View {
 					}
 					.clipShape(.rect(cornerRadius: 10))
 					.contentShape(.rect)
-					.accessibilityAction(named: "Open Keyboard") {
+			}
+			.accessibilityAction(named: "Open Keyboard") {
+				isPracticeMenuPresented = false
+				openKeyboardScreen()
+			}
+			.highPriorityGesture(
+				LongPressGesture(minimumDuration: 0.5)
+					.onEnded { _ in
+						isPracticeMenuPresented = false
 						openKeyboardScreen()
 					}
-					.highPriorityGesture(
-						LongPressGesture(minimumDuration: 0.5)
-							.onEnded { _ in
-								openKeyboardScreen()
-							}
-					)
+			)
+			.popover(
+				isPresented: $isPracticeMenuPresented,
+				attachmentAnchor: .rect(.bounds),
+				arrowEdge: .top
+			) {
+				VStack(alignment: .leading, spacing: 6) {
+					Text("Practice")
+						.font(.headline)
+						.padding(.horizontal, 12)
+						.padding(.top, 10)
+
+					Divider()
+
+					Button {
+						isPracticeMenuPresented = false
+						togglePracticeShuffle()
+					} label: {
+						practicePopoverRow(title: "Shuffle", showsCheckmark: false)
+					}
+					.disabled(!canPracticeShuffle)
+
+					Button {
+						isPracticeMenuPresented = false
+						togglePracticeTap()
+					} label: {
+						practicePopoverRow(title: "Tap", showsCheckmark: isPracticeTapEnabled)
+					}
+					.accessibilityLabel(isPracticeTapEnabled ? "Tap, on" : "Tap, off")
+
+					Spacer(minLength: 4)
+				}
+				.frame(minWidth: 180)
+				.padding(.bottom, 6)
+				.presentationCompactAdaptation(.popover)
 			}
 			.disabled(isGridEditModeEnabled || editingSlotIndex != nil)
 			//
@@ -379,6 +399,21 @@ struct MainScreenToolbarContent: View {
 	}//
 	//-----------------------------------------------------------------------------------------------
 	//
+    @ViewBuilder
+    private func practicePopoverRow(title: String, showsCheckmark: Bool) -> some View {
+        HStack(spacing: 10) {
+            Text(title)
+            Spacer(minLength: 16)
+            if showsCheckmark {
+                Image(systemName: "checkmark")
+                    .font(.caption.weight(.semibold))
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+        .contentShape(Rectangle())
+        .padding(.horizontal, 12)
+    }
+
     private var editModeButtonBackgroundColor: Color {
         return isGridEditModeEnabled ? Color.blue : normalToolbarBackgroundColor
     }

@@ -1450,7 +1450,6 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 						editingSlotIndex: editingSlotIndex,
 						canPracticeShuffle: canPracticeShuffleCurrentScreen,
 							isPracticeTapEnabled: practiceTapEnabled,
-							canPracticeTap: canPracticeTapCurrentScreen,
 						currentFileNumber: currentFileNumber,
 						totalFileCount: totalFileCount,
 						currentBackgroundImageNumber: selectedBackgroundImageIndex,
@@ -2010,19 +2009,6 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         return buttonCount > 1
     }
 
-    private var canPracticeTapCurrentScreen: Bool {
-        guard !isGridEditModeEnabled,
-              editingSlotIndex == nil,
-              mainGridButtonMode == .speech else {
-            return false
-        }
-
-        let maximumIndex = min(visibleBoxCount, functionKeys.count)
-        return (0..<maximumIndex).contains { index in
-            practiceTapFormCount(for: functionKeys[index], index: index) != nil
-        }
-    }
-
     private func practiceTapFormCount(for entry: FunctionKeyEntry, index: Int) -> Int? {
         guard index >= 0,
               index < visibleBoxCount,
@@ -2146,10 +2132,6 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     }
 
     private func togglePracticeTap() {
-        guard practiceTapEnabled || canPracticeTapCurrentScreen else {
-            return
-        }
-
         practiceTapEnabled.toggle()
         clearPracticeReveals()
     }

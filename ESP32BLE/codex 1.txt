@@ -1,38 +1,52 @@
 Confirmed source findings:
 
-• Main_TopToolbar.swift lines 299–343 use a SwiftUI Menu without primaryAction.
-• The Menu therefore owns the KB control’s tap and long-press recognition.
-• Its short tap presents the Practice menu.
-• Its secondary long-press gesture also presents the Practice menu.
-• The added highPriorityGesture is attached inside the Menu label, not to an independent outer control.
-• The custom long-press closure calls openKeyboardScreen(), but the Menu’s recognizer can still win or present its menu. The user’s device result confirms that this is happening at runtime.
-• The existing accessibility action “Open Keyboard” remains available through VoiceOver’s actions rotor.
-• The existing disabled condition still disables the whole KB control during Grid Editor and slot editing.
+• The current KB control is a regular Button with a confirmationDialog in Main_TopToolbar.swift, lines 300–351.
+• The dialog always supplies a Shuffle Button with a Text label.
+• When Tap is enabled, Tap is supplied as:
 
-Likely cause:
+Label("Tap", systemImage: "checkmark")
 
-Menu is a system control with its own gesture recognizers. A gesture attached to the label content is not a reliable way to replace the Menu’s built-in long-press behavior. The source does not provide a way to reverse Menu’s built-in tap/long-press roles.
+• When Tap is disabled, Tap uses a plain Text label.
+• The global Tap preference is stored in Main_Screen.swift with @AppStorage, so it may remain enabled from an earlier test.
+• Shuffle and Tap can both be disabled depending on the current mode and screen contents.
 
-Smallest reliable approach:
+Most likely cause:
 
-Replace the KB Menu control with a regular Button that:
+SwiftUI documentation states that iOS confirmationDialog actions support only controls whose labels are Text. Other label views may be omitted.
 
-• Uses its normal short-tap action to set a local Practice-menu presentation state.
-• Uses a high-priority or exclusive long-press gesture to open KeyboardScreen.
-• Presents the Practice actions through a popover or confirmation dialog driven by that state.
-• Cancels the short-tap action when the long press succeeds.
-• Keeps the existing KB label, frame, styling, disabled condition, Shuffle item and Tap item.
-• Keeps the “Open Keyboard” VoiceOver custom action.
+Therefore, when the global Tap preference is enabled, the Label-based Tap action is unsupported by confirmationDialog. This can cause the dialog’s action content to be omitted, leaving only the system-provided dismiss button, observed as “OK”.
 
-This removes the competing system Menu recognizer and gives the app explicit control over tap-versus-long-press arbitration. The trade-off is that the automatic Menu presentation would be replaced by a custom popover or confirmation-dialog presentation, which should be checked on both iPhone and iPad for appearance and accessibility.
+A second possible contribution is that both actions are disabled:
 
-Recommended tests after implementation:
+• Shuffle is disabled when the current screen is not eligible.
+• Tap is disabled unless the mode is speech and an eligible card exists.
 
-• Short tap on iPhone, iPad mini and larger iPad: Practice menu appears; KeyboardScreen does not.
-• Long press on the same devices: KeyboardScreen opens; Practice menu does not.
-• Verify a long press does not first trigger the short-tap menu.
-• Verify Shuffle and global Tap state remain available and functional.
-• Verify the KB control remains disabled during grid and slot editing.
-• Verify VoiceOver can open Practice through normal activation and KeyboardScreen through the custom accessibility action.
+The source does not prove whether this OS version hides disabled confirmation-dialog actions, but it is another reason the dialog may appear empty.
 
-No files were modified, no commit or backup was created, and the existing working-tree changes were preserved.
+Smallest safe fix:
+
+Replace the enabled Tap Label with a Text-only button, for example:
+
+Tap ✓
+
+When disabled, keep the existing Text label:
+
+Tap
+
+This preserves the global state, checkmark indication, eligibility and action, while complying with confirmationDialog’s Text-label restriction.
+
+If device testing shows that disabled actions are also hidden, the safer next step would be a custom popover containing ordinary SwiftUI Buttons and disabled rows. That would preserve visible Shuffle and Tap rows in every state but would be a larger presentation change.
+
+Gesture behavior:
+
+• The regular Button still owns the short tap and presents Practice.
+• The higher-priority long press still opens KeyboardScreen and dismisses Practice.
+• No Menu recognizer remains, so the earlier long-press conflict is not involved in the missing actions.
+
+Platform and accessibility:
+
+• Confirmation dialogs use an action-sheet-like presentation on compact iPhone layouts and a popover-style presentation in regular iPad size classes.
+• Text-only actions are the most reliable and accessible form for this API.
+• VoiceOver can activate the Practice dialog through the KB button and can use the existing “Open Keyboard” accessibility action.
+
+No files were modified, no commit or backup was created, and all unrelated changes were preserved.
