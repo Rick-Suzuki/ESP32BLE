@@ -1,42 +1,205 @@
-Implemented Stage 3 Clear All.
+Working tree
 
-Files changed for this stage:
+Read-only inspection completed. No files were changed.
 
-• ESP32BLE/Scrns/Main_Screen/Main_Screen.swift􀰓
-• ESP32BLE/Scrns/Main_Screen/Toolbars/Main_TopToolbar.swift􀰓
+Existing unrelated modifications remain:
 
-The previous Stage 1 changes in Main_GridSection.swift􀰓 were preserved.
+• ESP32BLE.xcodeproj/project.pbxproj
+• ESP32BLE/VERSIONS.txt
 
-Changes:
+Current display-mode implementation
 
-• Added “Clear All” after the individual “Clear” action.
-• Clear All is disabled when the current screen has no saved button colours.
-• Selecting Clear All presents a destructive confirmation alert explaining that all saved button background colours on the current screen will be removed.
-• Cancellation makes no screen or history changes.
-• The selected document name is captured when the confirmation is requested and revalidated when confirmed.
-• The complete current slot array is scanned and updated in memory.
-• Only recognized six-digit colour prefixes are removed.
-• Commands, text, images, symbols, hidden metadata, size/continuation tokens and all other slot contents are preserved.
-• The entire updated slot array is persisted in one operation.
-• One pre-change Undo snapshot is recorded only after persistence succeeds.
-• Redo is cleared through the existing history mechanism.
-• Temporary Shuffle mappings and displayed entries are refreshed safely after a successful clear.
-• Save failures, external-file conflicts and stale screen confirmations do not add history or apply a partial display update.
-• Individual Green, Yellow, Red and Clear actions remain unchanged.
+The display mode is FunctionKeyDisplayMode in:
 
-Verification:
+ESP32BLE/Scrns/Main_Screen/Toolbars/Main_BtmRightTxt.swift􀰓
 
-• Xcode build completed successfully with no errors.
-• Source inspection confirmed Clear All operates on saved source slot lines rather than shuffled display positions.
-• No automated UI tests were added.
-• git diff --check still reports the pre-existing blank line at the end of VERSIONS.txt; that unrelated file was not changed.
+The enum already contains the required underlying modes:
 
-Device testing still needed:
+• .left — Command
+• .right — Button
+• .last — previously “Btn Text”
+• .both — legacy combined mode
 
-• Confirm Clear All appears disabled on an uncoloured screen.
-• Colour several cards, including cards previously coloured outside Practice, then use Clear All.
-• Cancel the confirmation and verify colours and Undo/Redo remain unchanged.
-• Test Clear All while Shuffle is active.
-• Verify screen order, button text, commands, images, symbols, hidden buttons and large-button layout remain intact.
-• Verify Undo and Redo restore the complete pre-clear and post-clear colour states.
-• Test a screen change while the confirmation is visible.
+The earlier Button Text implementation still exists. It is the .last mode.
+
+Current problem
+
+FunctionKeyDisplayMode.next(hasThreeFormEntries:) currently does this when the screen has no three-form entries:
+
+• .left → .right
+• .right → .left
+• .last and .both → .left
+
+Therefore normal screens currently cycle only between Command and Button.
+
+title(hasThreeFormEntries:) also maps .last to “Button” when there are no three-form entries, so the existing Button Text mode is unavailable and not visibly labelled.
+
+The smallest restoration would change the normal-screen cycle to:
+
+• .left → .right
+• .right → .last
+• .last → .left
+
+and label .last as “Button Text” for normal screens.
+
+Three-form screens would retain their existing cycle:
+
+• Command
+• Button first
+• Button second
+
+Rendering behavior
+
+The main rendering path is:
+
+• Main_Screen.swift􀰓
+   • displayModeButtonSection
+   • advanceDisplayMode
+• Main_ButtonBehavior.swift􀰓
+   • buttonTitle(for:defaultMIDIChannel:displayModeOverride:)
+   • hasThreeFormMainGridEntries
+   • languageButtonTextComponents
+• Main_ButtonLabelView.swift􀰓
+   • buttonContent
+   • imageBackgroundForegroundContent
+
+For ordinary text:
+
+• Command uses the command-side text.
+• Button uses the complete alternate/button text.
+• Button Text currently uses displayTextAfterLastColon(in:), which returns the final colon-separated component.
+
+For a normal plain entry such as:
+
+close::Close App
+
+Button Text displays:
+
+Close App
+
+For special content:
+
+• SF Symbols:
+   • Button shows the symbol and subtitle.
+   • Button Text removes the symbol and shows the text suffix when present.
+• Emoji:
+   • Button shows the emoji and subtitle.
+   • Button Text shows the text suffix when the screen is not classified as a three-form screen.
+• Images:
+   • Button shows the image and foreground content.
+   • Button Text shows the final text component of the foreground content.
+• Colours:
+   • The six-digit colour prefix is excluded from displayed text before the final component is selected.
+• Plain multiline text:
+   • Existing display-text conversion preserves escaped line breaks, which remain available to Button Text.
+• Widgets:
+   • Most widgets render their widget-specific content for Button and Button Text.
+   • Some corrected widgets show their command text only in Command mode.
+   • Button Text is not a universal “strip everything” mode for widgets.
+• MIDI:
+   • Button Text generally uses the same automatic MIDI label as Button.
+   • It does not provide a separate ordinary button-text representation.
+
+Three-form detection
+
+hasThreeFormMainGridEntries is in Main_ButtonBehavior.swift􀰓.
+
+It uses languageButtonTextComponents(for:), which recognizes an ordinary entry when:
+
+• It has alternate button text.
+• It is visible and nonempty.
+• It is not a widget, MIDI entry, SF Symbol, image or emoji.
+• Its button text contains exactly two nonempty colon-separated components.
+
+For example:
+
+fish::魚:さかな
+
+is classified as a three-form entry and produces:
+
+• Command → fish
+• Button first → 魚
+• Button second → さかな
+
+For such a screen, the current .right and .last branches intentionally select the first and second components instead of using ordinary Button and Button Text behavior.
+
+Important ambiguity
+
+The current content-based detector cannot distinguish these two meanings:
+
+name:value
+
+could be:
+
+• an ordinary two-part button text; or
+• a command plus two-form practice entry.
+
+Both have two nonempty colon-separated components on the right side and therefore qualify the screen for the three-mode cycle.
+
+This is a confirmed ambiguity in the current design. Restoring Button Text for screens with no qualifying entries is safe within the existing rule, but a screen containing an ordinary colon-separated label may still be classified as a three-form screen.
+
+Persistence
+
+Display modes are persisted in:
+
+ESP32BLE/Scrns/Main_Screen/Main_ModePersistence.swift􀰓
+
+The file is:
+
+.main_screen_view_mode.cfg
+
+Values are keyed by screen name, so the mode is stored separately for each screen.
+
+Current persisted values include:
+
+• left cmd
+• right text
+• last text
+• both texts
+
+On startup, restorePersistedMainScreenModes() loads the value for the selected screen.
+
+On screen changes, handleSelectedDocumentDisplayNameChange() restores the saved mode for the newly selected screen.
+
+Returning from Settings reloads the selected document and normalizes the display mode.
+
+normalizeDisplayModeForCurrentScreen() currently converts .last and .both to .right on screens without three-form entries. That normalization would need to be changed so .last remains available for normal screens. Legacy .both should continue to normalize to a safe standard mode, probably .right.
+
+Recommended smallest change
+
+Modify only FunctionKeyDisplayMode in Main_BtmRightTxt.swift􀰓:
+
+1. For screens without three-form entries, cycle:
+   • .left → .right
+   • .right → .last
+   • .last → .left
+
+2. Label .last as “Button Text” for normal screens.
+
+3. Keep the existing three-form cycle unchanged.
+
+4. Update normalization so:
+   • .left, .right and .last remain valid on normal screens.
+   • legacy .both becomes .right.
+   • .both remains normalized away for three-form screens as it is now.
+
+No rendering rewrite appears necessary because the .last rendering branches already implement the desired Button Text behavior for ordinary text, emoji, symbols and images.
+
+Focused tests
+
+On iPhone and iPad:
+
+• Home or another normal screen:
+   • Command → Button → Button Text → Command.
+• Verify SF Symbol and emoji buttons:
+   • Button retains the complete formatted appearance.
+   • Button Text shows the text portion.
+• Verify image-backed buttons and colours.
+• Verify multiline button text remains intact.
+• Verify a three-form screen still cycles only:
+   • Command → Button first → Button second.
+• Switch between a normal and three-form screen and confirm each saved mode is normalized correctly.
+• Restart ESP and confirm each screen restores its persisted mode.
+• Test a screen containing an ambiguous ordinary name:value label and confirm the existing content-based classification behavior.
+
+The main remaining limitation is the existing ambiguity between ordinary colon-containing button text and language-learning forms. A future explicit marker or setting would be required to distinguish those cases reliably.

@@ -26,7 +26,9 @@ enum FunctionKeyDisplayMode: CaseIterable, Equatable {
             switch self {
             case .left:
                 return .right
-            case .right, .last, .both:
+            case .right:
+                return .last
+            case .last, .both:
                 return .left
             }
         }
@@ -74,7 +76,11 @@ enum FunctionKeyDisplayMode: CaseIterable, Equatable {
             switch self {
             case .left:
                 return "Command"
-            case .right, .last, .both:
+            case .right:
+                return "Button"
+            case .last:
+                return "Button Text"
+            case .both:
                 return "Button"
             }
         }
@@ -99,7 +105,9 @@ enum FunctionKeyDisplayMode: CaseIterable, Equatable {
         switch self {
         case .left, .right:
             return self
-        case .last, .both:
+        case .last:
+            return .last
+        case .both:
             return .right
         }
     }
