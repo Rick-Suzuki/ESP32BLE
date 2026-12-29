@@ -1247,7 +1247,10 @@ ESP — KB LONG-PRESS PRACTICE MENU: FIRST STAGE
 ESP — TEMPORARY PRACTICE SHUFFLE
 271229 Tue 0920
 
-
+V66.99
+added tap to change
+shuffle just shuffles, leaving screen resets it
+short-press, practice menu, long-press keyboard
 
 
 

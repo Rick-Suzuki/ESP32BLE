@@ -1,32 +1,38 @@
-Implemented the first-stage KB Practice menu.
+Confirmed source findings:
 
-Changed file:
+• Main_TopToolbar.swift lines 299–343 use a SwiftUI Menu without primaryAction.
+• The Menu therefore owns the KB control’s tap and long-press recognition.
+• Its short tap presents the Practice menu.
+• Its secondary long-press gesture also presents the Practice menu.
+• The added highPriorityGesture is attached inside the Menu label, not to an independent outer control.
+• The custom long-press closure calls openKeyboardScreen(), but the Menu’s recognizer can still win or present its menu. The user’s device result confirms that this is happening at runtime.
+• The existing accessibility action “Open Keyboard” remains available through VoiceOver’s actions rotor.
+• The existing disabled condition still disables the whole KB control during Grid Editor and slot editing.
 
-• ESP32BLE/Scrns/Main_Screen/Toolbars/Main_TopToolbar.swift
+Likely cause:
 
-Behavior:
+Menu is a system control with its own gesture recognizers. A gesture attached to the label content is not a reliable way to replace the Menu’s built-in long-press behavior. The source does not provide a way to reverse Menu’s built-in tap/long-press roles.
 
-• Normal KB tap still calls openKeyboardScreen().
-• Long-press/secondary menu presents a Practice section.
-• Shuffle and Tap are visible but disabled.
-• KB label, size, styling and hit area remain unchanged.
-• The existing disabled condition remains unchanged during grid editing and slot editing.
-• No new on-screen button was added.
+Smallest reliable approach:
 
-Implementation uses SwiftUI Menu with a primaryAction, so the normal tap opens KeyboardScreen while the secondary long-press opens the menu.
+Replace the KB Menu control with a regular Button that:
 
-Verification:
+• Uses its normal short-tap action to set a local Practice-menu presentation state.
+• Uses a high-priority or exclusive long-press gesture to open KeyboardScreen.
+• Presents the Practice actions through a popover or confirmation dialog driven by that state.
+• Cancels the short-tap action when the long press succeeds.
+• Keeps the existing KB label, frame, styling, disabled condition, Shuffle item and Tap item.
+• Keeps the “Open Keyboard” VoiceOver custom action.
 
-• Main_TopToolbar.swift reported no live code issues.
-• Full Xcode build succeeded.
-• Existing unrelated modifications remain:
-   • ESP32BLE.xcodeproj/project.pbxproj
-   • ESP32BLE/VERSIONS.txt
-   • ESP32BLE/codex 1.txt
+This removes the competing system Menu recognizer and gives the app explicit control over tap-versus-long-press arbitration. The trade-off is that the automatic Menu presentation would be replaced by a custom popover or confirmation-dialog presentation, which should be checked on both iPhone and iPad for appearance and accessibility.
 
-Device testing remains needed on iPhone, iPad mini and larger iPads to confirm:
+Recommended tests after implementation:
 
-• Tap opens KeyboardScreen without also opening the menu.
-• Long press opens Practice without opening KeyboardScreen.
-• Disabled edit/slot-editing behavior remains correct.
-• VoiceOver exposes KB and provides access to the menu and disabled items.
+• Short tap on iPhone, iPad mini and larger iPad: Practice menu appears; KeyboardScreen does not.
+• Long press on the same devices: KeyboardScreen opens; Practice menu does not.
+• Verify a long press does not first trigger the short-tap menu.
+• Verify Shuffle and global Tap state remain available and functional.
+• Verify the KB control remains disabled during grid and slot editing.
+• Verify VoiceOver can open Practice through normal activation and KeyboardScreen through the custom accessibility action.
+
+No files were modified, no commit or backup was created, and the existing working-tree changes were preserved.

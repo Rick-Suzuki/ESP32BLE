@@ -43,8 +43,9 @@ struct MainScreenToolbarContent: View {
     
 	let isGridEditModeEnabled: Bool
     let editingSlotIndex: Int?
-    let isPracticeShuffleActive: Bool
     let canPracticeShuffle: Bool
+    let isPracticeTapEnabled: Bool
+    let canPracticeTap: Bool
     let currentFileNumber: Int
     let totalFileCount: Int
     let currentBackgroundImageNumber: Int
@@ -62,6 +63,7 @@ struct MainScreenToolbarContent: View {
     let isDocumentNameFieldFocused: FocusState<Bool>.Binding
     let openKeyboardScreen: () -> Void
     let togglePracticeShuffle: () -> Void
+    let togglePracticeTap: () -> Void
     let openHomeDocument: () -> Void
     let canGoBackToPreviousDocument: Bool
     let goBackToPreviousDocument: () -> Void
@@ -296,18 +298,22 @@ struct MainScreenToolbarContent: View {
 			//
 			Menu {
 				Section("Practice") {
-					if isPracticeShuffleActive {
-						Button("Original order") {
-							togglePracticeShuffle()
+					Button("Shuffle") {
+						togglePracticeShuffle()
+					}
+					.disabled(!canPracticeShuffle)
+					if isPracticeTapEnabled {
+						Button {
+							togglePracticeTap()
+						} label: {
+							Label("Tap", systemImage: "checkmark")
 						}
 					} else {
-						Button("Shuffle") {
-							togglePracticeShuffle()
+						Button("Tap") {
+							togglePracticeTap()
 						}
-						.disabled(!canPracticeShuffle)
+						.disabled(!canPracticeTap)
 					}
-					Button("Tap") { }
-						.disabled(true)
 				}
 			} label: {
 				Text("KB")
@@ -324,8 +330,15 @@ struct MainScreenToolbarContent: View {
 					}
 					.clipShape(.rect(cornerRadius: 10))
 					.contentShape(.rect)
-			} primaryAction: {
-				openKeyboardScreen()
+					.accessibilityAction(named: "Open Keyboard") {
+						openKeyboardScreen()
+					}
+					.highPriorityGesture(
+						LongPressGesture(minimumDuration: 0.5)
+							.onEnded { _ in
+								openKeyboardScreen()
+							}
+					)
 			}
 			.disabled(isGridEditModeEnabled || editingSlotIndex != nil)
 			//

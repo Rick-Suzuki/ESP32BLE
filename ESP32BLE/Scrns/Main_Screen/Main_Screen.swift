@@ -1023,6 +1023,8 @@ This command requires an ESP32 connection. Not all pins will work, it will depen
     @State var mainGridButtonMode: MainGridButtonMode = .active
     @State var rememberedMainGridButtonModes: [String: MainGridButtonMode] = [:]
     @State private var practiceShuffledFunctionKeys: [FunctionKeyEntry]?
+    @AppStorage("practiceTapEnabled") private var practiceTapEnabled = false
+    @State private var practiceRevealedForms: [Int: Int] = [:]
     @State var isSpkRecEnabled = false
     @State var speechSubstitutionRules: [SpeechSubstitutionRule] = []
     @State var unmatchedSpeechText: String?
@@ -1265,6 +1267,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             }
             .onChange(of: functionKeys.map(\.rawLine)) {
                 clearPracticeShuffle()
+                clearPracticeTap()
                 resetMIDIActivations()
                 normalizeDisplayModeForCurrentScreen()
             }
@@ -1273,6 +1276,10 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             }
             .onChange(of: mainGridButtonMode) {
                 resetMIDIActivations()
+                clearPracticeReveals()
+            }
+            .onChange(of: displayMode) {
+                clearPracticeReveals()
             }
             .onChange(of: midiInputEnabled) {
                 if !midiInputEnabled { resetMIDIActivations() }
@@ -1282,6 +1289,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             }
             .onChange(of: selectedDocumentName) {
                 clearPracticeShuffle()
+                clearPracticeTap()
                 resetMIDIActivations()
                 cancelPendingPopupRestore()
                 cancelPendingMovePopupRefresh()
@@ -1304,6 +1312,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             .onChange(of: isGridEditModeEnabled) {
                 if isGridEditModeEnabled {
                     clearPracticeShuffle()
+                    clearPracticeTap()
                 }
                 handleSpeechRecognitionEditingStateChange()
                 if !isGridEditModeEnabled {
@@ -1439,8 +1448,9 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 						MainScreenToolbarContent(
 							isGridEditModeEnabled: isGridEditModeEnabled,
 						editingSlotIndex: editingSlotIndex,
-						isPracticeShuffleActive: practiceShuffledFunctionKeys != nil,
 						canPracticeShuffle: canPracticeShuffleCurrentScreen,
+							isPracticeTapEnabled: practiceTapEnabled,
+							canPracticeTap: canPracticeTapCurrentScreen,
 						currentFileNumber: currentFileNumber,
 						totalFileCount: totalFileCount,
 						currentBackgroundImageNumber: selectedBackgroundImageIndex,
@@ -1458,6 +1468,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 						isDocumentNameFieldFocused: $isDocumentNameFieldFocused,
 						openKeyboardScreen: openKeyboardScreen,
 						togglePracticeShuffle: togglePracticeShuffle,
+							togglePracticeTap: togglePracticeTap,
 						openHomeDocument: openHomeDocumentFromMainScreenControl,
 						canGoBackToPreviousDocument: canGoBackToPreviousDocument,
 						goBackToPreviousDocument: goBackToPreviousDocumentFromMainScreenControl,
@@ -1909,8 +1920,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             onMIDITouchUp: endMIDIActivation,
             onMIDITogglePress: toggleMIDIActivation,
             onMIDIOutputUnavailableAttempt: showMIDIOutputUnavailableWarning,
-            sendLine: { entry in
-                sendMainGridEntry(entry, defaultMIDIChannel: midiDefaultChannel)
+            sendLine: { entry, index in
+                handlePracticeTap(entry: entry, index: index)
             },
             onSimpleOrdinarySoundSingleTap: handleSimpleOrdinarySoundSingleTap,
             onSimpleOrdinarySoundDoubleTap: handleSimpleOrdinarySoundDoubleTap,
@@ -1922,7 +1933,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                     buttonHeight: buttonHeight,
                     buttonSize: buttonSize,
                     backgroundOpacity: mainGridBackgroundOpacity,
-                    defaultMIDIChannel: midiDefaultChannel
+                    defaultMIDIChannel: midiDefaultChannel,
+                    displayModeOverride: practiceDisplayMode(for: entry, index: index)
                 )
             },
             dragGesture: { entry, index, gridDimensions in
@@ -1998,12 +2010,110 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         return buttonCount > 1
     }
 
-    private func togglePracticeShuffle() {
-        guard practiceShuffledFunctionKeys == nil else {
-            clearPracticeShuffle()
+    private var canPracticeTapCurrentScreen: Bool {
+        guard !isGridEditModeEnabled,
+              editingSlotIndex == nil,
+              mainGridButtonMode == .speech else {
+            return false
+        }
+
+        let maximumIndex = min(visibleBoxCount, functionKeys.count)
+        return (0..<maximumIndex).contains { index in
+            practiceTapFormCount(for: functionKeys[index], index: index) != nil
+        }
+    }
+
+    private func practiceTapFormCount(for entry: FunctionKeyEntry, index: Int) -> Int? {
+        guard index >= 0,
+              index < visibleBoxCount,
+              !entry.isBlankPlaceholder,
+              !isEmptyButtonEntry(entry),
+              !entry.isHiddenInNormalMode,
+              slotSpan(startingAt: index, gridDimensions: visibleGridDimensions) == 1,
+              entry.displayUsesAlternateText,
+              !displayText(from: entry.primaryDisplayText)
+                  .trimmingCharacters(in: .whitespacesAndNewlines)
+                  .isEmpty,
+              targetWidgetDescriptorForGridEntry(entry) == nil,
+              midiCommandForGridEntry(entry) == nil,
+              midiControlChangeCommandForGridEntry(entry) == nil,
+              parsedSFSymbolDisplay(for: entry) == nil,
+              !practiceEntryHasPlainImage(entry),
+              parsedEmojiDisplay(for: entry) == nil,
+              targetSoundRequestForGridEntry(entry) == nil,
+              targetDocumentNameForGridEntry(entry) == nil,
+              targetURLForGridEntry(entry) == nil,
+              targetShortcutURLForGridEntry(entry) == nil,
+              targetSpokenTextForGridEntry(entry) == nil,
+              targetSpokenFilenameForGridEntry(entry) == nil,
+              targetAppURLForGridEntry(entry) == nil,
+              targetClipboardTextForGridEntry(entry) == nil,
+              targetPreviewFilenameForGridEntry(entry) == nil,
+              !entry.sendTexts.contains(where: isStopMediaCommandText),
+              !entry.sendTexts.contains(where: isWaitCommandText) else {
+            return nil
+        }
+
+        let components = displayText(from: resolvedAlternateDisplayText(for: entry))
+            .components(separatedBy: ":")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+        guard (components.count == 1 || components.count == 2),
+              components.allSatisfy({ !$0.isEmpty }) else {
+            return nil
+        }
+
+        return components.count + 1
+    }
+
+    private func practiceDisplayMode(for entry: FunctionKeyEntry, index: Int) -> FunctionKeyDisplayMode? {
+        guard practiceTapEnabled,
+              mainGridButtonMode == .speech,
+              let formCount = practiceTapFormCount(for: entry, index: index),
+              let formIndex = practiceRevealedForms[index] else {
+            return nil
+        }
+
+        switch formIndex {
+        case 0:
+            return .left
+        case 1:
+            return .right
+        case 2 where formCount == 3:
+            return .last
+        default:
+            return nil
+        }
+    }
+
+    private func handlePracticeTap(entry: FunctionKeyEntry, index: Int) {
+        guard practiceTapEnabled,
+              mainGridButtonMode == .speech,
+              let formCount = practiceTapFormCount(for: entry, index: index) else {
+            sendMainGridEntry(entry, defaultMIDIChannel: midiDefaultChannel)
             return
         }
 
+        speakMainGridEntry(entry)
+
+        let currentFormIndex: Int
+        if let revealedForm = practiceRevealedForms[index], revealedForm < formCount {
+            currentFormIndex = revealedForm
+        } else {
+            switch displayMode {
+            case .left:
+                currentFormIndex = 0
+            case .right, .both:
+                currentFormIndex = 1
+            case .last:
+                currentFormIndex = formCount == 3 ? 2 : 1
+            }
+        }
+
+        practiceRevealedForms[index] = (currentFormIndex + 1) % formCount
+    }
+
+    private func togglePracticeShuffle() {
         guard canPracticeShuffleCurrentScreen else {
             return
         }
@@ -2013,11 +2123,14 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             let entry = functionKeys[index]
             return !entry.isBlankPlaceholder && !isEmptyButtonEntry(entry)
         }
+        let currentDisplayedFunctionKeys = practiceShuffledFunctionKeys ?? functionKeys
+        let currentRawLines = buttonIndexes.map { currentDisplayedFunctionKeys[$0].rawLine }
         var shuffledSourceIndexes = buttonIndexes.shuffled()
-        let originalRawLines = buttonIndexes.map { functionKeys[$0].rawLine }
-        if shuffledSourceIndexes.count > 1,
-           shuffledSourceIndexes.map({ functionKeys[$0].rawLine }) == originalRawLines {
-            shuffledSourceIndexes.swapAt(0, 1)
+        if shuffledSourceIndexes.count > 1 {
+            let shuffledRawLines = shuffledSourceIndexes.map { functionKeys[$0].rawLine }
+            if shuffledRawLines == currentRawLines {
+                shuffledSourceIndexes.swapAt(0, 1)
+            }
         }
 
         var shuffledFunctionKeys = functionKeys
@@ -2025,10 +2138,28 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             shuffledFunctionKeys[destinationIndex] = functionKeys[sourceIndex]
         }
         practiceShuffledFunctionKeys = shuffledFunctionKeys
+        clearPracticeReveals()
     }
 
     private func clearPracticeShuffle() {
         practiceShuffledFunctionKeys = nil
+    }
+
+    private func togglePracticeTap() {
+        guard practiceTapEnabled || canPracticeTapCurrentScreen else {
+            return
+        }
+
+        practiceTapEnabled.toggle()
+        clearPracticeReveals()
+    }
+
+    private func clearPracticeTap() {
+        clearPracticeReveals()
+    }
+
+    private func clearPracticeReveals() {
+        practiceRevealedForms.removeAll()
     }
 
     private func practiceEntryHasPlainImage(_ entry: FunctionKeyEntry) -> Bool {
@@ -7551,6 +7682,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
     private func handleSelectedDocumentDisplayNameChange() {
         clearPracticeShuffle()
+        clearPracticeTap()
         restorePersistedMainScreenModes()
         normalizeDisplayModeForCurrentScreen()
         restoreVisibleGridState()
@@ -7624,6 +7756,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
     private func reloadSelectedDocumentIfAvailable() {
         clearPracticeShuffle()
+        clearPracticeTap()
         guard let selectedDocumentURL = documentFiles.first(where: { $0.lastPathComponent == selectedDocumentName }) else {
             restoreVisibleGridState()
             return

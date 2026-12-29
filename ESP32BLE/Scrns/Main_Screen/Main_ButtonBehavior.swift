@@ -518,18 +518,23 @@ extension MainScreen {
         return components
     }
 
-    func buttonTitle(for entry: FunctionKeyEntry, defaultMIDIChannel: Int) -> String {
+    func buttonTitle(
+        for entry: FunctionKeyEntry,
+        defaultMIDIChannel: Int,
+        displayModeOverride: FunctionKeyDisplayMode? = nil
+    ) -> String {
         let commandDefaultLabel = commandDefaultLabel(for: entry, defaultMIDIChannel: defaultMIDIChannel)
         let alternateDisplayText = effectiveAlternateDisplayText(for: entry, defaultMIDIChannel: defaultMIDIChannel)
+        let resolvedDisplayMode = displayModeOverride ?? displayMode
 
         guard entry.displayUsesAlternateText || commandDefaultLabel != nil else {
-            if displayMode == .left {
+            if resolvedDisplayMode == .left {
                 return displayKeyboardModifierSymbols(in: displayText(from: entry.primaryDisplayText))
             }
             return displayText(from: rawLineWithoutHiddenMetadata(entry))
         }
 
-        switch displayMode {
+        switch resolvedDisplayMode {
         case .left:
             return displayKeyboardModifierSymbols(in: displayText(from: entry.primaryDisplayText))
         case .right:
@@ -2694,13 +2699,19 @@ extension MainScreen {
         buttonHeight: CGFloat,
         buttonSize: CGSize,
         backgroundOpacity: Double,
-        defaultMIDIChannel: Int
+        defaultMIDIChannel: Int,
+        displayModeOverride: FunctionKeyDisplayMode? = nil
     ) -> some View {
-        let leftTitle = displayMode == .left
+        let resolvedDisplayMode = displayModeOverride ?? displayMode
+        let leftTitle = resolvedDisplayMode == .left
             ? displayKeyboardModifierSymbols(in: displayText(from: entry.primaryDisplayText))
             : displayText(from: entry.primaryDisplayText)
         let rightTitle = displayText(from: effectiveAlternateDisplayText(for: entry, defaultMIDIChannel: defaultMIDIChannel))
-        let title = buttonTitle(for: entry, defaultMIDIChannel: defaultMIDIChannel)
+        let title = buttonTitle(
+            for: entry,
+            defaultMIDIChannel: defaultMIDIChannel,
+            displayModeOverride: resolvedDisplayMode
+        )
         let automaticMIDILabel = automaticMIDILabel(
             for: entry,
             index: index,
@@ -2729,7 +2740,7 @@ extension MainScreen {
             isMainScreenVisible: isMainScreenVisible,
             isSpeechOnlyMode: mainGridButtonMode == .speech,
             isLanguageDisplayScreen: hasThreeFormMainGridEntries,
-            displayMode: displayMode,
+            displayMode: resolvedDisplayMode,
             widgetDescriptor: targetWidgetDescriptorForGridEntry(entry),
             widgetHeaderContent: widgetHeaderContent(for: entry),
             rightSymbolDisplay: parsedSFSymbolDisplay(for: entry),

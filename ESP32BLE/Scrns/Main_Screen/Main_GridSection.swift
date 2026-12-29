@@ -127,7 +127,7 @@ struct MainScreenGridSection<ButtonLabel: View>: View {
     let onMIDITouchUp: (UUID) -> Void
     let onMIDITogglePress: (MainMIDITouchContext, UUID?) -> Void
     let onMIDIOutputUnavailableAttempt: () -> Void
-    let sendLine: (FunctionKeyEntry) -> Void
+    let sendLine: (FunctionKeyEntry, Int) -> Void
     let onSimpleOrdinarySoundSingleTap: (FunctionKeyEntry, Int) -> Void
     let onSimpleOrdinarySoundDoubleTap: (FunctionKeyEntry, Int) -> Void
     let onBeginSlotEditing: (Int) -> Void
@@ -516,7 +516,7 @@ struct MainScreenGridSection<ButtonLabel: View>: View {
                     }
 
                     onAcceptedOrdinaryButtonTap(entry)
-                    sendLine(entry)
+                    sendLine(entry, index)
                 } label: {
                     buttonLabel(entry, index, buttonHeight, buttonSize)
                 }
