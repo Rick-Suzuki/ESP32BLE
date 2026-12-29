@@ -1,52 +1,226 @@
-Confirmed source findings:
+Working tree
 
-• The current KB control is a regular Button with a confirmationDialog in Main_TopToolbar.swift, lines 300–351.
-• The dialog always supplies a Shuffle Button with a Text label.
-• When Tap is enabled, Tap is supplied as:
+Read-only inspection completed. No files were changed.
 
-Label("Tap", systemImage: "checkmark")
+Existing unrelated modifications:
 
-• When Tap is disabled, Tap uses a plain Text label.
-• The global Tap preference is stored in Main_Screen.swift with @AppStorage, so it may remain enabled from an earlier test.
-• Shuffle and Tap can both be disabled depending on the current mode and screen contents.
+• ESP32BLE.xcodeproj/project.pbxproj
+• ESP32BLE/Scrns/Set_Screen/Set_Screen.swift
+• ESP32BLE/VERSIONS.txt
+• ESP32BLE/codex 1.txt
 
-Most likely cause:
+Current colour representation
 
-SwiftUI documentation states that iOS confirmationDialog actions support only controls whose labels are Text. Other label views may be omitted.
+FunctionKeyEntry in Scrns/ContentView.swift􀰓 stores:
 
-Therefore, when the global Tap preference is enabled, the Label-based Tap action is unsupported by confirmationDialog. This can cause the dialog’s action content to be omitted, leaving only the system-provided dismiss button, observed as “OK”.
+• rawLine: the persisted screen entry.
+• alternateDisplayText: button text.
+• buttonColorCode: an optional six-digit hexadecimal colour.
 
-A second possible contribution is that both actions are disabled:
+functionKeyEntry(from:) parses the right-hand side of command::buttonText. A six-digit hexadecimal prefix followed by a colon is treated as colour metadata. For example:
 
-• Shuffle is disabled when the current screen is not eligible.
-• Tap is disabled unless the mode is speech and an eligible card exists.
+command::00A600:Open
 
-The source does not prove whether this OS version hides disabled confirmation-dialog actions, but it is another reason the dialog may appear empty.
+is displayed as button text Open with background colour 00A600.
 
-Smallest safe fix:
+The parsing is in ContentView.swift􀰓, approximately lines 3052-3097 and 3167-3190.
 
-Replace the enabled Tap Label with a Text-only button, for example:
+The Smart Editor uses the same format:
 
-Tap ✓
+• rightTextWithoutColorPrefix(_:) removes the six-digit prefix.
+• rightTextReplacingColorPrefix(with:) replaces or adds it.
+• The Smart Editor clear-colour action removes only that prefix and preserves the remaining button text.
 
-When disabled, keep the existing Text label:
+These functions are in Main_Screen.swift􀰓, approximately lines 6008-6021 and 6406-6428.
 
-Tap
+Main_ButtonLabelView.swift􀰓, approximately lines 1070-1081, renders the stored colour using:
 
-This preserves the global state, checkmark indication, eligibility and action, while complying with confirmationDialog’s Text-label restriction.
+Color(hex: colorCode).opacity(backgroundOpacity)
 
-If device testing shows that disabled actions are also hidden, the safer next step would be a custom popover containing ordinary SwiftUI Buttons and disabled rows. That would preserve visible Shuffle and Tap rows in every state but would be a larger presentation change.
+Button text is currently always white, so a bright yellow background may have poor contrast.
 
-Gesture behavior:
+Persistence
 
-• The regular Button still owns the short tap and presents Practice.
-• The higher-priority long press still opens KeyboardScreen and dismisses Practice.
-• No Menu recognizer remains, so the earlier long-press conflict is not involved in the missing actions.
+Slot changes are saved through persistSlotLines(_:) in ContentView.swift􀰓, approximately lines 1107-1135.
 
-Platform and accessibility:
+It:
 
-• Confirmation dialogs use an action-sheet-like presentation on compact iPhone layouts and a popover-style presentation in regular iPad size classes.
-• Text-only actions are the most reliable and accessible form for this API.
-• VoiceOver can activate the Practice dialog through the KB button and can use the existing “Open Keyboard” accessibility action.
+1. Escapes line data.
+2. Saves the complete screen file.
+3. Detects external changes using the loaded baseline.
+4. Applies the new parsed entries only after a successful or unchanged save.
+5. Reports conflicts, missing files and save failures without applying the mutation.
 
-No files were modified, no commit or backup was created, and all unrelated changes were preserved.
+Reloading the screen reparses the raw lines through loadFunctionKeys(from:) and functionKeyEntry(from:), so colours persist across screen changes and app restarts through the .screen file.
+
+Most recently tapped card
+
+There is currently no general “most recently tapped card” state.
+
+The main grid receives the displayed entry array and action index in Main_Screen.swift􀰓, approximately lines 1868-1940. Ordinary taps eventually pass through:
+
+• sendLine(entry, index:)
+• handlePracticeTap(entry:index:)
+
+Simple ordinary sound buttons use separate single- and double-tap callbacks.
+
+The existing action-menu target is not suitable for this purpose. It belongs to Grid Editor selection and is cleared or rebased during editing operations.
+
+A new practice-only selection should therefore be stored by slot identity, not by displayed text. The safest representation would be:
+
+• source slot index for the selected card;
+• optionally a screen/document identity token.
+
+The current shuffle implementation creates a shuffled [FunctionKeyEntry] array but does not retain a displayed-slot-to-source-slot mapping. This is important: FunctionKeyEntry has no stable identity, and duplicate-looking entries cannot safely be matched by rawLine.
+
+Therefore, colour actions cannot safely target a shuffled card until shuffle retains a mapping such as:
+
+display slot index -> original source slot index
+
+The mapping must be used when recording the latest tapped card and when applying a colour.
+
+Shuffle interaction
+
+togglePracticeShuffle() is in Main_Screen.swift􀰓, approximately lines 2103-2129.
+
+Current eligibility excludes:
+
+• large buttons and continuation slots;
+• hidden entries;
+• widgets;
+• MIDI controls;
+• SF Symbols;
+• images;
+• emoji;
+• sound entries;
+• empty slots.
+
+It preserves empty-cell positions and temporarily replaces entries in the displayed array. It does not rewrite the screen file.
+
+However, because only the shuffled entries are retained, not their source indexes, a future colour action must add explicit identity mapping before supporting shuffled colour edits.
+
+Safest initial colour scope
+
+For the first stage, colour actions should apply only to:
+
+• ordinary, nonempty, visible;
+• single-cell;
+• non-widget;
+• non-MIDI;
+• non-emoji;
+• non-image;
+• non-SF-Symbol;
+• non-sound entries.
+
+Large buttons, continuation cells, empty cells, widgets, MIDI controls and other special entries should not become colour targets in the first stage. A tap on an ineligible entry should clear the practice-card selection or leave no colour target, rather than allowing a stale previous card to be modified.
+
+The selection should be cleared when:
+
+• changing screens;
+• reloading the current screen;
+• entering Grid Editor;
+• editing or replacing the underlying screen;
+• applying a new shuffle;
+• leaving the current practice context.
+
+It should remain selected after Green, Yellow, Red or Clear so repeated actions can operate on the same card.
+
+Existing history support
+
+The Grid Editor already has complete-state popup history:
+
+• GridStateSnapshot
+• recordPopupUndoSnapshot
+• recordPopupRedoSnapshot
+• restoreCompleteGridState
+
+These preserve dimensions and complete slot-line contents. The existing history is currently used for Grid Editor mutations, not Practice colour actions.
+
+The same mechanism could safely support colour actions:
+
+1. Capture the complete pre-colour snapshot.
+2. Build the changed slot lines.
+3. Call persistSlotLines.
+4. Only if saving succeeds, record the pre-change snapshot as one Undo entry.
+5. Let the existing history mechanism clear Redo for the successful new edit.
+6. Restore the complete pre- or post-colour slot lines through the existing snapshot restoration path.
+
+A failed save or external-file conflict must not record history or update the in-memory entries. persistSlotLines already provides the required success/failure boundary.
+
+Clear All should similarly construct one complete changed slot-line array and save it once. It should not save one button at a time, because that could produce partial persistence and multiple history entries.
+
+Colour actions in the Practice popover
+
+The current popover is in Main_TopToolbar.swift􀰓, approximately lines 328-360. It currently contains only:
+
+• Shuffle
+• Tap
+
+The rows use practicePopoverRow, approximately lines 402-415, which already supports labels and checkmarks.
+
+A small safe arrangement would add a divider and five rows:
+
+• Green
+• Yellow
+• Red
+• Clear
+• Clear All
+
+Before any eligible card is tapped:
+
+• Green, Yellow, Red and Clear should be disabled.
+• Clear All can remain enabled only if the current screen contains at least one stored colour; otherwise disable it.
+• Clear All should present a confirmation prompt before mutation.
+• The popover should dismiss after a normal colour action or cancellation.
+
+On iPhone, the additional rows will make the popover taller. The existing compact popover presentation should be retained initially, with a scrollable content area if necessary. Device testing is needed to confirm that it remains usable and does not become an unexpectedly full-screen presentation.
+
+Recommended colours
+
+Existing ESP colour constants include:
+
+• Red: FF0000
+• Green: 00A600
+• Yellow: FFFF00
+
+These match the existing colour palette, but the current button foreground is always white. White text on bright yellow is not sufficiently readable.
+
+The safer choices are:
+
+• Green: existing 00A600
+• Red: existing 910000 or another dark red already in the palette
+• Yellow: a darker existing yellow such as 666600, or add contrast-aware foreground text if the desired bright yellow is retained
+
+Using the existing palette is the least disruptive approach, but the final values should be checked visually on both light and dark backgrounds.
+
+Confirmed findings
+
+• Button colours are stored as six-digit hexadecimal prefixes in the screen’s raw slot lines.
+• Removing a colour removes only that prefix and its separator.
+• Colour persistence already has external-change and save-failure handling through persistSlotLines.
+• Complete Grid Editor snapshots can preserve colour changes because colours are part of the raw slot lines.
+• The existing shuffle array does not preserve source identity.
+• Duplicate-looking cards cannot be safely resolved by comparing labels or raw text.
+• The current button text colour is always white.
+• The existing Practice popover can host the five new actions, but currently does not contain them.
+
+Recommended implementation stages
+
+1. Add an explicit shuffle source-index mapping and a practice-only selected-card identity.
+2. Add Green, Yellow, Red and Clear using one complete-slot-line mutation and existing persistence.
+3. Add Clear All with one confirmation and one complete-screen mutation.
+4. Add popup Undo/Redo entries only after successful persistence.
+5. Test normal and shuffled cards, duplicate-looking entries, screen changes, restart, save conflicts and cancellation.
+
+Focused device tests should include:
+
+• Tap an ordinary card, apply each colour, leave and return to the screen.
+• Restart ESP and confirm colours remain.
+• Clear one card and verify other colours remain.
+• Clear All, cancel, and confirm no changes.
+• Confirm Clear All removes colours from every coloured button.
+• Shuffle, tap a displayed card, colour it, and verify the correct underlying card changed.
+• Use duplicate-looking cards in shuffled and original order.
+• Verify large buttons, empty cells, widgets, MIDI and image/Symbol/emoji entries remain unaffected.
+• Test Grid Editor Undo/Redo after a practice colour change.
+• Simulate or test an external screen-file modification and confirm no colour or history mutation is applied.

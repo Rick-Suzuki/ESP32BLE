@@ -2077,6 +2077,7 @@ struct SettingsScreen: View {
         var currentCell = ""
         var isQuoted = false
         var closedQuote = false
+        var fieldWasQuoted = false
         var index = 0
 
         while index < characters.count {
@@ -2097,19 +2098,28 @@ struct SettingsScreen: View {
                     currentCell.append(character)
                 }
             } else if character == "\"" {
-                guard currentCell.isEmpty, !closedQuote else {
+                guard currentCell.trimmingCharacters(in: .whitespaces).isEmpty, !closedQuote else {
                     throw TSVImportError.malformedQuotes(row: rowNumber)
                 }
+                currentCell = ""
                 isQuoted = true
+                fieldWasQuoted = true
             } else if character == "\t" {
-                cells.append(currentCell)
+                let normalizedCell = currentCell.trimmingCharacters(in: .whitespaces)
+                if fieldWasQuoted || !normalizedCell.isEmpty {
+                    cells.append(normalizedCell)
+                }
                 currentCell = ""
                 closedQuote = false
+                fieldWasQuoted = false
             } else {
-                guard !closedQuote else {
-                    throw TSVImportError.malformedQuotes(row: rowNumber)
+                if closedQuote {
+                    guard character.isWhitespace else {
+                        throw TSVImportError.malformedQuotes(row: rowNumber)
+                    }
+                } else {
+                    currentCell.append(character)
                 }
-                currentCell.append(character)
             }
 
             index += 1
@@ -2119,7 +2129,10 @@ struct SettingsScreen: View {
             throw TSVImportError.multilineQuotedField(row: rowNumber)
         }
 
-        cells.append(currentCell)
+        let normalizedCell = currentCell.trimmingCharacters(in: .whitespaces)
+        if fieldWasQuoted || !normalizedCell.isEmpty {
+            cells.append(normalizedCell)
+        }
         return cells
     }
 
