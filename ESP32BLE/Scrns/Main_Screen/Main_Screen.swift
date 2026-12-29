@@ -1022,6 +1022,7 @@ This command requires an ESP32 connection. Not all pins will work, it will depen
     @State var visibleGridDimensions: GridDimensions = functionKeyGridDimensions(for: 20)
     @State var mainGridButtonMode: MainGridButtonMode = .active
     @State var rememberedMainGridButtonModes: [String: MainGridButtonMode] = [:]
+    @State private var practiceShuffledFunctionKeys: [FunctionKeyEntry]?
     @State var isSpkRecEnabled = false
     @State var speechSubstitutionRules: [SpeechSubstitutionRule] = []
     @State var unmatchedSpeechText: String?
@@ -1263,6 +1264,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                 resetMIDIActivations()
             }
             .onChange(of: functionKeys.map(\.rawLine)) {
+                clearPracticeShuffle()
                 resetMIDIActivations()
                 normalizeDisplayModeForCurrentScreen()
             }
@@ -1279,6 +1281,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                 midiCCDisplayValues.removeAll()
             }
             .onChange(of: selectedDocumentName) {
+                clearPracticeShuffle()
                 resetMIDIActivations()
                 cancelPendingPopupRestore()
                 cancelPendingMovePopupRefresh()
@@ -1299,6 +1302,9 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                 }
             }
             .onChange(of: isGridEditModeEnabled) {
+                if isGridEditModeEnabled {
+                    clearPracticeShuffle()
+                }
                 handleSpeechRecognitionEditingStateChange()
                 if !isGridEditModeEnabled {
                     cancelPendingPopupRestore()
@@ -1433,6 +1439,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 						MainScreenToolbarContent(
 							isGridEditModeEnabled: isGridEditModeEnabled,
 						editingSlotIndex: editingSlotIndex,
+						isPracticeShuffleActive: practiceShuffledFunctionKeys != nil,
+						canPracticeShuffle: canPracticeShuffleCurrentScreen,
 						currentFileNumber: currentFileNumber,
 						totalFileCount: totalFileCount,
 						currentBackgroundImageNumber: selectedBackgroundImageIndex,
@@ -1449,6 +1457,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 						isHomeDocumentSelected: isHomeDocumentSelected,
 						isDocumentNameFieldFocused: $isDocumentNameFieldFocused,
 						openKeyboardScreen: openKeyboardScreen,
+						togglePracticeShuffle: togglePracticeShuffle,
 						openHomeDocument: openHomeDocumentFromMainScreenControl,
 						canGoBackToPreviousDocument: canGoBackToPreviousDocument,
 						goBackToPreviousDocument: goBackToPreviousDocumentFromMainScreenControl,
@@ -1851,7 +1860,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         MainScreenGridSection(
             availableWidth: availableWidth,
             reservedBottomInset: reservedBottomInset,
-            functionKeys: functionKeys,
+            functionKeys: practiceShuffledFunctionKeys ?? functionKeys,
             visibleBoxCount: visibleBoxCount,
             visibleGridDimensions: visibleGridDimensions,
             mainGridButtonSpacing: mainGridButtonSpacing,
@@ -1947,6 +1956,90 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                 deleteSlotIfPossible(entry: entry, index: index)
             }
         )
+    }
+
+    private var canPracticeShuffleCurrentScreen: Bool {
+        guard !isGridEditModeEnabled,
+              editingSlotIndex == nil else {
+            return false
+        }
+
+        let maximumIndex = min(visibleBoxCount, functionKeys.count)
+        var buttonCount = 0
+
+        for index in 0..<maximumIndex {
+            let entry = functionKeys[index]
+            let trimmedRawLine = entry.rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+
+            if trimmedRawLine == wideButtonContinuationToken ||
+                trimmedRawLine == blockButtonContinuationToken {
+                return false
+            }
+
+            if entry.isBlankPlaceholder || isEmptyButtonEntry(entry) {
+                continue
+            }
+
+            guard slotSpan(startingAt: index, gridDimensions: visibleGridDimensions) == 1,
+                  !entry.isHiddenInNormalMode,
+                  targetWidgetDescriptorForGridEntry(entry) == nil,
+                  midiCommandForGridEntry(entry) == nil,
+                  midiControlChangeCommandForGridEntry(entry) == nil,
+                  parsedSFSymbolDisplay(for: entry) == nil,
+                  !practiceEntryHasPlainImage(entry),
+                  parsedEmojiDisplay(for: entry) == nil,
+                  targetSoundRequestForGridEntry(entry) == nil else {
+                return false
+            }
+
+            buttonCount += 1
+        }
+
+        return buttonCount > 1
+    }
+
+    private func togglePracticeShuffle() {
+        guard practiceShuffledFunctionKeys == nil else {
+            clearPracticeShuffle()
+            return
+        }
+
+        guard canPracticeShuffleCurrentScreen else {
+            return
+        }
+
+        let maximumIndex = min(visibleBoxCount, functionKeys.count)
+        let buttonIndexes = (0..<maximumIndex).filter { index in
+            let entry = functionKeys[index]
+            return !entry.isBlankPlaceholder && !isEmptyButtonEntry(entry)
+        }
+        var shuffledSourceIndexes = buttonIndexes.shuffled()
+        let originalRawLines = buttonIndexes.map { functionKeys[$0].rawLine }
+        if shuffledSourceIndexes.count > 1,
+           shuffledSourceIndexes.map({ functionKeys[$0].rawLine }) == originalRawLines {
+            shuffledSourceIndexes.swapAt(0, 1)
+        }
+
+        var shuffledFunctionKeys = functionKeys
+        for (destinationIndex, sourceIndex) in zip(buttonIndexes, shuffledSourceIndexes) {
+            shuffledFunctionKeys[destinationIndex] = functionKeys[sourceIndex]
+        }
+        practiceShuffledFunctionKeys = shuffledFunctionKeys
+    }
+
+    private func clearPracticeShuffle() {
+        practiceShuffledFunctionKeys = nil
+    }
+
+    private func practiceEntryHasPlainImage(_ entry: FunctionKeyEntry) -> Bool {
+        let supportedExtensions = Set(["png", "jpg", "jpeg", "heic", "heif", "gif", "bmp", "tif", "tiff", "webp"])
+        let components = displayText(from: resolvedAlternateDisplayText(for: entry))
+            .components(separatedBy: ":")
+        return components.contains { component in
+            let filename = component.trimmingCharacters(in: .whitespacesAndNewlines)
+            return !filename.isEmpty &&
+                supportedExtensions.contains((filename as NSString).pathExtension.lowercased())
+        }
     }
 
     @ViewBuilder
@@ -7457,6 +7550,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     }
 
     private func handleSelectedDocumentDisplayNameChange() {
+        clearPracticeShuffle()
         restorePersistedMainScreenModes()
         normalizeDisplayModeForCurrentScreen()
         restoreVisibleGridState()
@@ -7529,6 +7623,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     }
 
     private func reloadSelectedDocumentIfAvailable() {
+        clearPracticeShuffle()
         guard let selectedDocumentURL = documentFiles.first(where: { $0.lastPathComponent == selectedDocumentName }) else {
             restoreVisibleGridState()
             return

@@ -43,6 +43,8 @@ struct MainScreenToolbarContent: View {
     
 	let isGridEditModeEnabled: Bool
     let editingSlotIndex: Int?
+    let isPracticeShuffleActive: Bool
+    let canPracticeShuffle: Bool
     let currentFileNumber: Int
     let totalFileCount: Int
     let currentBackgroundImageNumber: Int
@@ -59,6 +61,7 @@ struct MainScreenToolbarContent: View {
     let isHomeDocumentSelected: Bool
     let isDocumentNameFieldFocused: FocusState<Bool>.Binding
     let openKeyboardScreen: () -> Void
+    let togglePracticeShuffle: () -> Void
     let openHomeDocument: () -> Void
     let canGoBackToPreviousDocument: Bool
     let goBackToPreviousDocument: () -> Void
@@ -291,24 +294,39 @@ struct MainScreenToolbarContent: View {
 			//----------------------------------------
 			// to keyboard btn
 			//
-			Button("KB") {
-				
-				openKeyboardScreen()
+			Menu {
+				Section("Practice") {
+					if isPracticeShuffleActive {
+						Button("Original order") {
+							togglePracticeShuffle()
+						}
+					} else {
+						Button("Shuffle") {
+							togglePracticeShuffle()
+						}
+						.disabled(!canPracticeShuffle)
+					}
+					Button("Tap") { }
+						.disabled(true)
 				}
-				//.font(.headline)
-				.modifier(IPhoneTopToolbarTextFontModifier())
-				.foregroundStyle(keyboardButtonForegroundColor)
-			.padding(.horizontal, 5)
-			.frame(minHeight: 36)
-			.frame(width: 60)
-
-			.background(toolbarButtonBackgroundColor(normalBackground: normalToolbarBackgroundColor))
-			.overlay {
-				RoundedRectangle(cornerRadius: 10)
-					.stroke(toolbarButtonBorderColor, lineWidth: 1.5)
+			} label: {
+				Text("KB")
+					//.font(.headline)
+					.modifier(IPhoneTopToolbarTextFontModifier())
+					.foregroundStyle(keyboardButtonForegroundColor)
+					.padding(.horizontal, 5)
+					.frame(minHeight: 36)
+					.frame(width: 60)
+					.background(toolbarButtonBackgroundColor(normalBackground: normalToolbarBackgroundColor))
+					.overlay {
+						RoundedRectangle(cornerRadius: 10)
+							.stroke(toolbarButtonBorderColor, lineWidth: 1.5)
+					}
+					.clipShape(.rect(cornerRadius: 10))
+					.contentShape(.rect)
+			} primaryAction: {
+				openKeyboardScreen()
 			}
-			.clipShape(.rect(cornerRadius: 10))
-			.contentShape(.rect)
 			.disabled(isGridEditModeEnabled || editingSlotIndex != nil)
 			//
 			//----------------------------------------
