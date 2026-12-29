@@ -45,6 +45,8 @@ struct MainScreenToolbarContent: View {
 	let isGridEditModeEnabled: Bool
     let editingSlotIndex: Int?
     let canPracticeShuffle: Bool
+    let canPracticeCardColour: Bool
+    let canClearAllPracticeCardColours: Bool
     let isPracticeTapEnabled: Bool
     let currentFileNumber: Int
     let totalFileCount: Int
@@ -64,6 +66,11 @@ struct MainScreenToolbarContent: View {
     let openKeyboardScreen: () -> Void
     let togglePracticeShuffle: () -> Void
     let togglePracticeTap: () -> Void
+    let setPracticeCardGreen: () -> Void
+    let setPracticeCardYellow: () -> Void
+    let setPracticeCardRed: () -> Void
+    let clearPracticeCardColour: () -> Void
+    let requestClearAllPracticeCardColours: () -> Void
     let openHomeDocument: () -> Void
     let canGoBackToPreviousDocument: Bool
     let goBackToPreviousDocument: () -> Void
@@ -350,9 +357,51 @@ struct MainScreenToolbarContent: View {
 						isPracticeMenuPresented = false
 						togglePracticeTap()
 					} label: {
-						practicePopoverRow(title: "Tap", showsCheckmark: isPracticeTapEnabled)
+						practicePopoverRow(title: "Tap toggle", showsCheckmark: isPracticeTapEnabled)
 					}
-					.accessibilityLabel(isPracticeTapEnabled ? "Tap, on" : "Tap, off")
+					.accessibilityLabel(isPracticeTapEnabled ? "Tap toggle, on" : "Tap toggle, off")
+
+					Divider()
+
+					Button {
+						isPracticeMenuPresented = false
+						setPracticeCardGreen()
+					} label: {
+						practicePopoverRow(title: "Green", showsCheckmark: false)
+					}
+					.disabled(!canPracticeCardColour)
+
+					Button {
+						isPracticeMenuPresented = false
+						setPracticeCardYellow()
+					} label: {
+						practicePopoverRow(title: "Yellow", showsCheckmark: false)
+					}
+					.disabled(!canPracticeCardColour)
+
+					Button {
+						isPracticeMenuPresented = false
+						setPracticeCardRed()
+					} label: {
+						practicePopoverRow(title: "Red", showsCheckmark: false)
+					}
+					.disabled(!canPracticeCardColour)
+
+					Button {
+						isPracticeMenuPresented = false
+						clearPracticeCardColour()
+					} label: {
+						practicePopoverRow(title: "Clear", showsCheckmark: false)
+					}
+					.disabled(!canPracticeCardColour)
+
+					Button {
+						isPracticeMenuPresented = false
+						requestClearAllPracticeCardColours()
+					} label: {
+						practicePopoverRow(title: "Clear All", showsCheckmark: false)
+					}
+					.disabled(!canClearAllPracticeCardColours)
 
 					Spacer(minLength: 4)
 				}

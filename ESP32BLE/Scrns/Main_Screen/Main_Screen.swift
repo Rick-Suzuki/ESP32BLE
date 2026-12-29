@@ -1018,13 +1018,22 @@ This command requires an ESP32 connection. Not all pins will work, it will depen
     private let fontControlColor = Color(red: 0.78, green: 0.68, blue: 0.12)
     private let speechRecognitionActiveColor = Color(red: 0.0, green: 0.2, blue: 0.45)
     private let bleSendActiveColor = Color(red: 0.55, green: 0.45, blue: 0.08)
+
+    // MARK: - BM: Practice card colours. Keep these values together for easy adjustment.
+    private let practiceGreenHex = "008000"
+    private let practiceYellowHex = "808000"
+    private let practiceRedHex = "800000"
     @State var visibleBoxCount = 20
     @State var visibleGridDimensions: GridDimensions = functionKeyGridDimensions(for: 20)
     @State var mainGridButtonMode: MainGridButtonMode = .active
     @State var rememberedMainGridButtonModes: [String: MainGridButtonMode] = [:]
     @State private var practiceShuffledFunctionKeys: [FunctionKeyEntry]?
+    @State private var practiceShuffledSourceIndexes: [Int]?
     @AppStorage("practiceTapEnabled") private var practiceTapEnabled = false
     @State private var practiceRevealedForms: [Int: Int] = [:]
+    @State private var practiceMostRecentlyTappedSourceIndex: Int?
+    @State private var practiceMostRecentlyTappedDocumentName: String?
+    @State private var practiceColourMutationExpectedRawLines: [String]?
     @State var isSpkRecEnabled = false
     @State var speechSubstitutionRules: [SpeechSubstitutionRule] = []
     @State var unmatchedSpeechText: String?
@@ -1184,6 +1193,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     @State private var mainGridOperationMessageText: String?
     @State private var mainGridOperationMessageDismissTask: Task<Void, Never>?
     @State private var isDeleteAllButtonsConfirmationPresented = false
+    @State private var isClearAllPracticeCardColoursConfirmationPresented = false
+    @State private var pendingClearAllPracticeCardColoursDocumentName: String?
     @State private var pendingMainGridPasteSmall: PendingMainGridPasteSmall?
     private let iPhoneOrdinaryPreviewFontMultiplier: CGFloat = 1.5
     private let iPadSFSymbolPreviewGroupYOffset: CGFloat = 5
@@ -1266,6 +1277,13 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                 resetMIDIActivations()
             }
             .onChange(of: functionKeys.map(\.rawLine)) {
+                let currentRawLines = functionKeys.map(\.rawLine)
+                if practiceColourMutationExpectedRawLines == currentRawLines {
+                    practiceColourMutationExpectedRawLines = nil
+                    normalizeDisplayModeForCurrentScreen()
+                    return
+                }
+
                 clearPracticeShuffle()
                 clearPracticeTap()
                 resetMIDIActivations()
@@ -1290,6 +1308,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             .onChange(of: selectedDocumentName) {
                 clearPracticeShuffle()
                 clearPracticeTap()
+                isClearAllPracticeCardColoursConfirmationPresented = false
+                pendingClearAllPracticeCardColoursDocumentName = nil
                 resetMIDIActivations()
                 cancelPendingPopupRestore()
                 cancelPendingMovePopupRefresh()
@@ -1396,6 +1416,21 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                 Text("This will delete every button on the current screen. You can restore them using Undo.")
             }
             .alert(
+                "Clear all button colours?",
+                isPresented: $isClearAllPracticeCardColoursConfirmationPresented
+            ) {
+                Button("Cancel", role: .cancel) {
+                    pendingClearAllPracticeCardColoursDocumentName = nil
+                }
+                Button("Clear All", role: .destructive) {
+                    let documentName = pendingClearAllPracticeCardColoursDocumentName
+                    pendingClearAllPracticeCardColoursDocumentName = nil
+                    clearAllPracticeCardColours(for: documentName)
+                }
+            } message: {
+                Text("This removes all saved button background colours on the current screen. Other button content and settings are preserved.")
+            }
+            .alert(
                 "Not Enough Space",
                 isPresented: pasteSmallConfirmationPresented
             ) {
@@ -1449,6 +1484,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 							isGridEditModeEnabled: isGridEditModeEnabled,
 						editingSlotIndex: editingSlotIndex,
 						canPracticeShuffle: canPracticeShuffleCurrentScreen,
+						canPracticeCardColour: canApplyPracticeCardColour,
+						canClearAllPracticeCardColours: canClearAllPracticeCardColours,
 							isPracticeTapEnabled: practiceTapEnabled,
 						currentFileNumber: currentFileNumber,
 						totalFileCount: totalFileCount,
@@ -1468,6 +1505,11 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 						openKeyboardScreen: openKeyboardScreen,
 						togglePracticeShuffle: togglePracticeShuffle,
 							togglePracticeTap: togglePracticeTap,
+						setPracticeCardGreen: { applyPracticeCardColour(practiceGreenHex) },
+						setPracticeCardYellow: { applyPracticeCardColour(practiceYellowHex) },
+						setPracticeCardRed: { applyPracticeCardColour(practiceRedHex) },
+						clearPracticeCardColour: { applyPracticeCardColour(nil) },
+						requestClearAllPracticeCardColours: requestClearAllPracticeCardColours,
 						openHomeDocument: openHomeDocumentFromMainScreenControl,
 						canGoBackToPreviousDocument: canGoBackToPreviousDocument,
 						goBackToPreviousDocument: goBackToPreviousDocumentFromMainScreenControl,
@@ -1883,7 +1925,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             movementAnimationMapping: mainGridMovementAnimationMapping,
             movementAnimationToken: mainGridMovementAnimationToken,
             bleSendEnabled: mainGridButtonMode != .disabled,
-            onButtonClick: { entry in
+            onButtonClick: { entry, _ in
                 if mainGridButtonMode != .speech,
                    shouldPlayOptionalClick(for: entry) {
                     ButtonClickFeedback.playIfEnabled()
@@ -1894,6 +1936,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                     showButtonsDisabledPopup()
                 }
             },
+            onPracticeCardTap: handlePracticeCardTap,
             onAcceptedOrdinaryButtonTap: { entry in
                 #if DEBUG
                 printMainGridButtonActivation(entry, via: "tap")
@@ -2100,6 +2143,215 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         practiceRevealedForms[index] = (currentFormIndex + 1) % formCount
     }
 
+    private func handlePracticeCardTap(entry: FunctionKeyEntry, index: Int) {
+        guard mainGridButtonMode != .disabled,
+              let sourceIndex = practiceSourceIndex(forDisplayedIndex: index),
+              functionKeys.indices.contains(sourceIndex),
+              isPracticeCardColourEligible(entry: functionKeys[sourceIndex], sourceIndex: sourceIndex) else {
+            clearPracticeMostRecentlyTappedCard()
+            return
+        }
+
+        practiceMostRecentlyTappedSourceIndex = sourceIndex
+        practiceMostRecentlyTappedDocumentName = selectedDocumentName
+    }
+
+    private var canApplyPracticeCardColour: Bool {
+        practiceCardColourSourceIndex() != nil
+    }
+
+    private var canClearAllPracticeCardColours: Bool {
+        currentFunctionKeySlotLines().contains(where: practiceLineHasSavedColour)
+    }
+
+    private func practiceCardColourSourceIndex() -> Int? {
+        guard practiceMostRecentlyTappedDocumentName == selectedDocumentName,
+              let sourceIndex = practiceMostRecentlyTappedSourceIndex,
+              functionKeys.indices.contains(sourceIndex),
+              isPracticeCardColourEligible(entry: functionKeys[sourceIndex], sourceIndex: sourceIndex) else {
+            return nil
+        }
+
+        return sourceIndex
+    }
+
+    private func applyPracticeCardColour(_ hexColor: String?) {
+        guard let sourceIndex = practiceCardColourSourceIndex() else {
+            clearPracticeMostRecentlyTappedCard()
+            return
+        }
+
+        let beforeSnapshot = currentFunctionKeySlotLines()
+        guard beforeSnapshot.indices.contains(sourceIndex),
+              let updatedLine = practiceColourLine(
+                  beforeSnapshot[sourceIndex],
+                  replacingColourWith: hexColor
+              ) else {
+            clearPracticeMostRecentlyTappedCard()
+            return
+        }
+
+        var updatedSlotLines = beforeSnapshot
+        updatedSlotLines[sourceIndex] = updatedLine
+        guard updatedSlotLines != beforeSnapshot,
+              restoreFunctionKeySlotLines(updatedSlotLines) else {
+            return
+        }
+
+        practiceColourMutationExpectedRawLines = functionKeys.map(\.rawLine)
+        refreshPracticeShuffleAfterSourceMutation()
+        recordPopupUndoSnapshot(beforeSnapshot)
+    }
+
+    private func requestClearAllPracticeCardColours() {
+        guard canClearAllPracticeCardColours else {
+            return
+        }
+
+        pendingClearAllPracticeCardColoursDocumentName = selectedDocumentName
+        isClearAllPracticeCardColoursConfirmationPresented = true
+    }
+
+    private func clearAllPracticeCardColours(for documentName: String?) {
+        guard documentName == selectedDocumentName else {
+            return
+        }
+
+        let beforeSnapshot = currentFunctionKeySlotLines()
+        var updatedSlotLines = beforeSnapshot
+        var didChange = false
+
+        for index in updatedSlotLines.indices {
+            guard practiceLineHasSavedColour(updatedSlotLines[index]),
+                  let clearedLine = practiceColourLine(
+                      updatedSlotLines[index],
+                      replacingColourWith: nil
+                  ) else {
+                continue
+            }
+
+            updatedSlotLines[index] = clearedLine
+            didChange = didChange || clearedLine != beforeSnapshot[index]
+        }
+
+        guard didChange,
+              restoreFunctionKeySlotLines(updatedSlotLines) else {
+            return
+        }
+
+        practiceColourMutationExpectedRawLines = functionKeys.map(\.rawLine)
+        refreshPracticeShuffleAfterSourceMutation()
+        recordPopupUndoSnapshot(beforeSnapshot)
+    }
+
+    private func practiceColourLine(_ line: String, replacingColourWith hexColor: String?) -> String? {
+        guard let separatorRange = line.range(of: "::", options: .backwards) else {
+            return nil
+        }
+
+        let actionText = String(line[..<separatorRange.lowerBound])
+        let rightText = String(line[separatorRange.upperBound...])
+        let rightComponents = rightText.components(separatedBy: ":")
+        let buttonText: String
+
+        if rightComponents.count > 1,
+           let firstComponent = rightComponents.first,
+           isSixDigitPracticeColour(firstComponent) {
+            buttonText = rightComponents.dropFirst().joined(separator: ":")
+        } else {
+            buttonText = rightText
+        }
+
+        let updatedRightText = hexColor.map { "\($0):\(buttonText)" } ?? buttonText
+        return "\(actionText)::\(updatedRightText)"
+    }
+
+    private func isSixDigitPracticeColour(_ text: String) -> Bool {
+        let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmedText.count == 6 else {
+            return false
+        }
+
+        let hexDigits = "0123456789abcdefABCDEF"
+        return trimmedText.allSatisfy { hexDigits.contains($0) }
+    }
+
+    private func practiceLineHasSavedColour(_ line: String) -> Bool {
+        guard let separatorRange = line.range(of: "::", options: .backwards) else {
+            return false
+        }
+
+        let rightText = String(line[separatorRange.upperBound...])
+        let firstComponent = rightText.components(separatedBy: ":").first ?? ""
+        return isSixDigitPracticeColour(firstComponent)
+    }
+
+    private func refreshPracticeShuffleAfterSourceMutation() {
+        guard let mapping = practiceShuffledSourceIndexes else {
+            return
+        }
+
+        var displayedFunctionKeys = functionKeys
+        for displayIndex in mapping.indices {
+            let sourceIndex = mapping[displayIndex]
+            guard displayedFunctionKeys.indices.contains(displayIndex),
+                  functionKeys.indices.contains(sourceIndex) else {
+                continue
+            }
+            displayedFunctionKeys[displayIndex] = functionKeys[sourceIndex]
+        }
+        practiceShuffledFunctionKeys = displayedFunctionKeys
+    }
+
+    private func practiceSourceIndex(forDisplayedIndex index: Int) -> Int? {
+        guard index >= 0 else {
+            return nil
+        }
+
+        if let mapping = practiceShuffledSourceIndexes {
+            guard mapping.indices.contains(index) else {
+                return nil
+            }
+            return mapping[index]
+        }
+
+        return index
+    }
+
+    private func isPracticeCardColourEligible(
+        entry: FunctionKeyEntry,
+        sourceIndex: Int
+    ) -> Bool {
+        guard sourceIndex >= 0,
+              sourceIndex < visibleBoxCount,
+              !entry.isBlankPlaceholder,
+              !isEmptyButtonEntry(entry),
+              !entry.isHiddenInNormalMode,
+              entry.displayUsesAlternateText,
+              let alternateText = entry.alternateDisplayText,
+              !alternateText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              slotSpan(startingAt: sourceIndex, gridDimensions: visibleGridDimensions) == 1,
+              targetWidgetDescriptorForGridEntry(entry) == nil,
+              midiCommandForGridEntry(entry) == nil,
+              midiControlChangeCommandForGridEntry(entry) == nil,
+              parsedSFSymbolDisplay(for: entry) == nil,
+              !practiceEntryHasPlainImage(entry),
+              parsedEmojiDisplay(for: entry) == nil,
+              targetSoundRequestForGridEntry(entry) == nil,
+              targetDocumentNameForGridEntry(entry) == nil,
+              targetURLForGridEntry(entry) == nil,
+              targetShortcutURLForGridEntry(entry) == nil,
+              targetSpokenTextForGridEntry(entry) == nil,
+              targetSpokenFilenameForGridEntry(entry) == nil,
+              targetAppURLForGridEntry(entry) == nil,
+              targetClipboardTextForGridEntry(entry) == nil,
+              targetPreviewFilenameForGridEntry(entry) == nil else {
+            return false
+        }
+
+        return true
+    }
+
     private func togglePracticeShuffle() {
         guard canPracticeShuffleCurrentScreen else {
             return
@@ -2124,12 +2376,20 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         for (destinationIndex, sourceIndex) in zip(buttonIndexes, shuffledSourceIndexes) {
             shuffledFunctionKeys[destinationIndex] = functionKeys[sourceIndex]
         }
+        var displayedSourceIndexes = Array(0..<functionKeys.count)
+        for (destinationIndex, sourceIndex) in zip(buttonIndexes, shuffledSourceIndexes) {
+            displayedSourceIndexes[destinationIndex] = sourceIndex
+        }
         practiceShuffledFunctionKeys = shuffledFunctionKeys
+        practiceShuffledSourceIndexes = displayedSourceIndexes
+        clearPracticeMostRecentlyTappedCard()
         clearPracticeReveals()
     }
 
     private func clearPracticeShuffle() {
         practiceShuffledFunctionKeys = nil
+        practiceShuffledSourceIndexes = nil
+        clearPracticeMostRecentlyTappedCard()
     }
 
     private func togglePracticeTap() {
@@ -2139,6 +2399,12 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 
     private func clearPracticeTap() {
         clearPracticeReveals()
+        clearPracticeMostRecentlyTappedCard()
+    }
+
+    private func clearPracticeMostRecentlyTappedCard() {
+        practiceMostRecentlyTappedSourceIndex = nil
+        practiceMostRecentlyTappedDocumentName = nil
     }
 
     private func clearPracticeReveals() {

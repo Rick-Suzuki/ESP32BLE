@@ -112,7 +112,8 @@ struct MainScreenGridSection<ButtonLabel: View>: View {
     let movementAnimationMapping: [Int: Int]?
     let movementAnimationToken: UUID
     let bleSendEnabled: Bool
-    let onButtonClick: (FunctionKeyEntry) -> Void
+    let onButtonClick: (FunctionKeyEntry, Int) -> Void
+    let onPracticeCardTap: (FunctionKeyEntry, Int) -> Void
     let onAcceptedOrdinaryButtonTap: (FunctionKeyEntry) -> Void
     let isHiddenEntry: (FunctionKeyEntry) -> Bool
     let isEmptyEntry: (FunctionKeyEntry) -> Bool
@@ -461,7 +462,8 @@ struct MainScreenGridSection<ButtonLabel: View>: View {
                                 return
                             }
 
-                            onButtonClick(entry)
+                            onPracticeCardTap(entry, index)
+                            onButtonClick(entry, index)
 
                             guard bleSendEnabled else {
                                 return
@@ -479,6 +481,11 @@ struct MainScreenGridSection<ButtonLabel: View>: View {
         } else if !isGridEditModeEnabled && isInteractiveWidgetEntry(entry) {
             buttonLabel(entry, index, buttonHeight, buttonSize)
                 .contentShape(Rectangle())
+                .simultaneousGesture(
+                    TapGesture().onEnded {
+                        onPracticeCardTap(entry, index)
+                    }
+                )
         } else if !isGridEditModeEnabled, let context = midiContext(entry, index) {
             MIDINoteButton(
                 context: context,
@@ -488,7 +495,10 @@ struct MainScreenGridSection<ButtonLabel: View>: View {
                 isEnabled: midiInputEnabled && scenePhase == .active,
                 isUnavailableWarningEnabled: midiUnavailableWarningEnabled && scenePhase == .active,
                 cornerRadius: mainGridButtonCornerRadius,
-                onPress: onMIDIButtonPress,
+                onPress: { context in
+                    onPracticeCardTap(entry, index)
+                    onMIDIButtonPress(context)
+                },
                 onDown: onMIDITouchDown,
                 onUp: onMIDITouchUp,
                 onTogglePress: onMIDITogglePress,
@@ -509,7 +519,8 @@ struct MainScreenGridSection<ButtonLabel: View>: View {
                         return
                     }
 
-                    onButtonClick(entry)
+                    onPracticeCardTap(entry, index)
+                    onButtonClick(entry, index)
 
                     guard bleSendEnabled else {
                         return
