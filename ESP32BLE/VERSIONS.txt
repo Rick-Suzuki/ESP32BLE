@@ -1253,11 +1253,12 @@ shuffle just shuffles, leaving screen resets it
 short-press, practice menu, long-press keyboard
 271229 Tue 1051
 
-
-
 V67.00
 improved KB btn
 271229 Tue 1135
 
+V67.01
+SUPPRESS BUTTON-CLICK SOUND IN SPEECH MODE
+271229 Tue 1143
 
 

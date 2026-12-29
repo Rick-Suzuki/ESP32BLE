@@ -1884,7 +1884,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             movementAnimationToken: mainGridMovementAnimationToken,
             bleSendEnabled: mainGridButtonMode != .disabled,
             onButtonClick: { entry in
-                if shouldPlayOptionalClick(for: entry) {
+                if mainGridButtonMode != .speech,
+                   shouldPlayOptionalClick(for: entry) {
                     ButtonClickFeedback.playIfEnabled()
                 }
                 

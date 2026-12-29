@@ -2763,6 +2763,7 @@ extension MainScreen {
                 #endif
             },
             onOptionalClick: {
+                guard mainGridButtonMode != .speech else { return }
                 ButtonClickFeedback.playIfEnabled()
             },
             playSoundNamed: {
