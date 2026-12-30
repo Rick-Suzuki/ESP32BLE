@@ -8,6 +8,7 @@ import SwiftUI
 //
 struct MainScreenToolbarContent: View {
     @State private var isPracticeMenuPresented = false
+    @State private var didRecognizeKBLongPress = false
     private let inactiveToolbarBackgroundColor = Color(red: 0.22, green: 0.22, blue: 0.24)
 	private let normalToolbarBackgroundColor = Color(red: 0.32, green: 0.32, blue: 0.34).opacity(0.4)
     private let inactiveToolbarBorderColor = Color(red: 0.30, green: 0.30, blue: 0.32)
@@ -41,10 +42,15 @@ struct MainScreenToolbarContent: View {
     private var topToolbarEditMinWidth: CGFloat {
         isPad ? 84 : 56
     }
+
+    private var practicePopoverMaximumHeight: CGFloat {
+        min(UIScreen.main.bounds.height * 0.68, 560)
+    }
     
 	let isGridEditModeEnabled: Bool
     let editingSlotIndex: Int?
     let canPracticeShuffle: Bool
+    let canPracticeLanguageScreen: Bool
     let canPracticeCardColour: Bool
     let canClearAllPracticeCardColours: Bool
     let canPracticeSpeechForm: Bool
@@ -307,7 +313,12 @@ struct MainScreenToolbarContent: View {
 			// to keyboard btn
 			//
 			Button {
-				isPracticeMenuPresented = true
+						if didRecognizeKBLongPress {
+							didRecognizeKBLongPress = false
+							return
+						}
+									print("🐞 KB short tap action: requesting Practice menu")
+										isPracticeMenuPresented = true
 			} label: {
 				Text("KB")
 					//.font(.headline)
@@ -323,24 +334,35 @@ struct MainScreenToolbarContent: View {
 					}
 					.clipShape(.rect(cornerRadius: 10))
 					.contentShape(.rect)
+				.onAppear {
+					print("🐞 KB button appeared; isPad=\(isPad); disabled=\(isGridEditModeEnabled || editingSlotIndex != nil)")
+				}
 			}
 			.accessibilityAction(named: "Open Keyboard") {
 				isPracticeMenuPresented = false
 				openKeyboardScreen()
 			}
-			.highPriorityGesture(
+				.simultaneousGesture(
 				LongPressGesture(minimumDuration: 0.5)
 					.onEnded { _ in
+							didRecognizeKBLongPress = true
+							print("🐞 KB long press recognized")
 						isPracticeMenuPresented = false
 						openKeyboardScreen()
 					}
 			)
+				.simultaneousGesture(
+					TapGesture().onEnded {
+						print("🐞 KB tap gesture observed")
+					}
+				)
 			.popover(
 				isPresented: $isPracticeMenuPresented,
 				attachmentAnchor: .rect(.bounds),
 				arrowEdge: .top
 			) {
-				VStack(alignment: .leading, spacing: 6) {
+									ScrollView(.vertical) {
+						VStack(alignment: .leading, spacing: 6) {
 					Text("Practice")
 						.font(.headline)
 						.padding(.horizontal, 12)
@@ -363,6 +385,7 @@ struct MainScreenToolbarContent: View {
 						practicePopoverRow(title: "Tap toggle", showsCheckmark: isPracticeTapEnabled)
 					}
 					.accessibilityLabel(isPracticeTapEnabled ? "Tap toggle, on" : "Tap toggle, off")
+					.disabled(!canPracticeLanguageScreen)
 
 					Divider()
 
@@ -428,10 +451,24 @@ struct MainScreenToolbarContent: View {
 					.disabled(!canClearAllPracticeCardColours)
 
 					Spacer(minLength: 4)
+						}
+						.frame(maxWidth: .infinity)
+						.padding(.bottom, 6)
+					}
+						.frame(width: 220)
+					.frame(maxHeight: practicePopoverMaximumHeight)
+					.safeAreaPadding(.vertical, 8)
+					.background(Color(.systemBackground))
+					.presentationCompactAdaptation(.popover)
+				.onAppear {
+					print("🐞 KB Practice popover content appeared")
 				}
-				.frame(minWidth: 180)
-				.padding(.bottom, 6)
-				.presentationCompactAdaptation(.popover)
+				.onDisappear {
+					print("🐞 KB Practice popover content disappeared")
+				}
+			}
+			.onChange(of: isPracticeMenuPresented) { _, isPresented in
+				print("🐞 KB Practice menu state: \(isPresented)")
 			}
 			.disabled(isGridEditModeEnabled || editingSlotIndex != nil)
 			//

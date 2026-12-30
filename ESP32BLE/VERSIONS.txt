@@ -1287,3 +1287,12 @@ while keeping the original button content and behaviour.
 271230 Wed 1645
 
 V67.07
+ESP — Restrict language-practice controls to 1×1 screens
+271231 Thu 0856
+
+
+
+
+
+
+

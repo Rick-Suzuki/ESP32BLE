@@ -1,95 +1,61 @@
-Update the Info.plist: Support for all orientations will soon be required.
+#FactoryInstall Unable to query results, error: 5
+Unable to list voice folder
+Unable to list voice folder
+Unable to list voice folder
+🐞 KB button appeared; isPad=true; disabled=false
 [BLE-CONNECT-PROBE] 🐞 t=0.000s scan stop requested reason=stop() activePeripheralUUID=nil discoveredDeviceCount=0
-API MISUSE: <CBCentralManager: 0x108db4200> can only accept this command while in the powered on state
+API MISUSE: <CBCentralManager: 0x3017bcbe0> can only accept this command while in the powered on state
 [BLE-CONNECT-PROBE] 🐞 t=0.000s scanning stopped
-[BLE-CONNECT-PROBE] 🐞 t=0.001s state isConnected previous=false new=false activePeripheralUUID=nil attempt=0
-[BLE-CONNECT-PROBE] 🐞 t=0.847s scan stop requested reason=stop() activePeripheralUUID=nil discoveredDeviceCount=0
-API MISUSE: <CBCentralManager: 0x108db4200> can only accept this command while in the powered on state
-[BLE-CONNECT-PROBE] 🐞 t=0.847s scanning stopped
-[BLE-CONNECT-PROBE] 🐞 t=0.847s state isConnected previous=false new=false activePeripheralUUID=nil attempt=0
-🐞 2026-12-30T06:09:31Z SETTINGS SOUND PREPARATION STARTED OFF MAIN THREAD file=keypress_05.mp3
-🐞 2026-12-30T06:09:35Z SETTINGS SOUND PREPARATION STARTED OFF MAIN THREAD file=keypress_05.mp3
-🐞 2026-12-30T06:09:35Z SETTINGS SOUND PREPARATION STARTED OFF MAIN THREAD file=keypress_05.mp3
-🐞 2026-12-30T06:09:36Z SETTINGS SOUND PREPARATION STARTED OFF MAIN THREAD file=keypress_05.mp3
-🐞 2026-12-30T06:09:36Z SETTINGS SOUND PREPARATION STARTED OFF MAIN THREAD file=keypress_05.mp3
-🐞 2026-12-30T06:09:36Z SETTINGS SOUND PREPARATION STARTED OFF MAIN THREAD file=keypress_05.mp3
-🐞 2026-12-30T06:09:37Z SETTINGS SOUND PREPARATION STARTED OFF MAIN THREAD file=keypress_05.mp3
-🐞 2026-12-30T06:09:37Z SETTINGS SOUND PREPARATION STARTED OFF MAIN THREAD file=keypress_05.mp3
-🐞 2026-12-30T06:09:37Z SETTINGS SOUND PREPARATION STARTED OFF MAIN THREAD file=keypress_05.mp3
-[BLE-CONNECT-PROBE] 🐞 t=8.839s scan stop requested reason=stop() activePeripheralUUID=nil discoveredDeviceCount=0
-[BLE-CONNECT-PROBE] 🐞 t=8.839s scanning stopped
-[BLE-CONNECT-PROBE] 🐞 t=8.839s state isConnected previous=false new=false activePeripheralUUID=nil attempt=0
-🐞 2026/12/30, 15:09:38 Bonjour browser starting serviceType=_esp-network-test._tcp preferredIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0 selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0
-🐞 2026/12/30, 15:09:39 Bonjour browser state=ready
-🐞 2026/12/30, 15:09:39 Bonjour results update rawResultCount=2
-🐞 2026/12/30, 15:09:39 Bonjour result serviceName=M4 Mac mini serviceType=_esp-network-test._tcp domain=local. endpoint=M4\032Mac\032mini._esp-network-test._tcp.local. endpointInterface=<none> resultInterfaces=en0 identity=M4 Mac mini_esp-network-test._tcplocal.en0
-🐞 2026/12/30, 15:09:39 Bonjour result serviceName=M1 iMac serviceType=_esp-network-test._tcp domain=local. endpoint=M1\032iMac._esp-network-test._tcp.local. endpointInterface=<none> resultInterfaces=en0 identity=M1 iMac_esp-network-test._tcplocal.en0
-🐞 2026/12/30, 15:09:39 Bonjour helper mapping rawResultCount=2 mappedHelperCount=2 deduplicatedHelperCount=2
-🐞 2026/12/30, 15:09:39 discovered Mac Helper name=M1 iMac identity=M1 iMac_esp-network-test._tcplocal.en0
-🐞 2026/12/30, 15:09:39 discovered Mac Helper name=M4 Mac mini identity=M4 Mac mini_esp-network-test._tcplocal.en0
-🐞 2026/12/30, 15:09:39 helper selection UI discoveredHelperCount=2 shouldShowHelperSelection=true reason=multiple discovered helpers preferredIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0 selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0
-🐞 2026/12/30, 15:09:39 Bonjour results update rawResultCount=2
-🐞 2026/12/30, 15:09:39 Bonjour result serviceName=M4 Mac mini serviceType=_esp-network-test._tcp domain=local. endpoint=M4\032Mac\032mini._esp-network-test._tcp.local. endpointInterface=<none> resultInterfaces=en0 identity=M4 Mac mini_esp-network-test._tcplocal.en0
-🐞 2026/12/30, 15:09:39 Bonjour result serviceName=M1 iMac serviceType=_esp-network-test._tcp domain=local. endpoint=M1\032iMac._esp-network-test._tcp.local. endpointInterface=<none> resultInterfaces=awdl0,en0 identity=M1 iMac_esp-network-test._tcplocal.awdl0,en0
-🐞 2026/12/30, 15:09:39 Bonjour helper mapping rawResultCount=2 mappedHelperCount=2 deduplicatedHelperCount=2
-🐞 2026/12/30, 15:09:39 discovered Mac Helper name=M1 iMac identity=M1 iMac_esp-network-test._tcplocal.awdl0,en0
-🐞 2026/12/30, 15:09:39 removed Mac Helper name=M1 iMac identity=M1 iMac_esp-network-test._tcplocal.en0
-🐞 2026/12/30, 15:09:39 helper selection UI discoveredHelperCount=2 shouldShowHelperSelection=true reason=multiple discovered helpers preferredIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0 selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0
-🐞 2026/12/30, 15:09:39 Bonjour results update rawResultCount=2
-🐞 2026/12/30, 15:09:39 Bonjour result serviceName=M1 iMac serviceType=_esp-network-test._tcp domain=local. endpoint=M1\032iMac._esp-network-test._tcp.local. endpointInterface=<none> resultInterfaces=awdl0,en0 identity=M1 iMac_esp-network-test._tcplocal.awdl0,en0
-🐞 2026/12/30, 15:09:39 Bonjour result serviceName=M4 Mac mini serviceType=_esp-network-test._tcp domain=local. endpoint=M4\032Mac\032mini._esp-network-test._tcp.local. endpointInterface=<none> resultInterfaces=awdl0,en0 identity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0
-🐞 2026/12/30, 15:09:39 Bonjour helper mapping rawResultCount=2 mappedHelperCount=2 deduplicatedHelperCount=2
-🐞 2026/12/30, 15:09:39 discovered Mac Helper name=M4 Mac mini identity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0
-🐞 2026/12/30, 15:09:39 removed Mac Helper name=M4 Mac mini identity=M4 Mac mini_esp-network-test._tcplocal.en0
-🐞 2026/12/30, 15:09:39 helper selection UI discoveredHelperCount=2 shouldShowHelperSelection=true reason=multiple discovered helpers preferredIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0 selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0
-🐞 2026/12/30, 15:09:39 TCP connection attempt helperName=M4 Mac mini selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0 endpoint=M4\032Mac\032mini._esp-network-test._tcp.local.
-🐞 2026/12/30, 15:09:39 TCP connection state=preparing
-🐞 2026/12/30, 15:09:40 TCP connection state=ready
-🐞 2026/12/30, 15:09:42 authentication challenge received savedHelperMatchesChallenge=true selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0
-[ESP-MAC-TX] payload="AUTH:RESPONSE:1:esp-13bfcaa07427f22334ceac2e1d3880e0:e5299503537b52661f7022316d557c41614a1510b9fd08ef9baa6e206ab455a5\n" bytes=118 values=[65,85,84,72,58,82,69,83,80,79,78,83,69,58,49,58,101,115,112,45,49,51,98,102,99,97,97,48,55,52,50,55,102,50,50,51,51,52,99,101,97,99,50,101,49,100,51,56,56,48,101,48,58,101,53,50,57,57,53,48,51,53,51,55,98,53,50,54,54,49,102,55,48,50,50,51,49,54,100,53,53,55,99,52,49,54,49,52,97,49,53,49,48,98,57,102,100,48,56,101,102,57,98,97,97,54,101,50,48,54,97,98,52,53,53,97,53,10]
+[BLE-CONNECT-PROBE] 🐞 t=0.000s state isConnected previous=false new=false activePeripheralUUID=nil attempt=0
+Unable to list voice folder
+Unable to list voice folder
+Unable to list voice folder
+[BLE-CONNECT-PROBE] 🐞 t=1.269s scan stop requested reason=stop() activePeripheralUUID=nil discoveredDeviceCount=0
+API MISUSE: <CBCentralManager: 0x3017bcbe0> can only accept this command while in the powered on state
+[BLE-CONNECT-PROBE] 🐞 t=1.270s scanning stopped
+[BLE-CONNECT-PROBE] 🐞 t=1.270s state isConnected previous=false new=false activePeripheralUUID=nil attempt=0
+[BLE-CONNECT-PROBE] 🐞 t=9.932s scan stop requested reason=stop() activePeripheralUUID=nil discoveredDeviceCount=0
+[BLE-CONNECT-PROBE] 🐞 t=9.932s scanning stopped
+[BLE-CONNECT-PROBE] 🐞 t=9.932s state isConnected previous=false new=false activePeripheralUUID=nil attempt=0
+🐞 12/30/2026, 17:30:10 Bonjour browser starting serviceType=_esp-network-test._tcp preferredIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0 selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0
+<0x12fe0bd60> Gesture: System gesture gate timed out.
+🐞 12/30/2026, 17:30:12 Bonjour browser state=ready
+🐞 12/30/2026, 17:30:12 Bonjour results update rawResultCount=2
+🐞 12/30/2026, 17:30:12 Bonjour result serviceName=M1 iMac serviceType=_esp-network-test._tcp domain=local. endpoint=M1\032iMac._esp-network-test._tcp.local. endpointInterface=<none> resultInterfaces=en0 identity=M1 iMac_esp-network-test._tcplocal.en0
+🐞 12/30/2026, 17:30:12 Bonjour result serviceName=M4 Mac mini serviceType=_esp-network-test._tcp domain=local. endpoint=M4\032Mac\032mini._esp-network-test._tcp.local. endpointInterface=<none> resultInterfaces=en0 identity=M4 Mac mini_esp-network-test._tcplocal.en0
+🐞 12/30/2026, 17:30:12 Bonjour helper mapping rawResultCount=2 mappedHelperCount=2 deduplicatedHelperCount=2
+🐞 12/30/2026, 17:30:12 discovered Mac Helper name=M1 iMac identity=M1 iMac_esp-network-test._tcplocal.en0
+🐞 12/30/2026, 17:30:12 discovered Mac Helper name=M4 Mac mini identity=M4 Mac mini_esp-network-test._tcplocal.en0
+🐞 12/30/2026, 17:30:12 helper selection UI discoveredHelperCount=2 shouldShowHelperSelection=true reason=multiple discovered helpers preferredIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0 selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0
+🐞 12/30/2026, 17:30:12 Bonjour results update rawResultCount=2
+🐞 12/30/2026, 17:30:12 Bonjour result serviceName=M1 iMac serviceType=_esp-network-test._tcp domain=local. endpoint=M1\032iMac._esp-network-test._tcp.local. endpointInterface=<none> resultInterfaces=awdl0,en0 identity=M1 iMac_esp-network-test._tcplocal.awdl0,en0
+🐞 12/30/2026, 17:30:12 Bonjour result serviceName=M4 Mac mini serviceType=_esp-network-test._tcp domain=local. endpoint=M4\032Mac\032mini._esp-network-test._tcp.local. endpointInterface=<none> resultInterfaces=en0 identity=M4 Mac mini_esp-network-test._tcplocal.en0
+🐞 12/30/2026, 17:30:12 Bonjour helper mapping rawResultCount=2 mappedHelperCount=2 deduplicatedHelperCount=2
+🐞 12/30/2026, 17:30:12 discovered Mac Helper name=M1 iMac identity=M1 iMac_esp-network-test._tcplocal.awdl0,en0
+🐞 12/30/2026, 17:30:12 removed Mac Helper name=M1 iMac identity=M1 iMac_esp-network-test._tcplocal.en0
+🐞 12/30/2026, 17:30:12 helper selection UI discoveredHelperCount=2 shouldShowHelperSelection=true reason=multiple discovered helpers preferredIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0 selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0
+🐞 12/30/2026, 17:30:12 Bonjour results update rawResultCount=2
+🐞 12/30/2026, 17:30:12 Bonjour result serviceName=M1 iMac serviceType=_esp-network-test._tcp domain=local. endpoint=M1\032iMac._esp-network-test._tcp.local. endpointInterface=<none> resultInterfaces=awdl0,en0 identity=M1 iMac_esp-network-test._tcplocal.awdl0,en0
+🐞 12/30/2026, 17:30:12 Bonjour result serviceName=M4 Mac mini serviceType=_esp-network-test._tcp domain=local. endpoint=M4\032Mac\032mini._esp-network-test._tcp.local. endpointInterface=<none> resultInterfaces=awdl0,en0 identity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0
+🐞 12/30/2026, 17:30:12 Bonjour helper mapping rawResultCount=2 mappedHelperCount=2 deduplicatedHelperCount=2
+🐞 12/30/2026, 17:30:12 discovered Mac Helper name=M4 Mac mini identity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0
+🐞 12/30/2026, 17:30:12 removed Mac Helper name=M4 Mac mini identity=M4 Mac mini_esp-network-test._tcplocal.en0
+🐞 12/30/2026, 17:30:12 helper selection UI discoveredHelperCount=2 shouldShowHelperSelection=true reason=multiple discovered helpers preferredIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0 selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0
+🐞 12/30/2026, 17:30:12 TCP connection attempt helperName=M4 Mac mini selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0 endpoint=M4\032Mac\032mini._esp-network-test._tcp.local.
+🐞 12/30/2026, 17:30:13 TCP connection state=preparing
+🐞 12/30/2026, 17:30:13 TCP connection state=ready
+🐞 12/30/2026, 17:30:14 authentication challenge received savedHelperMatchesChallenge=true selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.awdl0,en0
+[ESP-MAC-TX] payload="AUTH:RESPONSE:1:esp-a020d1e891667a32017b548059995b27:d89e418e8f73ac4264fd74a156d19af025940758857d60659d1b128a668c566e\n" bytes=118 values=[65,85,84,72,58,82,69,83,80,79,78,83,69,58,49,58,101,115,112,45,97,48,50,48,100,49,101,56,57,49,54,54,55,97,51,50,48,49,55,98,53,52,56,48,53,57,57,57,53,98,50,55,58,100,56,57,101,52,49,56,101,56,102,55,51,97,99,52,50,54,52,102,100,55,52,97,49,53,54,100,49,57,97,102,48,50,53,57,52,48,55,53,56,56,53,55,100,54,48,54,53,57,100,49,98,49,50,56,97,54,54,56,99,53,54,54,101,10]
 [ESP-AUTH] authentication response sent
-🐞 2026/12/30, 15:09:43 Mac Helper authentication succeeded
-🐞 2026-12-30T06:09:46Z SETTINGS TOOLBAR MAIN TAP mode=files
-🐞 2026-12-30T06:09:46Z SETTINGS TOOLBAR MAIN ACTION INVOKED
-<0x108ddde00> Gesture: System gesture gate timed out.
-<0x108dddf40> Touch: System gesture gate timed out.
-🐞 [ESP-BUTTON] Via="tap" | SF="" | Text=""
-🐞 [ESP-COMMAND] .midi f3
-[ESP-MAC-TX] payload="MIDI:NOTE_ON:65:127:1\n" bytes=22 values=[77,73,68,73,58,78,79,84,69,95,79,78,58,54,53,58,49,50,55,58,49,10]
-[ESP-MAC-TX] payload="MIDI:NOTE_OFF:65:1\n" bytes=19 values=[77,73,68,73,58,78,79,84,69,95,79,70,70,58,54,53,58,49,10]
-🐞 [ESP-BUTTON] Via="tap" | SF="" | Text=""
-🐞 [ESP-COMMAND] .midi e3
-[ESP-MAC-TX] payload="MIDI:NOTE_ON:64:127:1\n" bytes=22 values=[77,73,68,73,58,78,79,84,69,95,79,78,58,54,52,58,49,50,55,58,49,10]
-[ESP-MAC-TX] payload="MIDI:NOTE_OFF:64:1\n" bytes=19 values=[77,73,68,73,58,78,79,84,69,95,79,70,70,58,54,52,58,49,10]
-🐞 [ESP-BUTTON] Via="tap" | SF="" | Text=""
-🐞 [ESP-COMMAND] .midi g4
-[ESP-MAC-TX] payload="MIDI:NOTE_ON:79:127:1\n" bytes=22 values=[77,73,68,73,58,78,79,84,69,95,79,78,58,55,57,58,49,50,55,58,49,10]
-[ESP-MAC-TX] payload="MIDI:NOTE_OFF:79:1\n" bytes=19 values=[77,73,68,73,58,78,79,84,69,95,79,70,70,58,55,57,58,49,10]
-🐞 [ESP-BUTTON] Via="tap" | SF="" | Text=""
-🐞 [ESP-COMMAND] .midi f2
-[ESP-MAC-TX] payload="MIDI:NOTE_ON:53:127:1\n" bytes=22 values=[77,73,68,73,58,78,79,84,69,95,79,78,58,53,51,58,49,50,55,58,49,10]
-[ESP-MAC-TX] payload="MIDI:NOTE_OFF:53:1\n" bytes=19 values=[77,73,68,73,58,78,79,84,69,95,79,70,70,58,53,51,58,49,10]
-🐞 [ESP-BUTTON] Via="tap" | SF="" | Text=""
-🐞 [ESP-COMMAND] .midi a1
-[ESP-MAC-TX] payload="MIDI:NOTE_ON:45:127:1\n" bytes=22 values=[77,73,68,73,58,78,79,84,69,95,79,78,58,52,53,58,49,50,55,58,49,10]
-[ESP-MAC-TX] payload="MIDI:NOTE_OFF:45:1\n" bytes=19 values=[77,73,68,73,58,78,79,84,69,95,79,70,70,58,52,53,58,49,10]
-🐞 [ESP-BUTTON] Via="tap" | SF="" | Text=""
-🐞 [ESP-COMMAND] .midi b1
-[ESP-MAC-TX] payload="MIDI:NOTE_ON:47:127:1\n" bytes=22 values=[77,73,68,73,58,78,79,84,69,95,79,78,58,52,55,58,49,50,55,58,49,10]
-[ESP-MAC-TX] payload="MIDI:NOTE_OFF:47:1\n" bytes=19 values=[77,73,68,73,58,78,79,84,69,95,79,70,70,58,52,55,58,49,10]
-🐞 [ESP-BUTTON] Via="tap" | SF="" | Text=""
-🐞 [ESP-COMMAND] .midi a3
-[ESP-MAC-TX] payload="MIDI:NOTE_ON:69:127:1\n" bytes=22 values=[77,73,68,73,58,78,79,84,69,95,79,78,58,54,57,58,49,50,55,58,49,10]
-[ESP-MAC-TX] payload="MIDI:NOTE_OFF:69:1\n" bytes=19 values=[77,73,68,73,58,78,79,84,69,95,79,70,70,58,54,57,58,49,10]
-🐞 [ESP-BUTTON] Via="tap" | SF="" | Text="🧰:widgets"
-🐞 [ESP-COMMAND] widgets.s
-🐞 widgets.s → file
-<0x108ddde00> Gesture: System gesture gate timed out.
-🐞 [ESP-BUTTON] Via="tap" | SF="" | Text="delay 5 \nbeep"
-🐞 [ESP-COMMAND] .wait 1:beep.mp3:.wait 2:beep.mp3
-🐞 .wait 1 → internal
-🐞 beep.mp3 → file
-🐞 .wait 2 → internal
-🐞 beep.mp3 → file
-<0x108ddde00> Gesture: System gesture gate timed out.
-<0x108ddde00> Gesture: System gesture gate timed out.
+🐞 12/30/2026, 17:30:15 Mac Helper authentication succeeded
+🐞 2026-12-30T08:30:17Z SETTINGS TOOLBAR MAIN TAP mode=files
+🐞 2026-12-30T08:30:17Z SETTINGS TOOLBAR MAIN ACTION INVOKED
+🐞 KB tap gesture observed
+🐞 KB tap gesture observed
+🐞 KB tap gesture observed
+🐞 KB tap gesture observed
+🐞 KB tap gesture observed
+🐞 KB tap gesture observed
+🐞 KB tap gesture observed
+🐞 KB tap gesture observed
+🐞 KB tap gesture observed

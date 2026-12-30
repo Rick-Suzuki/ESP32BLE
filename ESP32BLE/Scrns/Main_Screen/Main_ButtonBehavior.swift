@@ -1466,7 +1466,8 @@ extension MainScreen {
 
     func speakMainGridEntry(_ entry: FunctionKeyEntry, practiceIndex: Int? = nil) {
         let selectedPracticeText: String? = {
-            guard mainGridButtonMode == .speech,
+            guard isLanguagePracticeScreen,
+                  mainGridButtonMode == .speech,
                   let practiceIndex,
                   let practiceSpeechForm = activePracticeSpeechForm else {
                 return nil

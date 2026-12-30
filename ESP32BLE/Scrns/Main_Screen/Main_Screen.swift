@@ -1497,6 +1497,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 							isGridEditModeEnabled: isGridEditModeEnabled,
 						editingSlotIndex: editingSlotIndex,
 						canPracticeShuffle: canPracticeShuffleCurrentScreen,
+						canPracticeLanguageScreen: isLanguagePracticeScreen,
 						canPracticeCardColour: canApplyPracticeCardColour,
 						canClearAllPracticeCardColours: canClearAllPracticeCardColours,
 						canPracticeSpeechForm: canPracticeSpeechForm,
@@ -2089,7 +2090,38 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         return buttonCount > 1
     }
 
+    var isLanguagePracticeScreen: Bool {
+        let maximumIndex = min(visibleBoxCount, functionKeys.count)
+        var populatedButtonCount = 0
+
+        for index in 0..<maximumIndex {
+            let entry = functionKeys[index]
+            let trimmedRawLine = entry.rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+
+            if trimmedRawLine == wideButtonContinuationToken ||
+                trimmedRawLine == blockButtonContinuationToken {
+                return false
+            }
+
+            if entry.isBlankPlaceholder || isEmptyButtonEntry(entry) {
+                continue
+            }
+
+            guard slotSpan(startingAt: index, gridDimensions: visibleGridDimensions) == 1 else {
+                return false
+            }
+
+            populatedButtonCount += 1
+        }
+
+        return populatedButtonCount > 0
+    }
+
     private var canPracticeSpeechForm: Bool {
+        guard isLanguagePracticeScreen else {
+            return false
+        }
+
         let maximumIndex = min(visibleBoxCount, functionKeys.count)
         return (0..<maximumIndex).contains { index in
             practiceSpeechButtonTextComponents(for: functionKeys[index], index: index) != nil
@@ -2214,7 +2246,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     }
 
     private func practiceDisplayMode(for entry: FunctionKeyEntry, index: Int) -> FunctionKeyDisplayMode? {
-        guard practiceTapEnabled,
+        guard isLanguagePracticeScreen,
+              practiceTapEnabled,
               mainGridButtonMode == .speech,
               let formCount = practiceTapFormCount(for: entry, index: index),
               let formIndex = practiceRevealedForms[index] else {
@@ -2234,7 +2267,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     }
 
     private func handlePracticeTap(entry: FunctionKeyEntry, index: Int) {
-        guard practiceTapEnabled,
+        guard isLanguagePracticeScreen,
+              practiceTapEnabled,
               mainGridButtonMode == .speech,
               let formCount = practiceTapFormCount(for: entry, index: index) else {
             sendMainGridEntry(
@@ -2278,11 +2312,12 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     }
 
     private var canApplyPracticeCardColour: Bool {
-        practiceCardColourSourceIndex() != nil
+        isLanguagePracticeScreen && practiceCardColourSourceIndex() != nil
     }
 
     private var canClearAllPracticeCardColours: Bool {
-        currentFunctionKeySlotLines().contains(where: practiceLineHasSavedColour)
+        isLanguagePracticeScreen &&
+            currentFunctionKeySlotLines().contains(where: practiceLineHasSavedColour)
     }
 
     private func practiceCardColourSourceIndex() -> Int? {
