@@ -1280,3 +1280,10 @@ V67.05
 each screen can have its own voice
 271229 Tue 1909
 
+V67.06
+The working change wraps the grid and its button labels in two AnyView boundaries.
+These change how SwiftUI handles the view structure,
+while keeping the original button content and behaviour.
+271230 Wed 1645
+
+V67.07

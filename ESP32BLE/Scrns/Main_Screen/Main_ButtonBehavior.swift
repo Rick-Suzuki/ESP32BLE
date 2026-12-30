@@ -853,14 +853,18 @@ extension MainScreen {
         let hexDigits = "0123456789abcdefABCDEF"
         return trimmedText.allSatisfy { hexDigits.contains($0) }
     }
-    func sendMainGridEntry(_ entry: FunctionKeyEntry, defaultMIDIChannel: Int) {
+    func sendMainGridEntry(
+        _ entry: FunctionKeyEntry,
+        defaultMIDIChannel: Int,
+        practiceIndex: Int? = nil
+    ) {
 			
         guard mainGridButtonMode != .disabled else {
             return
         }
 
         if mainGridButtonMode == .speech {
-            speakMainGridEntry(entry)
+            speakMainGridEntry(entry, practiceIndex: practiceIndex)
             return
         }
 
@@ -1460,8 +1464,22 @@ extension MainScreen {
         return true
     }
 
-    func speakMainGridEntry(_ entry: FunctionKeyEntry) {
-        let spokenText = spokenTitle(for: entry)
+    func speakMainGridEntry(_ entry: FunctionKeyEntry, practiceIndex: Int? = nil) {
+        let selectedPracticeText: String? = {
+            guard mainGridButtonMode == .speech,
+                  let practiceIndex,
+                  let practiceSpeechForm = activePracticeSpeechForm else {
+                return nil
+            }
+
+            return practiceSpeechText(
+                for: entry,
+                index: practiceIndex,
+                form: practiceSpeechForm
+            )
+        }()
+
+        let spokenText = (selectedPracticeText ?? spokenTitle(for: entry))
             .trimmingCharacters(in: .whitespacesAndNewlines)
 
         speakMainGridText(spokenText)

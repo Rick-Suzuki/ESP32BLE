@@ -1030,10 +1030,15 @@ This command requires an ESP32 connection. Not all pins will work, it will depen
     @State private var practiceShuffledFunctionKeys: [FunctionKeyEntry]?
     @State private var practiceShuffledSourceIndexes: [Int]?
     @AppStorage("practiceTapEnabled") private var practiceTapEnabled = false
+    @State private var practiceSpeechForm: PracticeSpeechForm? = nil
     @State private var practiceRevealedForms: [Int: Int] = [:]
     @State private var practiceMostRecentlyTappedSourceIndex: Int?
     @State private var practiceMostRecentlyTappedDocumentName: String?
     @State private var practiceColourMutationExpectedRawLines: [String]?
+
+    var activePracticeSpeechForm: PracticeSpeechForm? {
+        practiceSpeechForm
+    }
     @State var isSpkRecEnabled = false
     @State var speechSubstitutionRules: [SpeechSubstitutionRule] = []
     @State var unmatchedSpeechText: String?
@@ -1273,6 +1278,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             .onAppear {
                 installMIDISessionCleanup()
                 restorePersistedMainScreenModes()
+                restorePersistedPracticeSpeechForm()
                 reloadSelectedDocumentIfAvailable()
                 refreshMainScreenKeyboardFocus()
             }
@@ -1314,6 +1320,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             .onChange(of: selectedDocumentName) {
                 clearPracticeShuffle()
                 clearPracticeTap()
+                restorePersistedPracticeSpeechForm()
                 isClearAllPracticeCardColoursConfirmationPresented = false
                 pendingClearAllPracticeCardColoursDocumentName = nil
                 resetMIDIActivations()
@@ -1492,6 +1499,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 						canPracticeShuffle: canPracticeShuffleCurrentScreen,
 						canPracticeCardColour: canApplyPracticeCardColour,
 						canClearAllPracticeCardColours: canClearAllPracticeCardColours,
+						canPracticeSpeechForm: canPracticeSpeechForm,
+						practiceSpeechForm: practiceSpeechForm,
 							isPracticeTapEnabled: practiceTapEnabled,
 						currentFileNumber: currentFileNumber,
 						totalFileCount: totalFileCount,
@@ -1511,6 +1520,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 						openKeyboardScreen: openKeyboardScreen,
 						togglePracticeShuffle: togglePracticeShuffle,
 							togglePracticeTap: togglePracticeTap,
+							setPracticeSpeechForm: setPracticeSpeechForm,
 						setPracticeCardGreen: { applyPracticeCardColour(practiceGreenHex) },
 						setPracticeCardYellow: { applyPracticeCardColour(practiceYellowHex) },
 						setPracticeCardRed: { applyPracticeCardColour(practiceRedHex) },
@@ -1914,8 +1924,9 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     }
 
     private func mainGridSection(availableWidth: CGFloat, reservedBottomInset: CGFloat = 0) -> some View {
-
-        MainScreenGridSection(
+        // MARK: - BM:🅱️ Temporary iPad mini grid crash diagnostic
+        AnyView(
+            MainScreenGridSection(
             availableWidth: availableWidth,
             reservedBottomInset: reservedBottomInset,
             functionKeys: practiceShuffledFunctionKeys ?? functionKeys,
@@ -1976,15 +1987,33 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             onSimpleOrdinarySoundDoubleTap: handleSimpleOrdinarySoundDoubleTap,
             onBeginSlotEditing: beginSlotEditing,
             buttonLabel: { entry, index, buttonHeight, buttonSize in
-                mainGridButtonLabel(
-                    entry: entry,
-                    index: index,
-                    buttonHeight: buttonHeight,
-                    buttonSize: buttonSize,
-                    backgroundOpacity: mainGridBackgroundOpacity,
-                    defaultMIDIChannel: midiDefaultChannel,
-                    displayModeOverride: practiceDisplayMode(for: entry, index: index)
-                )
+                // MARK: - BM:🅱️ Temporary iPad mini real label-view diagnostic
+                if ESP001DiagnosticDevice.isIPadMini5 {
+                    // MARK: - BM:🅱️ Temporary iPad mini complete original label construction diagnostic
+                    AnyView(
+                        mainGridButtonLabel(
+                            entry: entry,
+                            index: index,
+                            buttonHeight: buttonHeight,
+                            buttonSize: buttonSize,
+                            backgroundOpacity: mainGridBackgroundOpacity,
+                            defaultMIDIChannel: midiDefaultChannel,
+                            displayModeOverride: practiceDisplayMode(for: entry, index: index)
+                        )
+                    )
+                } else {
+                    AnyView(
+                        mainGridButtonLabel(
+                            entry: entry,
+                            index: index,
+                            buttonHeight: buttonHeight,
+                            buttonSize: buttonSize,
+                            backgroundOpacity: mainGridBackgroundOpacity,
+                            defaultMIDIChannel: midiDefaultChannel,
+                            displayModeOverride: practiceDisplayMode(for: entry, index: index)
+                        )
+                    )
+                }
             },
             dragGesture: { entry, index, gridDimensions in
                 AnyGesture(mainGridButtonDragGesture(entry: entry, index: index, gridDimensions: gridDimensions))
@@ -2016,6 +2045,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             onDeleteSlot: { entry, index in
                 deleteSlotIfPossible(entry: entry, index: index)
             }
+            )
         )
     }
 
@@ -2057,6 +2087,87 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         }
 
         return buttonCount > 1
+    }
+
+    private var canPracticeSpeechForm: Bool {
+        let maximumIndex = min(visibleBoxCount, functionKeys.count)
+        return (0..<maximumIndex).contains { index in
+            practiceSpeechButtonTextComponents(for: functionKeys[index], index: index) != nil
+        }
+    }
+
+    func practiceSpeechButtonTextComponents(
+        for entry: FunctionKeyEntry,
+        index: Int
+    ) -> [String]? {
+        guard index >= 0,
+              index < visibleBoxCount,
+              !entry.isBlankPlaceholder,
+              !isEmptyButtonEntry(entry),
+              !entry.isHiddenInNormalMode,
+              slotSpan(startingAt: index, gridDimensions: visibleGridDimensions) == 1,
+              entry.displayUsesAlternateText,
+              targetWidgetDescriptorForGridEntry(entry) == nil,
+              midiCommandForGridEntry(entry) == nil,
+              midiControlChangeCommandForGridEntry(entry) == nil,
+              parsedSFSymbolDisplay(for: entry) == nil,
+              !practiceEntryHasPlainImage(entry),
+              parsedEmojiDisplay(for: entry) == nil,
+              targetSoundRequestForGridEntry(entry) == nil,
+              targetDocumentNameForGridEntry(entry) == nil,
+              targetURLForGridEntry(entry) == nil,
+              targetShortcutURLForGridEntry(entry) == nil,
+              targetSpokenTextForGridEntry(entry) == nil,
+              targetSpokenFilenameForGridEntry(entry) == nil,
+              targetAppURLForGridEntry(entry) == nil,
+              targetClipboardTextForGridEntry(entry) == nil,
+              targetPreviewFilenameForGridEntry(entry) == nil,
+              !entry.sendTexts.contains(where: isStopMediaCommandText),
+              !entry.sendTexts.contains(where: isWaitCommandText) else {
+            return nil
+        }
+
+        let components = displayText(from: resolvedAlternateDisplayText(for: entry))
+            .components(separatedBy: ":")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+        guard (components.count == 1 || components.count == 2),
+              components.contains(where: { !$0.isEmpty }) else {
+            return nil
+        }
+
+        return components
+    }
+
+    func practiceSpeechText(
+        for entry: FunctionKeyEntry,
+        index: Int,
+        form: PracticeSpeechForm
+    ) -> String? {
+        guard let components = practiceSpeechButtonTextComponents(for: entry, index: index) else {
+            return nil
+        }
+
+        let buttonTexts = components.filter { !$0.isEmpty }
+        let command = displayText(from: entry.primaryDisplayText)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        let selectedText: String?
+        switch form {
+        case .command:
+            selectedText = command.isEmpty ? buttonTexts.first : command
+        case .buttonFirst:
+            selectedText = buttonTexts.first ?? command
+        case .buttonSecond:
+            selectedText = buttonTexts.dropFirst().first ?? buttonTexts.first ?? command
+        }
+
+        guard let selectedText,
+              !selectedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return nil
+        }
+
+        return speechMatchDisplayText(from: selectedText)
     }
 
     private func practiceTapFormCount(for entry: FunctionKeyEntry, index: Int) -> Int? {
@@ -2126,11 +2237,15 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         guard practiceTapEnabled,
               mainGridButtonMode == .speech,
               let formCount = practiceTapFormCount(for: entry, index: index) else {
-            sendMainGridEntry(entry, defaultMIDIChannel: midiDefaultChannel)
+            sendMainGridEntry(
+                entry,
+                defaultMIDIChannel: midiDefaultChannel,
+                practiceIndex: index
+            )
             return
         }
 
-        speakMainGridEntry(entry)
+        speakMainGridEntry(entry, practiceIndex: index)
 
         let currentFormIndex: Int
         if let revealedForm = practiceRevealedForms[index], revealedForm < formCount {
@@ -2396,6 +2511,37 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         practiceShuffledFunctionKeys = nil
         practiceShuffledSourceIndexes = nil
         clearPracticeMostRecentlyTappedCard()
+    }
+
+    private func restorePersistedPracticeSpeechForm() {
+        guard let documentURL = documentFiles.first(where: { $0.lastPathComponent == selectedDocumentName }) else {
+            practiceSpeechForm = nil
+            return
+        }
+
+        practiceSpeechForm = loadScreenConfig(for: documentURL)
+            .flatMap { config in
+                config.practiceSpeechForm.flatMap(PracticeSpeechForm.init(rawValue:))
+            }
+    }
+
+    private func setPracticeSpeechForm(_ form: PracticeSpeechForm) {
+        guard let documentURL = documentFiles.first(where: { $0.lastPathComponent == selectedDocumentName }) else {
+            return
+        }
+
+        let requiredBoxCount = min(max(visibleBoxCount, 1), maxFunctionKeyCount)
+        var config = loadScreenConfig(for: documentURL) ?? defaultScreenConfig(
+            for: documentURL.lastPathComponent,
+            requiredBoxCount: requiredBoxCount
+        )
+        config.practiceSpeechForm = form.rawValue
+
+        guard saveScreenConfig(config, for: documentURL) else {
+            return
+        }
+
+        practiceSpeechForm = form
     }
 
     private func togglePracticeTap() {

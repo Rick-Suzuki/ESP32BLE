@@ -1,5 +1,24 @@
 import Foundation
 
+enum PracticeSpeechForm: String, CaseIterable, Identifiable {
+    case command
+    case buttonFirst
+    case buttonSecond
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .command:
+            return "Command"
+        case .buttonFirst:
+            return "Button first"
+        case .buttonSecond:
+            return "Button second"
+        }
+    }
+}
+
 struct ScreenConfig: Codable, Equatable {
     struct Grid: Codable, Equatable {
         var rows: Int
@@ -23,6 +42,7 @@ struct ScreenConfig: Codable, Equatable {
     var backgroundOpacity: Double
     var buttonsBackgroundOpacity: Double?
     var speechVoiceIdentifier: String?
+    var practiceSpeechForm: String?
 
     init(
         schemaVersion: Int = ScreenConfig.currentSchemaVersion,
@@ -31,7 +51,8 @@ struct ScreenConfig: Codable, Equatable {
         backgroundImageName: String? = nil,
         backgroundOpacity: Double = ScreenConfig.defaultBackgroundOpacity,
         buttonsBackgroundOpacity: Double? = ScreenConfig.defaultButtonsBackgroundOpacity,
-        speechVoiceIdentifier: String? = nil
+        speechVoiceIdentifier: String? = nil,
+        practiceSpeechForm: String? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.fontSize = fontSize
@@ -40,6 +61,7 @@ struct ScreenConfig: Codable, Equatable {
         self.backgroundOpacity = min(max(backgroundOpacity, 0), 1)
         self.buttonsBackgroundOpacity = buttonsBackgroundOpacity.map { min(max($0, 0), 1) }
         self.speechVoiceIdentifier = speechVoiceIdentifier
+        self.practiceSpeechForm = practiceSpeechForm
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -52,6 +74,7 @@ struct ScreenConfig: Codable, Equatable {
         case buttonBackgroundOpacity
         case gridOpacity
         case speechVoiceIdentifier
+        case practiceSpeechForm
     }
 
     init(from decoder: Decoder) throws {
@@ -72,7 +95,8 @@ struct ScreenConfig: Codable, Equatable {
             backgroundImageName: backgroundImageName,
             backgroundOpacity: backgroundOpacity,
             buttonsBackgroundOpacity: buttonsBackgroundOpacity,
-            speechVoiceIdentifier: try container.decodeIfPresent(String.self, forKey: .speechVoiceIdentifier)
+            speechVoiceIdentifier: try container.decodeIfPresent(String.self, forKey: .speechVoiceIdentifier),
+            practiceSpeechForm: try container.decodeIfPresent(String.self, forKey: .practiceSpeechForm)
         )
     }
 
@@ -85,6 +109,7 @@ struct ScreenConfig: Codable, Equatable {
         try container.encode(backgroundOpacity, forKey: .backgroundOpacity)
         try container.encodeIfPresent(buttonsBackgroundOpacity, forKey: .buttonsBackgroundOpacity)
         try container.encodeIfPresent(speechVoiceIdentifier, forKey: .speechVoiceIdentifier)
+        try container.encodeIfPresent(practiceSpeechForm, forKey: .practiceSpeechForm)
     }
 }
 

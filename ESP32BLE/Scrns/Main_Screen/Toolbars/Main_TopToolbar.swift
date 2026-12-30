@@ -47,6 +47,8 @@ struct MainScreenToolbarContent: View {
     let canPracticeShuffle: Bool
     let canPracticeCardColour: Bool
     let canClearAllPracticeCardColours: Bool
+    let canPracticeSpeechForm: Bool
+    let practiceSpeechForm: PracticeSpeechForm?
     let isPracticeTapEnabled: Bool
     let currentFileNumber: Int
     let totalFileCount: Int
@@ -66,6 +68,7 @@ struct MainScreenToolbarContent: View {
     let openKeyboardScreen: () -> Void
     let togglePracticeShuffle: () -> Void
     let togglePracticeTap: () -> Void
+    let setPracticeSpeechForm: (PracticeSpeechForm) -> Void
     let setPracticeCardGreen: () -> Void
     let setPracticeCardYellow: () -> Void
     let setPracticeCardRed: () -> Void
@@ -360,6 +363,27 @@ struct MainScreenToolbarContent: View {
 						practicePopoverRow(title: "Tap toggle", showsCheckmark: isPracticeTapEnabled)
 					}
 					.accessibilityLabel(isPracticeTapEnabled ? "Tap toggle, on" : "Tap toggle, off")
+
+					Divider()
+
+					Text("Speak")
+						.font(.subheadline.weight(.semibold))
+						.foregroundStyle(.secondary)
+						.padding(.horizontal, 12)
+
+					ForEach(PracticeSpeechForm.allCases) { form in
+						Button {
+							isPracticeMenuPresented = false
+							setPracticeSpeechForm(form)
+						} label: {
+							practicePopoverRow(
+								title: form.title,
+								showsCheckmark: practiceSpeechForm == form
+							)
+						}
+						.disabled(!canPracticeSpeechForm)
+						.accessibilityLabel(form.title)
+					}
 
 					Divider()
 
