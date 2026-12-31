@@ -1,213 +1,240 @@
-Read-only review completed. No files were changed, no app was run, and no backups or commits were created.
+Read-only review complete. No files were changed, no app was run, and no backups or commits were created.
 
-1. SF Symbol representation and detection
+1. Current ordinary display modes
 
-FunctionKeyEntry stores:
+The current enum has four cases:
 
-• rawLine
-• sendTexts, derived from the left side of “::”
-• alternateDisplayText, derived from the right side
-• optional colour and visibility metadata
+• .left: “Command”
+• .right: “Button”
+• .last: “Button Text” on ordinary screens
+• .both: legacy combined mode
 
-SF Symbols are normally represented in alternate display text. The current parser:
+For ordinary screens, the normal cycle is:
 
-• Decodes the alternate text.
-• Splits it at colons.
-• Treats the first component as a candidate SF Symbol name.
-• Requires at least one further component.
-• Rejects names containing whitespace.
-• Calls UIImage(systemName:) to verify that the name is an available SF Symbol.
+Command -> Button -> Button Text -> Command
 
-Examples that are recognized:
+The toolbar calls displayMode.title(hasThreeFormEntries:), so the ordinary label is “Button Text”; the enum’s no-argument title for .last is “Btn Text” but is not the toolbar path.
 
-• star:Favourite
-• speaker.wave.2:Sound
-• house:Home
+For an ordinary entry such as:
 
-The subtitle is the remaining colon-joined text.
+SEND::Button Text
 
-An image-backed label is parsed separately. The image parser searches for a supported image extension such as png, jpg, heic or webp. Any later component may be an SF Symbol foreground name, followed by ordinary foreground text.
+the modes currently behave as follows:
 
-Therefore:
+Command:
+• Uses the primary command text.
+• Applies keyboard-modifier formatting where applicable.
+• Example: ct:F1 may display as ⌃F1.
 
-• star:Text is detected by parsedSFSymbolDisplay.
-• photo.png:star:Text is detected primarily as an image by parsedPlainImageDisplay, with star recognized as the image’s foreground symbol.
-• The current Clear All predicate does not inspect either of these special-content paths. It only checks the all-1x1 screen rule and saved colour markers.
+Button:
+• Uses the effective alternate display text as a whole.
+• Example: Button Text.
 
-2. Keyboard command representation and parsing
+Button Text:
+• Uses the final colon-separated component of the effective alternate text.
+• Example: English:日本語:かな displays かな.
+• If there is only one alternate component, that component is displayed.
 
-The left side of a button definition is split into action tokens by parsedActionTokens.
+The exact behavior can be affected by the entry’s special-content classification, so these descriptions apply to ordinary text entries.
 
-Colon-separated components become separate sendTexts. Compact modifier symbols can be expanded into modifier tokens:
+2. Legacy .both mode
 
-• ⌃ becomes ct
-• ⌥ becomes op
-• ⇧ becomes sh
-• ⌘ becomes cm
+The existing .both mode is the closest current implementation to “Show All,” but it is not a new user-facing mode.
 
-FunctionKeyEntry therefore does not store a separate “keyboard command” Boolean. It stores parsed action strings, and later execution determines what each token means.
+For ordinary text, buttonTitle returns:
 
-During execution:
+primary text + newline + alternate text
 
-• Special application commands are checked first.
-• Widget, sound, speech, navigation, URL and other command targets are checked.
-• ct, op, sh and cm are collected as pending modifiers.
-• The next token is combined with those modifiers and sent as one keyboard command.
-• Remaining ordinary tokens are sent through sendKeyboardOutputTokens.
+For example:
 
-The display formatter also recognizes:
+SEND
+Button Text
 
-• F followed by digits, such as F1 or F12.
-• Named keys such as ESC, RET, BS, TAB, UP, DOWN, LEFT and RIGHT.
-• Compact control, command, option and shift combinations.
-• Smart-script forms such as .ESC, .RET, .CTA, .CTC, .MA and .MC.
+For a multi-component entry, .both preserves the full primary and full alternate strings rather than selecting only the last colon component.
 
-The Mac output path converts these to messages such as KEY:F1, KEY:ESC, CTRL+A or CMD+C. Multi-action definitions are processed token by token; a modifier followed by a key becomes one key combination, while other tokens may become text or another command.
+However:
 
-There is no single existing function that reliably answers “this entry is any kind of keyboard command.” The current code has narrower helpers for MIDI and other special actions, but keyboard identification would need a new classifier or reuse of the execution parser.
+• .both is not included in the normal ordinary cycle.
+• next() from .both returns .left.
+• Persisted .both values are currently normalized to .right for both ordinary and three-form screens.
+• The toolbar title overload labels legacy .both as “Button” on ordinary screens and as “Button” on three-form screens.
+• The no-argument title property calls it “All,” but the active toolbar uses the screen-aware title overload.
 
-3. Ambiguity with ordinary language entries
+Therefore, simply exposing .both as “Show All” would change legacy normalization and could alter existing saved display-mode behavior.
 
-The example:
+3. Existing rendering of combined content
 
-fish::魚:さかな
+The current .both rendering already combines several types:
 
-is parsed as:
+Ordinary text:
+• A multiline Text containing the command and alternate text.
+• It uses the normal font size, centered alignment, up to four lines, tightening and tail truncation.
 
-• Primary action: fish
-• Alternate text: 魚:さかな
+SF Symbols:
+• The command is shown together with the symbol content.
+• The symbol may include its subtitle or accompanying text.
 
-The current SF Symbol parser examines the alternate text first component, 魚, not the primary action fish. It will normally not classify that entry as an SF Symbol.
+Emoji:
+• The command is shown together with the emoji and its accompanying subtitle text.
 
-The keyboard meaning of fish depends on the output path:
+Images:
+• The image remains the button background.
+• Command text and image foreground content are combined where available.
 
-• A multi-character token such as fish is generally emitted as text by the Mac conversion path.
-• A one-character token such as A can be emitted as KEY:A.
-• F1 can be recognized as a function key.
-• ct:a, cm:c or ⌘:c can become modifier combinations.
-• .RET, .ESC, .CTA and similar forms are explicit keyboard commands.
+Automatic MIDI labels:
+• The command is combined with the automatic MIDI title, value and detail content.
 
-Potential false positives include:
+Widgets:
+• Widget-specific header content can be combined with command text.
+• The widget itself still uses its specialized live rendering rather than a literal dump of every internal descriptor field.
+• The current widget path is therefore “combined widget presentation,” not necessarily every raw widget value.
 
-• A genuine language card whose alternate first component happens to be an SF Symbol name, such as circle:圓.
-• A genuine language card whose primary action is a single letter, such as A::あ.
-• A language card using F1 or a modifier-looking token as its primary action.
-• A word that is also an SF Symbol name if it appears in the alternate-text symbol position. Detection depends on UIImage(systemName:) on the running OS.
+The existing .both behavior is consequently a useful foundation, but it does not literally display every underlying field for every content type.
 
-Potential false negatives include:
+4. Proposed Show All behavior
 
-• Keyboard-like text embedded in a multi-action sequence that the proposed classifier does not parse exactly as the execution path does.
-• Case variants or legacy command forms that execution accepts but a new classifier overlooks.
-• Commands in a later sendTexts component if only the first component is inspected.
+The smallest implementation would add a separate .all or .showAll case and initially give it the current .both presentation semantics:
 
-4. Other special-entry classifications
+• ordinary text: command plus full alternate text
+• SF Symbol: command plus symbol and subtitle
+• emoji: command plus emoji and subtitle
+• image: image plus command and foreground content
+• automatic MIDI: command plus generated MIDI label
+• widget: existing combined widget/header presentation
 
-The current code classifies these separately:
+This would require adding the new case to:
 
-• Emoji: parsedEmojiDisplay examines the first alternate-text component and accepts a single non-ASCII emoji character that is not an SF Symbol.
-• Images: parsedPlainImageDisplay recognizes supported image filename extensions and optional foreground SF Symbol/text components.
-• Widgets: targetWidgetDescriptorForGridEntry looks for recognized widget commands such as clock, timer, date, random and ambient sound forms.
-• MIDI: MIDI command and MIDI CC parsers recognize their respective command syntax. The broader exclusion helpers look for .midi and .cc as the first whitespace-delimited token.
-• Navigation: target document, previous/next document and back/forward command helpers identify screen navigation.
-• URLs: targetURLForGridEntry recognizes URL-like actions.
-• Apps: targetAppURLForGridEntry recognizes .app or app commands.
-• Shortcuts: targetShortcutURLForGridEntry recognizes sc or shortcut commands.
-• Speech: targetSpokenTextForGridEntry and targetSpokenFilenameForGridEntry identify spoken-text commands and spoken files.
-• Clipboard: targetClipboardTextForGridEntry recognizes clipboard commands.
-• Preview files: targetPreviewFilenameForGridEntry recognizes supported preview extensions.
-• Sounds: targetSoundRequestForGridEntry and related helpers identify sound requests.
+• FunctionKeyDisplayMode persistence parsing
+• persisted-value output
+• toolbar title selection
+• display-mode cycling
+• normalization
+• buttonTitle
+• widget header selection
+• MainScreenButtonLabelView content switches
+• image, symbol, emoji and MIDI rendering switches where required
 
-These are already excluded by the existing per-button practice predicates, but they are not all part of the current Clear All eligibility test.
+A new case is safer than repurposing .both because it preserves the meaning of existing persisted “both texts” values and avoids silently changing legacy modes.
 
-5. Current Clear All path
+A more literal Show All mode would require a separate design. It would need to decide whether “all” includes:
 
-Current eligibility is:
+• every colon-separated component separately
+• raw command syntax
+• image filenames
+• widget descriptor fields
+• MIDI command syntax in addition to the generated label
+• hidden metadata or only user-visible text
 
-• isLanguagePracticeScreen must be true.
-• The screen must contain at least one populated button.
-• Every populated button must have a 1x1 footprint.
-• Empty and blank-placeholder slots are ignored.
-• Wide and block continuation tokens immediately disqualify the screen.
-• Any populated multi-cell button disqualifies the screen.
-• At least one populated button is required.
+That is a larger UI change and could become unreadable on small cells.
 
-After that, canClearAllPracticeCardColours checks whether any current slot line contains a six-digit hexadecimal colour after the final “::”.
+5. Three-form language screens
 
-Selecting Clear All:
+The current language-screen predicate is hasThreeFormMainGridEntries. It is based on the presence of at least one qualifying language entry, not a strict whole-screen rule.
 
-• Closes the Practice popover.
-• Stores the current document name.
-• Presents the existing confirmation alert.
-• On confirmation, removes all recognized saved colour prefixes on that document.
-• Restores the changed slot lines.
-• Refreshes related practice state.
-• Records the existing Undo snapshot.
+On those screens, the normal cycle remains:
 
-The proposed special-content restriction would fit between the all-1x1 test and the saved-colour test. The confirmation and mutation paths do not need to change.
+Command -> Button first -> Button second -> Command
 
-6. Mixed-content command screen and the Brave button
+The .right and .last modes use the two language components where available. The existing code deliberately excludes .both from the normal cycle and normalizes .both to .right.
 
-The current project source contains no Brave button definition, so its underlying data cannot be confirmed from the repository.
+Show All can remain an ordinary-screen feature by:
 
-If Brave’s populated entry contains a recognized keyboard token, modifier combination, function key or explicit keyboard command, an all-entry check could disable Clear All on that screen.
+• adding .all to the ordinary cycle only
+• keeping the three-form cycle unchanged
+• normalizing .all to .right when a three-form screen is active
 
-That conclusion depends on the actual saved entry:
+That preserves the current language-screen behavior. The alternative would be to make Show All available on language screens too, but that requires a product decision and would change the established three-form cycle.
 
-• A Brave button with .RET, .ESC, F1, ct:a, cm:c or equivalent would be identifiable.
-• A Brave button containing ordinary text such as brave would normally not be a keyboard command.
-• A button using another special command or an unrecognized legacy form may require separate handling.
+6. Persistence and legacy values
 
-Thus, checking all populated entries would reliably reject the screen only if the screen’s actual definitions use syntax already understood by the classifier. The Brave content cannot be assumed.
+Display modes are stored per selected screen in .main_screen_view_mode.cfg.
 
-7. False-positive and false-negative risks
+The current behavior is:
 
-The proposed rule could disable Clear All on a genuine language screen if:
+• Restore the value for the selected document.
+• Parse known strings such as “left cmd,” “right text,” “last text” and “both texts.”
+• Default to .right when no valid value exists.
+• Normalize the restored mode for the current screen.
+• Save again if normalization changes it.
 
-• A language card uses a one-letter primary action.
-• A language card’s alternate text begins with an SF Symbol name.
-• A language card intentionally uses F1 or a modifier token as its action text.
-• A translated entry uses a command-looking token as an ordinary word.
+Existing .both values are currently converted to .right. Introducing Show All requires a persistence decision:
 
-It could leave Clear All enabled on an ordinary command screen if:
+Safest compatibility choice:
+• Add a new persisted value such as “show all.”
+• Keep existing “both texts” values normalized to .right.
+• Do not reinterpret old user settings.
 
-• The command syntax is not covered by the new classifier.
-• The command is hidden in a later multi-action token.
-• The command is represented by a legacy or case-variant form.
-• The entry uses a special action not included in the keyboard test.
+Alternative migration choice:
+• Convert old “both texts” values to Show All.
+• This would change existing users’ restored display modes and should not be done without explicit intent.
 
-The existing screen-level size rule itself also allows 1x1 widgets, MIDI, images and other special entries. The proposed check would need to be intentionally limited to SF Symbols and keyboard commands, or expanded by a separate product decision.
+7. Layout risks
 
-8. Smallest safe implementation options
+The existing combined rendering is already constrained by the button cell:
 
-Option A: add a keyboard-command predicate only
+• ordinary combined text is limited to four lines
+• text can tighten and truncate
+• symbol and emoji subtitles have their own line limits
+• MIDI details are generally limited to one line
+• widgets use specialized layouts
+• images use background and foreground layering
 
-Inspect every populated entry’s sendTexts using the same modifier and key-token rules used by execution. Disable Clear All if any entry contains:
+On small 1×1 cells and iPhones, Show All may:
 
-• An explicit keyboard command.
-• A recognized function key.
-• A modifier followed by a key.
-• A recognized smart-script keycode.
+• truncate long command and alternate text
+• make symbols or emoji consume most of the available height
+• reduce readability when command and content are stacked
+• hide MIDI details
+• make widget headers compete with live widget content
 
-This is the smallest change, but it will have ambiguity for one-letter language commands.
+The current .both implementation provides a useful baseline because it already uses the app’s existing fitting behavior, but it should be tested on the smallest button size and on both iPhones.
 
-Option B: add SF Symbol plus keyboard checks
+8. Smallest safe options
 
-Keep the existing all-1x1 and saved-colour checks, then reject Clear All if any populated entry has:
+Option A: Add a new .all case that mirrors the existing .both rendering.
 
-• parsedSFSymbolDisplay non-nil.
-• An image foreground SF Symbol, if combined image/Symbol labels should count.
-• A recognized keyboard command.
+Advantages:
+• Preserves legacy .both behavior and persistence.
+• Gives ordinary screens the requested cycle:
+Command -> Button -> Button Text -> Show All.
+• Leaves the three-form cycle unchanged.
+• Limits the first implementation to existing rendering paths.
 
-This addresses the stated proposal more completely, but requires deciding whether an SF Symbol embedded in an image counts.
+Limitations:
+• “Show All” would mean combined user-facing content, not every raw internal field.
+• Existing .both switches must be copied or shared carefully so the new case is handled consistently.
 
-Option C: reject all existing special-content predicates
+Option B: Make .both the new Show All mode.
 
-Disable Clear All when any populated entry is a widget, MIDI, image, emoji, sound, navigation, URL, app, shortcut, speech, clipboard, preview or keyboard command.
+Advantages:
+• Smaller enum change.
+• Reuses existing rendering.
 
-This is more conservative but broader than the stated request and would require a product decision.
+Risks:
+• Changes the meaning of persisted legacy values.
+• Changes current normalization behavior.
+• Could unexpectedly affect users with older “both texts” settings.
+• Makes backward compatibility less clear.
 
-Option D: explicit screen classification
+Option C: Add a new literal-content renderer.
 
-Use an explicit practice-screen designation instead of inferring intent from content. This avoids language-versus-command ambiguity but introduces a new persistent setting or user action.
+Advantages:
+• Can define exactly what “all” means.
 
-The main decision before coding is whether one-letter and function-key-like language actions should be treated as commands. A second decision is whether an SF Symbol used as an image foreground should disqualify Clear All.
+Risks:
+• Larger change.
+• Requires new layout rules for widgets, images, MIDI and special content.
+• Higher risk of unreadable labels and unintended changes to existing rendering.
+
+Recommendation
+
+Use Option A: add a distinct .all or .showAll mode for ordinary screens, initially backed by the existing combined rendering behavior. Keep .both as a legacy compatibility case and continue normalizing it as today unless a separate migration decision is made.
+
+Before coding, the main design decision is whether Show All means:
+
+• command plus the normal full button content, which is the smallest safe interpretation; or
+• every raw field and every colon-separated component, which requires a new presentation design.
+
+A second decision is whether Show All should ever be available on three-form language screens. The safest initial behavior is to keep it ordinary-screen-only.
+
+No device or runtime validation was performed in this read-only review.

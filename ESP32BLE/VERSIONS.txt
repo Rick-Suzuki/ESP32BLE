@@ -1290,6 +1290,9 @@ V67.07
 ESP — Restrict language-practice controls to 1×1 screens
 271231 Thu 0856
 
+V67.08
+ESP — Add Show All display mode for ordinary screens
+271231 Thu 1124
 
 
 

@@ -2288,7 +2288,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             switch displayMode {
             case .left:
                 currentFormIndex = 0
-            case .right, .both:
+            case .right, .both, .all:
                 currentFormIndex = 1
             case .last:
                 currentFormIndex = formCount == 3 ? 2 : 1

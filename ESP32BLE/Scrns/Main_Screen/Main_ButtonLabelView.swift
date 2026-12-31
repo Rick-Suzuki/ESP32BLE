@@ -255,7 +255,7 @@ struct MainScreenButtonLabelView: View {
                 } else {
                     textLabel(title: lastRightTitleComponent)
                 }
-            case .both:
+            case .both, .all:
                 VStack(spacing: 6) {
                     textLabel(title: leftTitle)
                     symbolContent(name: rightSymbolDisplay.name, subtitle: rightSymbolDisplay.subtitle)
@@ -273,7 +273,7 @@ struct MainScreenButtonLabelView: View {
                 } else {
                     textLabel(title: lastRightTitleComponent)
                 }
-            case .both:
+            case .both, .all:
                 VStack(spacing: 6) {
                     textLabel(title: leftTitle)
                     emojiContent(emoji: rightEmojiDisplay.emoji, subtitle: rightEmojiDisplay.subtitle)
@@ -285,7 +285,7 @@ struct MainScreenButtonLabelView: View {
                 textLabel(title: leftTitle)
             case .right, .last:
                 automaticMIDILabelContent(automaticMIDILabel)
-            case .both:
+            case .both, .all:
                 VStack(spacing: midiLabelGroupSpacing) {
                     textLabel(title: leftTitle)
                     automaticMIDILabelContent(automaticMIDILabel)
@@ -328,7 +328,7 @@ struct MainScreenButtonLabelView: View {
             } else {
                 textLabel(title: displayTextAfterLastColon(in: imageForegroundText))
             }
-        case .both:
+        case .both, .all:
             VStack(spacing: imageForegroundSymbolName == nil && imageForegroundText.isEmpty ? 0 : 6) {
                 textLabel(title: leftTitle)
                 if let imageForegroundSymbolName {

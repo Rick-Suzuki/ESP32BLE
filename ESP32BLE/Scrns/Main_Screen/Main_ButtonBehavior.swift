@@ -603,7 +603,7 @@ extension MainScreen {
                 return displayText(from: alternateDisplayText)
             }
             return displayTextAfterLastColon(in: alternateDisplayText)
-        case .both:
+        case .both, .all:
             return "\(displayText(from: entry.primaryDisplayText))\n\(displayText(from: alternateDisplayText))"
         }
     }
@@ -2904,7 +2904,7 @@ extension MainScreen {
                 return .none
             }
             return .text(displayTextAfterLastColon(in: configuredText))
-        case .both:
+        case .both, .all:
             guard !completeCommand.isEmpty else {
                 return configuredHeader
             }

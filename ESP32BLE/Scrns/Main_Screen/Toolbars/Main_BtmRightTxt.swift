@@ -5,6 +5,7 @@ enum FunctionKeyDisplayMode: CaseIterable, Equatable {
     case right
     case last
     case both
+    case all
 
     init?(persistedValue: String) {
         switch persistedValue.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
@@ -16,6 +17,8 @@ enum FunctionKeyDisplayMode: CaseIterable, Equatable {
             self = .last
         case "both", "both text", "both texts":
             self = .both
+        case "all", "show all":
+            self = .all
         default:
             return nil
         }
@@ -28,7 +31,9 @@ enum FunctionKeyDisplayMode: CaseIterable, Equatable {
                 return .right
             case .right:
                 return .last
-            case .last, .both:
+            case .last:
+                return .all
+            case .all, .both:
                 return .left
             }
         }
@@ -41,6 +46,8 @@ enum FunctionKeyDisplayMode: CaseIterable, Equatable {
         case .last:
             return .left
         case .both:
+            return .left
+        case .all:
             return .left
         }
     }
@@ -55,6 +62,8 @@ enum FunctionKeyDisplayMode: CaseIterable, Equatable {
             return "last text"
         case .both:
             return "both texts"
+        case .all:
+            return "show all"
         }
     }
 
@@ -68,6 +77,8 @@ enum FunctionKeyDisplayMode: CaseIterable, Equatable {
             return "Btn Text"
         case .both:
             return "All"
+        case .all:
+            return "Show All"
         }
     }
 
@@ -82,6 +93,8 @@ enum FunctionKeyDisplayMode: CaseIterable, Equatable {
                 return "Button Text"
             case .both:
                 return "Button"
+            case .all:
+                return "Show All"
             }
         }
 
@@ -94,12 +107,19 @@ enum FunctionKeyDisplayMode: CaseIterable, Equatable {
             return "Button second"
         case .both:
             return "Button"
+        case .all:
+            return "Show All"
         }
     }
 
     func normalized(hasThreeFormEntries: Bool) -> Self {
         if hasThreeFormEntries {
-            return self == .both ? .right : self
+            switch self {
+            case .both, .all:
+                return .right
+            default:
+                return self
+            }
         }
 
         switch self {
@@ -109,6 +129,8 @@ enum FunctionKeyDisplayMode: CaseIterable, Equatable {
             return .last
         case .both:
             return .right
+        case .all:
+            return .all
         }
     }
 }
