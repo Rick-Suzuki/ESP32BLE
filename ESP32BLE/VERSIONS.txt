@@ -1294,8 +1294,9 @@ V67.08
 ESP — Add Show All display mode for ordinary screens
 271231 Thu 1124
 
-
-
+V67.09
+ESP — Allow more text lines in Show All
+271231 Thu 1131
 
 
 

@@ -292,7 +292,7 @@ struct MainScreenButtonLabelView: View {
                 }
             }
         } else {
-            textLabel(title: title)
+            textLabel(title: title, lineLimit: displayMode == .all ? 8 : 4)
         }
     }
 
@@ -981,12 +981,12 @@ struct MainScreenButtonLabelView: View {
         return lastComponent
     }
 
-    private func textLabel(title: String) -> some View {
+    private func textLabel(title: String, lineLimit: Int = 4) -> some View {
         Text(title)
             .font(.system(size: boxFontSize, weight: .bold))
             .id(boxFontSize)
             .multilineTextAlignment(.center)
-            .lineLimit(4)
+            .lineLimit(lineLimit)
             .truncationMode(.tail)
             .allowsTightening(true)
             .foregroundStyle(buttonTextColor)

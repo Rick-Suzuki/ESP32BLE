@@ -1,240 +1,169 @@
 Read-only review complete. No files were changed, no app was run, and no backups or commits were created.
 
-1. Current ordinary display modes
+1. Show All construction
 
-The current enum has four cases:
+For ordinary text, buttonTitle currently returns:
 
-• .left: “Command”
-• .right: “Button”
-• .last: “Button Text” on ordinary screens
-• .both: legacy combined mode
+primaryDisplayText + one newline + effectiveAlternateDisplayText
 
-For ordinary screens, the normal cycle is:
+The code uses:
 
-Command -> Button -> Button Text -> Command
+displayText(from: entry.primaryDisplayText)
+displayText(from: alternateDisplayText)
 
-The toolbar calls displayMode.title(hasThreeFormEntries:), so the ordinary label is “Button Text”; the enum’s no-argument title for .last is “Btn Text” but is not the toolbar path.
+displayText expands escaped “\n” and “\t” sequences into actual line breaks and tabs.
 
-For an ordinary entry such as:
+Show All itself adds exactly one separator newline. It does not intentionally add a blank line.
 
-SEND::Button Text
-
-the modes currently behave as follows:
+Therefore, a blank line can come from the source strings themselves. For example:
 
 Command:
-• Uses the primary command text.
-• Applies keyboard-modifier formatting where applicable.
-• Example: ct:F1 may display as ⌃F1.
+get in/
+out of plane
 
-Button:
-• Uses the effective alternate display text as a whole.
-• Example: Button Text.
+Button text:
+sense
 
-Button Text:
-• Uses the final colon-separated component of the effective alternate text.
-• Example: English:日本語:かな displays かな.
-• If there is only one alternate component, that component is displayed.
+R1 + X
 
-The exact behavior can be affected by the entry’s special-content classification, so these descriptions apply to ordinary text entries.
+combined with the one separator newline produces at least these lines:
 
-2. Legacy .both mode
+get in/
+out of plane
+sense
 
-The existing .both mode is the closest current implementation to “Show All,” but it is not a new user-facing mode.
+R1 + X
 
-For ordinary text, buttonTitle returns:
+That is five visible line positions, including the blank line. If either source already has an additional leading or trailing newline, there can be more.
 
-primary text + newline + alternate text
+2. Confirmed truncation limit
 
-For example:
+The ordinary text renderer is MainScreenButtonLabelView.textLabel(title:).
 
-SEND
-Button Text
+It applies:
 
-For a multi-component entry, .both preserves the full primary and full alternate strings rather than selecting only the last colon component.
+• system bold font at boxFontSize
+• centered multiline alignment
+• lineLimit(4)
+• tail truncation
+• allowsTightening(true)
+• the current button text color
 
-However:
+The four-line limit is therefore sufficient to explain the reported result. The example needs at least five lines, so the final “R1 + X” line can be omitted or shown as a truncated “sense…” depending on the available layout and where SwiftUI decides to truncate.
 
-• .both is not included in the normal ordinary cycle.
-• next() from .both returns .left.
-• Persisted .both values are currently normalized to .right for both ordinary and three-form screens.
-• The toolbar title overload labels legacy .both as “Button” on ordinary screens and as “Button” on three-form screens.
-• The no-argument title property calls it “All,” but the active toolbar uses the screen-aware title overload.
+There is no Show All-specific line-count calculation. The combined string is created first and then passed through the same four-line text label.
 
-Therefore, simply exposing .both as “Show All” would change legacy normalization and could alter existing saved display-mode behavior.
+3. Which modes are affected
 
-3. Existing rendering of combined content
+The same textLabel function is used by ordinary text in:
 
-The current .both rendering already combines several types:
+• Command mode
+• Button mode
+• Button Text mode
+• Show All mode
+• legacy .both mode
 
-Ordinary text:
-• A multiline Text containing the command and alternate text.
-• It uses the normal font size, centered alignment, up to four lines, tightening and tail truncation.
+Therefore, a multiline Command, Button or Button Text value can also be limited to four lines.
 
-SF Symbols:
-• The command is shown together with the symbol content.
-• The symbol may include its subtitle or accompanying text.
+The difference is that Show All combines two independently multiline values, so it reaches the four-line limit much more easily.
 
-Emoji:
-• The command is shown together with the emoji and its accompanying subtitle text.
+Special-content paths do not all use this exact single Text label:
 
-Images:
-• The image remains the button background.
-• Command text and image foreground content are combined where available.
+• SF Symbol subtitles use textLabel and can inherit the four-line limit.
+• Emoji subtitles use textLabel and can inherit the four-line limit.
+• Image foreground text uses textLabel in relevant branches.
+• Automatic MIDI labels use a separate VStack with each component limited to one line.
+• Widgets use specialized views and header content; some header text uses textLabel, but live widget content has separate layout rules.
+• The legacy .both path currently shares the same combined branches as Show All.
 
-Automatic MIDI labels:
-• The command is combined with the automatic MIDI title, value and detail content.
+4. Button size and fitting
 
-Widgets:
-• Widget-specific header content can be combined with command text.
-• The widget itself still uses its specialized live rendering rather than a literal dump of every internal descriptor field.
-• The current widget path is therefore “combined widget presentation,” not necessarily every raw widget value.
+MainScreenButtonLabelView receives the actual buttonSize calculated by the grid.
 
-The existing .both behavior is consequently a useful foundation, but it does not literally display every underlying field for every content type.
+The content is placed inside a fixed button frame:
 
-4. Proposed Show All behavior
+• width: buttonSize.width
+• height: buttonSize.height
 
-The smallest implementation would add a separate .all or .showAll case and initially give it the current .both presentation semantics:
+The content also receives:
 
-• ordinary text: command plus full alternate text
-• SF Symbol: command plus symbol and subtitle
-• emoji: command plus emoji and subtitle
-• image: image plus command and foreground content
-• automatic MIDI: command plus generated MIDI label
-• widget: existing combined widget/header presentation
+• 8 points of vertical padding
+• horizontal padding of the greater of 8 points or 5 percent of button width
+• a maximum-width and maximum-height frame inside the button
 
-This would require adding the new case to:
+The grid calculates button dimensions from the available grid width and height, row and column counts, spacing, and any multi-cell span. Larger buttons therefore receive a larger frame, but the text renderer still has a hard four-line limit.
 
-• FunctionKeyDisplayMode persistence parsing
-• persisted-value output
-• toolbar title selection
-• display-mode cycling
-• normalization
-• buttonTitle
-• widget header selection
-• MainScreenButtonLabelView content switches
-• image, symbol, emoji and MIDI rendering switches where required
+The boxFontSize is passed into the text renderer, but there is no calculation that increases the allowed line count when buttonSize becomes larger. A large button can consequently have unused space while still truncating at line four.
 
-A new case is safer than repurposing .both because it preserves the meaning of existing persisted “both texts” values and avoids silently changing legacy modes.
+The current text label also does not use minimumScaleFactor. It allows tightening, but tightening only compresses glyph spacing; it does not remove the four-line cap.
 
-A more literal Show All mode would require a separate design. It would need to decide whether “all” includes:
+5. Smallest safe options
 
-• every colon-separated component separately
-• raw command syntax
-• image filenames
-• widget descriptor fields
-• MIDI command syntax in addition to the generated label
-• hidden metadata or only user-visible text
+Option A: Give Show All its own text-label path.
 
-That is a larger UI change and could become unreadable on small cells.
+For Show All only:
 
-5. Three-form language screens
+• allow more than four lines, or use an adaptive line limit
+• preserve the existing font, padding and alignment
+• retain truncation only when the actual button cannot contain the content
 
-The current language-screen predicate is hasThreeFormMainGridEntries. It is based on the presence of at least one qualifying language entry, not a strict whole-screen rule.
+This is the safest targeted change because Command, Button, Button Text and legacy .both remain unchanged.
 
-On those screens, the normal cycle remains:
+Option B: Use a larger fixed limit for Show All, such as six or eight lines.
 
-Command -> Button first -> Button second -> Command
+This is small and would handle the reported example, but very long content could still truncate and the limit would not be based on the actual button height.
 
-The .right and .last modes use the two language components where available. The existing code deliberately excludes .both from the normal cycle and normalizes .both to .right.
+Option C: Remove the fixed line limit for Show All and let the fixed button frame contain the text.
 
-Show All can remain an ordinary-screen feature by:
+This displays all lines when the available height permits, but on small buttons the text can become clipped or extend beyond the useful area unless a minimum scale, adaptive font size, or explicit clipping rule is also added.
 
-• adding .all to the ordinary cycle only
-• keeping the three-form cycle unchanged
-• normalizing .all to .right when a three-form screen is active
+Option D: Calculate an adaptive maximum line count from button height and boxFontSize.
 
-That preserves the current language-screen behavior. The alternative would be to make Show All available on language screens too, but that requires a product decision and would change the established three-form cycle.
+This is the most controlled approach. It could reserve space for padding and estimate how many lines fit, then use a bounded line limit and possibly a minimum scale factor. It is more code and should be tested with different fonts, devices and Dynamic Type settings.
 
-6. Persistence and legacy values
+The most conservative next step is Option A with a modest larger bounded limit or an adaptive limit only for Show All.
 
-Display modes are stored per selected screen in .main_screen_view_mode.cfg.
+6. Effect on special content and legacy .both
 
-The current behavior is:
+Changing the shared textLabel line limit would affect every path that calls it, including ordinary modes, symbol subtitles, emoji subtitles and image foreground text. It could also affect portions of widget header rendering.
 
-• Restore the value for the selected document.
-• Parse known strings such as “left cmd,” “right text,” “last text” and “both texts.”
-• Default to .right when no valid value exists.
-• Normalize the restored mode for the current screen.
-• Save again if normalization changes it.
+Because Show All and legacy .both currently share the same combined rendering branches, changing those branches together would affect legacy .both as well.
 
-Existing .both values are currently converted to .right. Introducing Show All requires a persistence decision:
+To limit the change to Show All, the implementation should either:
 
-Safest compatibility choice:
-• Add a new persisted value such as “show all.”
-• Keep existing “both texts” values normalized to .right.
-• Do not reinterpret old user settings.
+• add a Show All-specific text label helper; or
+• pass an explicit line-limit/fitting configuration into textLabel.
 
-Alternative migration choice:
-• Convert old “both texts” values to Show All.
-• This would change existing users’ restored display modes and should not be done without explicit intent.
+The automatic MIDI components and live widget layouts have separate constraints, so changing ordinary Show All text alone would not make those components unlimited.
 
-7. Layout risks
+7. Suggested focused tests
 
-The existing combined rendering is already constrained by the button cell:
+Large-button test:
 
-• ordinary combined text is limited to four lines
-• text can tighten and truncate
-• symbol and emoji subtitles have their own line limits
-• MIDI details are generally limited to one line
-• widgets use specialized layouts
-• images use background and foreground layering
+• Use the reported multiline command and button text.
+• Test Show All on a large multi-row or multi-column button.
+• Confirm all command lines, the separator, blank lines and button-text lines are visible.
 
-On small 1×1 cells and iPhones, Show All may:
+Large button without blank lines:
 
-• truncate long command and alternate text
-• make symbols or emoji consume most of the available height
-• reduce readability when command and content are stacked
-• hide MIDI details
-• make widget headers compete with live widget content
+• Use two command lines and two button-text lines with no empty line.
+• Confirm whether four lines fit exactly.
 
-The current .both implementation provides a useful baseline because it already uses the app’s existing fitting behavior, but it should be tested on the smallest button size and on both iPhones.
+Small-button test:
 
-8. Smallest safe options
+• Use the same content on a 1×1 button.
+• Confirm the label remains contained and readable, even if truncation is necessary.
 
-Option A: Add a new .all case that mirrors the existing .both rendering.
+Device test:
 
-Advantages:
-• Preserves legacy .both behavior and persistence.
-• Gives ordinary screens the requested cycle:
-Command -> Button -> Button Text -> Show All.
-• Leaves the three-form cycle unchanged.
-• Limits the first implementation to existing rendering paths.
+• Repeat on the iPad and both iPhones.
+• Test portrait and landscape where supported.
+• Test at the current, minimum and maximum button font sizes.
 
-Limitations:
-• “Show All” would mean combined user-facing content, not every raw internal field.
-• Existing .both switches must be copied or shared carefully so the new case is handled consistently.
+Regression test:
 
-Option B: Make .both the new Show All mode.
+• Verify Command, Button and Button Text retain their current behavior.
+• Verify SF Symbol, emoji, image, widget and automatic MIDI buttons.
+• Verify legacy .both values still normalize and render as before.
 
-Advantages:
-• Smaller enum change.
-• Reuses existing rendering.
-
-Risks:
-• Changes the meaning of persisted legacy values.
-• Changes current normalization behavior.
-• Could unexpectedly affect users with older “both texts” settings.
-• Makes backward compatibility less clear.
-
-Option C: Add a new literal-content renderer.
-
-Advantages:
-• Can define exactly what “all” means.
-
-Risks:
-• Larger change.
-• Requires new layout rules for widgets, images, MIDI and special content.
-• Higher risk of unreadable labels and unintended changes to existing rendering.
-
-Recommendation
-
-Use Option A: add a distinct .all or .showAll mode for ordinary screens, initially backed by the existing combined rendering behavior. Keep .both as a legacy compatibility case and continue normalizing it as today unless a separate migration decision is made.
-
-Before coding, the main design decision is whether Show All means:
-
-• command plus the normal full button content, which is the smallest safe interpretation; or
-• every raw field and every colon-separated component, which requires a new presentation design.
-
-A second decision is whether Show All should ever be available on three-form language screens. The safest initial behavior is to keep it ordinary-screen-only.
-
-No device or runtime validation was performed in this read-only review.
+Confirmed conclusion: the current four-line limit explains the reported large-button truncation. Hypothesis: the apparent blank line is likely present in one of the stored command or button-text strings, because Show All adds only one separator newline.
