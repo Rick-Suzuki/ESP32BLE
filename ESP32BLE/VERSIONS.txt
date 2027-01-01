@@ -1303,6 +1303,10 @@ show all now shows correct: ctl, cmd etc
 btm right btn text better, espsically iphones
 270101 Fri 1101
 
+V67.11
+ESP — SOFT EDITOR QUICK: NUMPAD KEYS
+ESP — NUMPAD QUICK PANEL REFINEMENTS
+270101 Fri 1238
 
 
 

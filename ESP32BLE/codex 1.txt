@@ -1,161 +1,39 @@
-Read-only review complete. No files were changed, no app was run, and no commits or backups were created.
-
-1. Relevant files and functions
-
-Main_ButtonBehavior.swift:
-
-• buttonTitle(for:defaultMIDIChannel:displayModeOverride:)
-• displayKeyboardModifierSymbols(in:)
-• isDisplayKeyboardKeyToken(_:)
-• mainGridButtonLabel(...)
-• widgetHeaderContent(for:)
-
-Main_ButtonLabelView.swift:
-
-• buttonContent
-• imageBackgroundForegroundContent()
-• symbolContent(...)
-• emojiContent(...)
-• automaticMIDILabelContent(...)
-
-2. Command mode path
-
-When displayMode is .left:
-
-mainGridButtonLabel computes:
-
-• leftTitle from entry.primaryDisplayText
-• displayText(from:) first expands escaped “\n” and “\t”
-• displayKeyboardModifierSymbols(in:) then formats keyboard modifiers
-
-buttonTitle also uses displayKeyboardModifierSymbols for the ordinary text title.
-
-The modifier formatter maps:
-
-• ct or ctl to ⌃
-• op to ⌥
-• sh to ⇧
-• cm to ⌘
-
-It splits the command on colons and combines pending modifier tokens with the next recognized keyboard key.
-
-For example:
-
-ct:op:F14
-
-becomes:
-
-⌃⌥F14
-
-For a multi-part command such as:
-
-cm:F16:.SP
-
-the current parser combines cm with F16 and leaves the later component intact:
-
-⌘F16:.SP
-
-The formatter recognizes F keys, named keys such as SP, ESC, RET and TAB, dotted variants such as .SP and .ESC, several special command tokens, and any single-character token.
-
-3. Show All path
-
-For .all, buttonTitle currently returns:
-
-displayText(primaryDisplayText) + newline + displayText(alternateDisplayText)
-
-It does not call displayKeyboardModifierSymbols.
-
-mainGridButtonLabel also currently assigns leftTitle as:
-
-• formatted primary text only for .left
-• raw displayText(primaryDisplayText) for every other mode, including .all
-
-For ordinary text, MainScreenButtonLabelView falls through to:
-
-textLabel(title: title)
-
-Therefore Show All receives the raw combined title. A command such as:
-
-ct:op:F14
-
-appears as:
-
-ct:op:F14
-
-above the button content.
-
-For SF Symbols, emoji, images and automatic MIDI labels, the combined .all branches use leftTitle for the command portion. Since leftTitle is also raw in .all, those branches likewise show the unformatted command.
-
-Widget headers have a separate issue: widgetHeaderContent(for:) creates completeCommand directly from displayText(entry.primaryDisplayText). Its .all branch combines that raw command with the configured widget header.
-
-4. Why Command and Show All differ
-
-Command mode explicitly invokes displayKeyboardModifierSymbols in both:
-
-• buttonTitle
-• mainGridButtonLabel.leftTitle
-
-Show All currently invokes it nowhere for the command portion. Its combined text and leftTitle are built from displayText only.
-
-This is confirmed code behavior, not a device-specific rendering issue.
-
-5. Side effects of reusing Command formatting
-
-The formatter is designed as a heuristic keyboard-command formatter rather than a command-type-validated parser.
-
-It is safe for ordinary keyboard shortcuts such as:
-
-ct:op:F14
-cm:F16:.SP
-sh:A
-
-However, it could alter a non-keyboard command if its colon-separated text happens to match the formatter’s tokens. For example:
-
-cm:A
-
-would become:
-
-⌘A
-
-even if the entry was not intended to represent a keyboard shortcut.
-
-Tokens that are not followed by a recognized key are preserved. For example:
-
-cm:parking:brake
-
-should remain unchanged because parking is not a recognized key token.
-
-The formatter also formats only a modifier followed by the next recognized key. It does not reinterpret every later component as part of the same shortcut. Thus cm:F16:.SP becomes ⌘F16:.SP rather than combining the modifier with .SP as a second action.
-
-The same heuristic is already used by Command mode, so applying it to Show All would extend an existing behavior rather than introduce a new formatting algorithm. It would nevertheless affect any non-keyboard command displayed in Show All if it matches the same token pattern.
-
-6. Small focused recommendation
-
-Use the existing formatter for the command portion of Show All only, while leaving legacy .both unchanged.
-
-A focused implementation would:
-
-• format the primary command in mainGridButtonLabel when displayMode is .all
-• format the primary command in buttonTitle for .all before concatenating it with the normal button content
-• use the same formatted command for .all widget headers
-• keep .left behavior unchanged
-• keep .right, .last and legacy .both unchanged
-
-Conceptually:
-
-• .left: formatted command, as today
-• .all: formatted command plus normal button content
-• .both: preserve its current raw legacy behavior
-
-This would make:
-
-ct:op:F14::Reload
-
-display approximately as:
-
-⌃⌥F14
-Reload
-
-and would make the same formatted command appear above SF Symbols, emoji, images, MIDI labels and widget content where those .all branches use the command portion.
-
-A small additional design decision is whether Show All should format only commands that pass an explicit keyboard-command predicate, or reuse the current formatter unconditionally for the command portion. Reusing the current formatter is the smallest and most consistent change, but it retains the existing heuristic side effect for command-like text that is not actually a keyboard shortcut.
+Implemented the Numpad Keys Quick item.
+
+Changes in Main_Screen.swift:
+
+• Added Numpad Keys immediately after Midi CC and before Time.
+• Added a dedicated Numpad Keys submenu inside Quick.
+• Added keypad choices:
+kp0 through kp9
+kp.
+kp+
+kp-
+kp/
+kp*
+kpe
+• Added selectable Control, Option, Shift and Command modifiers.
+• Multiple modifiers are supported in the existing order.
+
+Inserted syntax examples:
+
+• kp7
+• kp.
+• kpe
+• ctl:kp7
+• ctl:op:kp7
+• sh:cm:kp+
+
+The submenu inserts through the existing editor selection and insertion path. It does not add permanent editor buttons or alter saved screens directly.
+
+The colon-separated syntax is parsed into separate command tokens by the existing action parser. Mac output converts keypad tokens to distinct KEY:KP... messages, while the ESP32-S3 path receives the bare kp tokens and emits distinct USB keypad keys.
+
+Validation:
+
+• Xcode source diagnostics: no issues.
+• Project build: successful.
+• No app, firmware or device runtime test was performed.
+• No commits or backups were created.
+• Existing unrelated working-tree changes were preserved.
+
+Device testing remains needed for each output mode, especially combinations such as ctl:op:kp7 and cm:sh:kpe.

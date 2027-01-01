@@ -7342,6 +7342,25 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                         onTimeCommandSelected: insertSoftEditorTimeCommand,
                         onMIDINoteInsert: insertSoftEditorMIDINoteCommand,
                         onMIDIControlChangeInsert: insertSoftEditorMIDIControlChangeCommand,
+                        onNumpadKeyInsert: { command in
+                            _ = insertSoftEditorAccessoryText(command)
+                        },
+                        onNumpadModifierToggle: { symbol in
+                            switch smartPasteTarget.editor {
+                            case .command:
+                                toggleSmartModifierPrefix(symbol)
+                            case .button:
+                                toggleSmartButtonModifierPrefix(symbol)
+                            }
+                        },
+                        onNumpadColonInsert: {
+                            switch smartPasteTarget.editor {
+                            case .command:
+                                insertSmartActionTextAtSelection(":")
+                            case .button:
+                                insertSmartPreviewTextAtSelection(":")
+                            }
+                        },
                         onDescriptionSelected: { smartCommandDescription = $0 },
                         onClose: { isSoftEditorAccessoryPaletteVisible = false },
                         bottomHeightAdjustment: isPad ? 0 : SoftEditorAccessoryConfiguration.iPhoneToolsHelperBottomHeightAdjustment
@@ -7396,6 +7415,25 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                         onTimeCommandSelected: insertSoftEditorTimeCommand,
                         onMIDINoteInsert: insertSoftEditorMIDINoteCommand,
                         onMIDIControlChangeInsert: insertSoftEditorMIDIControlChangeCommand,
+                        onNumpadKeyInsert: { command in
+                            _ = insertSoftEditorAccessoryText(command)
+                        },
+                        onNumpadModifierToggle: { symbol in
+                            switch smartPasteTarget.editor {
+                            case .command:
+                                toggleSmartModifierPrefix(symbol)
+                            case .button:
+                                toggleSmartButtonModifierPrefix(symbol)
+                            }
+                        },
+                        onNumpadColonInsert: {
+                            switch smartPasteTarget.editor {
+                            case .command:
+                                insertSmartActionTextAtSelection(":")
+                            case .button:
+                                insertSmartPreviewTextAtSelection(":")
+                            }
+                        },
                         onDescriptionSelected: { smartCommandDescription = $0 },
                         onClose: { isSoftEditorAccessoryPaletteVisible = false },
                         bottomHeightAdjustment: isPad ? 0 : SoftEditorAccessoryConfiguration.iPhoneToolsHelperBottomHeightAdjustment
@@ -8481,13 +8519,13 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 private enum SoftEditorAccessoryConfiguration {
     static let permanentOrder: [SoftEditorAccessoryAction] = [
         .filesAudio, .filesImage, .filesPDF, .filesTextMarkdown,
-        .midiNote, .midiCC, .time
+        .midiNote, .midiCC, .numpadKeys, .time
     ]
 
     static let labels: [SoftEditorAccessoryAction: String] = [
         .filesAudio: "Files: Audio", .filesImage: "Files: Image",
         .filesPDF: "Files: PDF", .filesTextMarkdown: "Files: Txt/MD",
-        .midiNote: "Midi Note", .midiCC: "Midi CC", .time: "Time",
+        .midiNote: "Midi Note", .midiCC: "Midi CC", .numpadKeys: "Numpad Keys", .time: "Time",
         .files: "Files", .wait: "Wait", .more: "More"
     ]
 
@@ -8495,6 +8533,7 @@ private enum SoftEditorAccessoryConfiguration {
         .filesAudio: "folder", .filesImage: "folder",
         .filesPDF: "folder", .filesTextMarkdown: "folder",
         .midiNote: "music.note", .midiCC: "slider.horizontal.3",
+        .numpadKeys: "number.square",
         .time: "clock", .files: "folder", .wait: "hourglass", .more: "list.bullet"
     ]
 
@@ -8574,6 +8613,12 @@ Controllers are numeric 0...127 or supported named abbreviations. Start and End 
 
 **Toggle:** `.cc <controller> <start> <end> [channel] toggle` — `.cc mod 100 0 1 toggle` alternates Start and End. Thus `.cc 1 100 1 hold` means controller 1, Start 100, End 1, default channel. MIDI requires Mac output and ESP Mac Helper.
 """
+        case .numpadKeys:
+            return """
+**Numpad Keys**
+
+Choose a keypad digit, decimal point, arithmetic operator, or keypad Enter. Optional Control, Option, Shift and Command modifiers are combined in the existing colon-separated syntax, for example `ctl:op:kp7`.
+"""
         case .time:
             return timeDescription
         case .files, .wait, .more:
@@ -8583,11 +8628,11 @@ Controllers are numeric 0...127 or supported named abbreviations. Start and End 
 
     static let compactVisible: Set<SoftEditorAccessoryAction> = [
         .filesAudio, .filesImage, .filesPDF, .filesTextMarkdown,
-        .midiNote, .midiCC, .time
+        .midiNote, .midiCC, .numpadKeys, .time
     ]
     static let expandedVisible: Set<SoftEditorAccessoryAction> = [
         .filesAudio, .filesImage, .filesPDF, .filesTextMarkdown,
-        .midiNote, .midiCC, .time
+        .midiNote, .midiCC, .numpadKeys, .time
     ]
 
     // MARK: - BM:🅱️ add your comments here
@@ -8627,7 +8672,7 @@ Controllers are numeric 0...127 or supported named abbreviations. Start and End 
         case .wait:
             guard let text = insertionTemplates[action] else { return nil }
             return .insertText(text)
-        case .midiNote, .midiCC:
+        case .midiNote, .midiCC, .numpadKeys:
             return nil
         case .time:
             return .revealTable(timeDateTableRoute)
@@ -8716,7 +8761,7 @@ private struct SoftEditorAccessoryBounds: PreferenceKey {
 
 private enum SoftEditorAccessoryAction: String, CaseIterable, Identifiable {
     case filesAudio, filesImage, filesPDF, filesTextMarkdown
-    case midiNote, midiCC, time, files, wait, more
+    case midiNote, midiCC, numpadKeys, time, files, wait, more
     var id: String { rawValue }
 
     var title: String {
@@ -8737,7 +8782,7 @@ private enum SoftEditorAccessoryAction: String, CaseIterable, Identifiable {
             return "pdfs"
         case .filesTextMarkdown:
             return "markdown"
-        case .midiNote, .midiCC, .time, .files, .wait, .more:
+        case .midiNote, .midiCC, .numpadKeys, .time, .files, .wait, .more:
             return nil
         }
     }
@@ -8754,7 +8799,7 @@ private enum SoftEditorMIDISelector {
         case .midiCC:
             self = .controlChange
         case .filesAudio, .filesImage, .filesPDF, .filesTextMarkdown,
-             .time, .files, .wait, .more:
+             .numpadKeys, .time, .files, .wait, .more:
             return nil
         }
     }
@@ -9979,7 +10024,7 @@ private struct SoftEditorAccessoryBar: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Command tools: Files, Midi Note, Midi CC, Time")
+        .accessibilityLabel("Command tools: Files, Midi Note, Midi CC, Numpad Keys, Time")
         .foregroundStyle(.white)
         .background(Color(white: 0.16), in: .rect(cornerRadius: 8))
     }
@@ -10022,6 +10067,9 @@ private struct SoftEditorAccessoryPalette: View {
     let onTimeCommandSelected: (String, SoftEditorAccessoryInsertionContext) -> Bool
     let onMIDINoteInsert: (String) -> Void
     let onMIDIControlChangeInsert: (String) -> Void
+    let onNumpadKeyInsert: (String) -> Void
+    let onNumpadModifierToggle: (String) -> Void
+    let onNumpadColonInsert: () -> Void
     let onDescriptionSelected: (String) -> Void
     let onClose: () -> Void
     let bottomHeightAdjustment: CGFloat
@@ -10035,6 +10083,7 @@ private struct SoftEditorAccessoryPalette: View {
     @State private var showTimeMenu = false
     @State private var timeInsertionContext: SoftEditorAccessoryInsertionContext?
     @State private var midiSelector: SoftEditorMIDISelector?
+    @State private var showNumpadMenu = false
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -10057,6 +10106,8 @@ private struct SoftEditorAccessoryPalette: View {
                                     showTimeMenu = true
                                 } else if let selector = SoftEditorMIDISelector(action: action) {
                                     midiSelector = selector
+                                } else if action == .numpadKeys {
+                                    showNumpadMenu = true
                                 } else {
                                     onAction(action)
                                 }
@@ -10126,6 +10177,19 @@ private struct SoftEditorAccessoryPalette: View {
             }
 
             midiSelectorView
+
+            if showNumpadMenu {
+                SoftEditorNumpadMenu(
+                    onInsert: onNumpadKeyInsert,
+                    onModifierToggle: onNumpadModifierToggle,
+                    onColonInsert: onNumpadColonInsert,
+                    onClose: { showNumpadMenu = false }
+                )
+                .frame(width: filesPanelWidth, height: SoftEditorAccessoryConfiguration.filesMenuHeight)
+                .contentShape(Rectangle())
+                .allowsHitTesting(true)
+                .zIndex(600)
+            }
         }
         .buttonStyle(.plain)
         .frame(minHeight: bottomHeightAdjustment, maxHeight: .infinity, alignment: .top)
@@ -10177,6 +10241,126 @@ private struct SoftEditorAccessoryPalette: View {
         }
     }
 
+}
+
+// MARK: - BM:🅱️ Numpad Keys Quick menu
+private enum SoftEditorNumpadModifier: String, CaseIterable, Identifiable {
+    case control = "ctl:"
+    case option = "op:"
+    case shift = "sh:"
+    case command = "cm:"
+
+    var id: String { rawValue }
+
+    var symbol: String {
+        switch self {
+        case .control: "⌃"
+        case .option: "⌥"
+        case .shift: "⇧"
+        case .command: "⌘"
+        }
+    }
+}
+
+private struct SoftEditorNumpadMenu: View {
+    let onInsert: (String) -> Void
+    let onModifierToggle: (String) -> Void
+    let onColonInsert: () -> Void
+    let onClose: () -> Void
+    private let keyColumns = Array(repeating: GridItem(.flexible(), spacing: 3), count: 4)
+    private let keyDefinitions: [(title: String?, systemImageName: String?, token: String, color: Color)] = [
+        ("7", nil, "kp7", .yellow), ("8", nil, "kp8", .yellow), ("9", nil, "kp9", .yellow), ("−", nil, "kp-", .green),
+        ("4", nil, "kp4", .yellow), ("5", nil, "kp5", .yellow), ("6", nil, "kp6", .yellow), ("+", nil, "kp+", .green),
+        ("1", nil, "kp1", .yellow), ("2", nil, "kp2", .yellow), ("3", nil, "kp3", .yellow), ("/", nil, "kp/", .green),
+        ("*", nil, "kp*", .green), ("0", nil, "kp0", .yellow), (".", nil, "kp.", .green),
+        (nil, "return", "kpe", .orange)
+    ]
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack {
+                Button(action: onClose) {
+                    Image(systemName: "house")
+                        .frame(width: 44, height: 44)
+                        .foregroundStyle(.cyan)
+                }
+                .accessibilityLabel("Back to Quick")
+
+                Spacer(minLength: 0)
+                Text("Numpad")
+                    .foregroundStyle(.cyan)
+                Spacer(minLength: 0)
+                Color.clear.frame(width: 44, height: 44)
+            }
+
+            HStack(spacing: 3) {
+                ForEach(SoftEditorNumpadModifier.allCases) { modifier in
+                    Button {
+                        onModifierToggle(modifier.symbol)
+                    } label: {
+                        Text(modifier.symbol)
+                            .font(.title2.weight(.bold))
+                            .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
+                            .foregroundStyle(.white)
+                            .background(Color(white: 0.22))
+                            .clipShape(.rect(cornerRadius: 8))
+                    }
+                    .accessibilityLabel("\(modifier.symbol) modifier")
+                }
+
+                Button {
+                    onColonInsert()
+                } label: {
+                    Text(":")
+                        .font(.title2.weight(.bold))
+                        .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
+                        .foregroundStyle(.white)
+                        .background(Color(white: 0.22))
+                        .clipShape(.rect(cornerRadius: 8))
+                }
+                .accessibilityLabel("Colon")
+            }
+
+            Spacer(minLength: 0)
+
+            LazyVGrid(columns: keyColumns, spacing: 3) {
+                ForEach(Array(keyDefinitions.enumerated()), id: \.offset) { _, key in
+                    Button {
+                        onInsert(key.token)
+                    } label: {
+                        Group {
+                            if let systemImageName = key.systemImageName {
+                                Image(systemName: systemImageName)
+                            } else if let title = key.title {
+                                Text(title)
+                            }
+                        }
+                        .font(.title2.monospaced().weight(.bold))
+                        .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
+                        .foregroundStyle(key.color)
+                        .background(Color(white: 0.22))
+                        .clipShape(.rect(cornerRadius: 8))
+                    }
+                    .accessibilityLabel(key.token == "kpe" ? "Numpad Enter" : key.token)
+                }
+            }
+
+            Spacer(minLength: 0)
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 4)
+        .padding(.bottom, 8)
+        .foregroundStyle(.white)
+        .background(Color(white: 0.12))
+        .overlay {
+            Rectangle().stroke(
+                SoftEditorAccessoryConfiguration.compactLauncherBorderColor,
+                lineWidth: SoftEditorAccessoryConfiguration.toolsHelperBorderWidth
+            )
+        }
+        .contentShape(Rectangle())
+        .allowsHitTesting(true)
+    }
 }
 
 // MARK: - BM:🅱️ SoftEditor Accessory Time Menu
