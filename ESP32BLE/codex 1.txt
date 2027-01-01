@@ -1,171 +1,57 @@
-Read-only findings
+Implemented the focused optimization.
 
-No files were modified, and the app was not run or built.
+Changed:
 
-1. Why the main Quick menu fills the iPhone height
+• Main_Screen.swift
+   • Computes hasThreeFormMainGridEntries once at mainGridSection construction.
+   • Uses the original functionKeys-based predicate, not practiceShuffledFunctionKeys.
+   • Passes the result into MainScreenGridSection and each button-label call.
 
-In Main_Screen.swift, softEditorAccessoryOverlay calculates:
+• Main_GridSection.swift
+   • Threads the computed Boolean through all four button-label construction paths.
 
-• pickerHeight from the keypad region to the visible keyboard-safe bottom.
-• toolsHelperHeight as pickerHeight plus the iPhone-only 16-point and 4-point adjustments.
+• Main_ButtonBehavior.swift
+   • buttonTitle(...) now receives the computed result.
+   • mainGridButtonLabel(...) passes that result to buttonTitle and MainScreenButtonLabelView.
+   • Removed repeated grid-label calls to hasThreeFormMainGridEntries.
 
-The main SoftEditorAccessoryPalette is then given:
+Unchanged:
 
-• width: pickerWidth
-• height: toolsHelperHeight
+• The predicate’s implementation and eligibility rules.
+• Toolbar display-mode checks.
+• Display-mode cycling and normalization.
+• Practice menu and speech behavior.
+• Movement, persistence, undo/redo, animations and popup positioning.
+• Existing temporary movement diagnostics and AnyView boundaries.
+• Other working-tree changes.
 
-Inside SoftEditorAccessoryPalette, the main Quick list uses a ScrollView and the palette has:
+Remaining callers of hasThreeFormMainGridEntries are intentionally unchanged:
 
-.frame(minHeight: bottomHeightAdjustment, maxHeight: .infinity, alignment: .top)
+• Main_ModePersistence.advanceDisplayMode()
+• Main_ModePersistence.normalizeDisplayModeForCurrentScreen()
+• Main_Screen toolbar construction
 
-Therefore, the main Quick menu receives and uses the full outer height.
+Those remain current-screen checks as requested.
 
-2. Why the submenus stop early
+Validation:
 
-The submenu overlays do not use toolsHelperHeight. They all use the fixed:
+• Xcode project build completed successfully.
+• git diff --check reported no whitespace errors.
+• Source search confirms the grid label path now uses the passed value rather than rescanning for each label.
 
-SoftEditorAccessoryConfiguration.filesMenuHeight = 340
+The value is recomputed whenever mainGridSection is rebuilt, so edits, imports, screen switches, undo/redo and other existing grid-invalidating state changes obtain the current result. No persistent cache or manual invalidation path was introduced.
 
-This applies to:
+Limitations:
 
-• SoftEditorAccessoryFilesMenu
-• SoftEditorAccessoryTimeMenu
-• SoftEditorMIDINoteMenu
-• SoftEditorMIDIControlChangeMenu
-• SoftEditorNumpadMenu
+• I did not run the app or device tests.
+• Toolbar and display-mode persistence callers still evaluate the original predicate independently.
+• A device comparison is still needed to measure movement impact.
 
-The relevant overlay code is in SoftEditorAccessoryPalette around lines 10129–10238.
+Suggested test:
 
-Files, Time and Numpad use:
-
-.frame(width: filesPanelWidth, height: filesMenuHeight)
-
-MIDI Note and MIDI CC use:
-
-.frame(
-maxWidth: .infinity,
-
-minHeight: filesMenuHeight,
-
-maxHeight: filesMenuHeight
-
-)
-
-If the iPhone Quick palette is taller than 340 points, the submenu occupies only the upper 340 points, leaving unused space below it inside the surrounding palette. This is the shared primary cause.
-
-3. Differences between submenu implementations
-
-The parent height restriction is shared, but the child layouts differ.
-
-Files:
-• Header with Home and optional Back control.
-• ScrollView for categories or file choices.
-• Rows have minimum heights of 44 or 48 points.
-• No explicit internal max-height frame.
-
-Time:
-• Header with Home and optional Back control.
-• ScrollView containing time commands or cities.
-• Rows have minimum heights of 48 points.
-• No explicit internal max-height frame.
-
-MIDI Note:
-• GeometryReader.
-• Header.
-• ScrollView for note, octave, velocity, channel and toggle controls.
-• Bottom action buttons.
-• Its internal selector content already uses maxHeight: .infinity, but the parent clamps it to 340 points.
-
-MIDI CC:
-• Same broad structure as MIDI Note.
-• GeometryReader, header, ScrollView, controls and action buttons.
-• Also internally supports maxHeight: .infinity, but its parent is clamped to 340 points.
-
-Numpad:
-• Header with Home.
-• Modifier and colon row.
-• Fixed-height 50-point keys in a LazyVGrid.
-• Spacer elements above and below the keypad.
-• Its buttons do not stretch vertically, but the entire panel is limited to 340 points.
-
-The parallel SoftEditorAccessoryBar path also uses filesMenuHeight for its Files, Time and MIDI overlays. The currently visible Quick palette path is SoftEditorAccessoryPalette, but both implementations contain the same fixed-height assumption.
-
-4. Why the main menu and submenu behave differently
-
-The main menu’s outer frame is dynamically sized from toolsHelperHeight.
-
-The submenu overlays are children of that dynamically sized palette, but each child is explicitly assigned the independent fixed height of 340 points. SwiftUI does not automatically make those overlays inherit the parent’s full height because the explicit child frame takes precedence.
-
-This is confirmed by the current code. The exact visual result on a particular iPhone depends on the calculated pickerHeight, but the screenshot is consistent with toolsHelperHeight being greater than 340.
-
-5. Focused recommendation
-
-The smallest controlled fix is to introduce a submenu height supplied by the owning palette rather than changing the global filesMenuHeight constant.
-
-For the anchored iPhone path:
-
-• Use toolsHelperHeight for all submenu overlays.
-• Keep the existing width.
-• Keep all ScrollViews and Home controls unchanged.
-• Do not change individual row or keypad heights.
-
-For the fallback path:
-
-• Use fallbackHeight on iPhone, because that is the available fallback panel height.
-
-For iPad:
-
-• Continue passing filesMenuHeight, preserving the current 340-point iPad behavior.
-
-Conceptually, SoftEditorAccessoryPalette would receive a submenuHeight value and use it for:
-
-• Files
-• Time
-• MIDI Note
-• MIDI CC
-• Numpad
-
-The iPad call would pass 340 points, while the iPhone anchored call would pass toolsHelperHeight.
-
-If Files or Time still do not visually occupy the expanded frame after that change, their root VStack can additionally receive:
-
-.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-
-That would allow their ScrollViews to consume the available panel height without stretching individual rows.
-
-6. Scrolling and Home controls
-
-The existing submenu ScrollViews should continue to scroll after the panel grows:
-
-• Files scrolls file categories or file entries.
-• Time scrolls commands or cities.
-• MIDI Note and MIDI CC scroll their central controls while retaining bottom action buttons.
-• Numpad does not need scrolling for its current fixed keypad, and its fixed-size keys should remain fixed.
-
-The Home controls are in each submenu header and would remain at the top. Increasing the panel frame does not remove or reposition them.
-
-7. iPad preservation
-
-Changing filesMenuHeight globally would affect iPad and is not recommended.
-
-The safer approach is to pass a device-specific available height:
-
-• iPhone: calculated toolsHelperHeight or fallbackHeight.
-• iPad: existing filesMenuHeight of 340.
-
-This keeps the iPad layout and behavior unchanged while allowing the iPhone submenu to match the already-expanded Quick palette.
-
-8. Limitations
-
-The source confirms the fixed 340-point cap and the dynamic outer palette height. It does not provide the exact runtime dimensions from the screenshot, so the amount of unused space cannot be calculated without device geometry.
-
-No evidence indicates that the individual Files, Time, MIDI or Numpad controls are independently responsible for the common short panel. Their internal content behavior differs, so each should still be checked after the shared height boundary is corrected.
-
-Recommended device checks:
-
-1. On an iPhone, open Quick and confirm the main menu still fills the available panel.
-2. Open Files: Audio, Image, PDF and Txt/MD; confirm the panel reaches the same bottom edge as Quick and the lists scroll.
-3. Open Midi Note and Midi CC; confirm the header, controls and bottom action buttons remain accessible.
-4. Open Time and verify both the command list and city list use the expanded panel.
-5. Open Numpad and verify Home remains usable and the keypad buttons retain their current size.
-6. Repeat the same submenu checks on iPad to confirm its existing 340-point layout is unchanged.
+1. On the same iPad mini, move one button on the simple screen and record the existing diagnostics.
+2. Repeat the identical move on the complex screen.
+3. Confirm ordinary screens retain their existing four-mode cycle.
+4. Confirm a two-form entry screen still uses the ordinary behavior.
+5. Confirm a three-form entry screen still cycles Command, Button first and Button second.
+6. Switch screens, edit content, undo/redo and import content, then verify the displayed labels and mode cycle reflect the current screen.

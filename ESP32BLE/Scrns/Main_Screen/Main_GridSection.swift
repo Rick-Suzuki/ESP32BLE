@@ -111,6 +111,7 @@ struct MainScreenGridSection<ButtonLabel: View>: View {
     let renderedButtonFrameRefreshToken: Int
     let movementAnimationMapping: [Int: Int]?
     let movementAnimationToken: UUID
+    let hasThreeFormEntries: Bool
     let bleSendEnabled: Bool
     let onButtonClick: (FunctionKeyEntry, Int) -> Void
     let onPracticeCardTap: (FunctionKeyEntry, Int) -> Void
@@ -132,7 +133,7 @@ struct MainScreenGridSection<ButtonLabel: View>: View {
     let onSimpleOrdinarySoundSingleTap: (FunctionKeyEntry, Int) -> Void
     let onSimpleOrdinarySoundDoubleTap: (FunctionKeyEntry, Int) -> Void
     let onBeginSlotEditing: (Int) -> Void
-    let buttonLabel: (FunctionKeyEntry, Int, CGFloat, CGSize) -> ButtonLabel
+    let buttonLabel: (FunctionKeyEntry, Int, CGFloat, CGSize, Bool) -> ButtonLabel
     let dragGesture: (FunctionKeyEntry, Int, GridDimensions) -> AnyGesture<DragGesture.Value>
     let onRenderedButtonFrame: (Int, CGRect, GridDimensions) -> Void
     let onRenderedGridFrame: (CGRect) -> Void
@@ -451,7 +452,7 @@ struct MainScreenGridSection<ButtonLabel: View>: View {
         gridDimensions: GridDimensions
     ) -> some View {
         if !isGridEditModeEnabled && isSimpleOrdinarySoundEntry(entry) {
-            buttonLabel(entry, index, buttonHeight, buttonSize)
+            buttonLabel(entry, index, buttonHeight, buttonSize, hasThreeFormEntries)
                 .contentShape(Rectangle())
                 .gesture(
                     TapGesture(count: 2)
@@ -479,7 +480,7 @@ struct MainScreenGridSection<ButtonLabel: View>: View {
                         }
                 )
         } else if !isGridEditModeEnabled && isInteractiveWidgetEntry(entry) {
-            buttonLabel(entry, index, buttonHeight, buttonSize)
+            buttonLabel(entry, index, buttonHeight, buttonSize, hasThreeFormEntries)
                 .contentShape(Rectangle())
                 .simultaneousGesture(
                     TapGesture().onEnded {
@@ -504,7 +505,7 @@ struct MainScreenGridSection<ButtonLabel: View>: View {
                 onTogglePress: onMIDITogglePress,
                 onUnavailableMIDIOutputAttempt: onMIDIOutputUnavailableAttempt
             ) {
-                buttonLabel(entry, index, buttonHeight, buttonSize)
+                buttonLabel(entry, index, buttonHeight, buttonSize, hasThreeFormEntries)
             }
         } else {
             editingGestures(
@@ -529,7 +530,7 @@ struct MainScreenGridSection<ButtonLabel: View>: View {
                     onAcceptedOrdinaryButtonTap(entry)
                     sendLine(entry, index)
                 } label: {
-                    buttonLabel(entry, index, buttonHeight, buttonSize)
+                    buttonLabel(entry, index, buttonHeight, buttonSize, hasThreeFormEntries)
                 }
                 .contentShape(Rectangle()),
                 isEnabled: midiControlChangeOneShot(entry) &&

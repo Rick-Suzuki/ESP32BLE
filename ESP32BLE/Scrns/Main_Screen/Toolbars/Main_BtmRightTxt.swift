@@ -100,11 +100,11 @@ enum FunctionKeyDisplayMode: CaseIterable, Equatable {
 
         switch self {
         case .left:
-            return isPad ? "command" : "cmd"
+            return "cmd"
         case .right:
-            return "Button first"
+            return "btn 1st"
         case .last:
-            return "Button second"
+            return "btn 2nd"
         case .both:
             return "Button"
         case .all:

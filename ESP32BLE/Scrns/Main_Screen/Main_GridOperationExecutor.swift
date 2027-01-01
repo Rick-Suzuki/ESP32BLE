@@ -1,4 +1,153 @@
 import Foundation
+import os
+
+// MARK: - BM:🅱️ Temporary edit-movement timing diagnostics
+struct MainGridEditTimingRequest {
+    let movementID: UInt64
+    let operation: String
+    let sourceIndex: Int
+    let destinationIndex: Int
+    let releaseStartedAt: TimeInterval
+    let gestureStartedAt: TimeInterval?
+    let gridColumns: Int
+    let gridRows: Int
+    let visibleSlotCount: Int
+    let popupWasOpen: Bool
+    let frameRefreshTokenBefore: Int
+}
+
+enum MainGridEditTiming {
+    // MARK: - BM:🅱️ Temporary Instruments signposts for edit-movement profiling
+    private static let signpostLog = OSLog(
+        subsystem: Bundle.main.bundleIdentifier ?? "ESP32BLE",
+        category: "MainGridEdit"
+    )
+
+    static func now() -> TimeInterval {
+        ProcessInfo.processInfo.systemUptime
+    }
+
+    private static func signpostID(for request: MainGridEditTimingRequest) -> OSSignpostID {
+        OSSignpostID(request.movementID)
+    }
+
+    static func begin(_ request: MainGridEditTimingRequest) {
+        os_signpost(
+            .begin,
+            log: signpostLog,
+            name: "GridMoveAfterRelease",
+            signpostID: signpostID(for: request),
+            "operation=%{public}s source=%{public}d destination=%{public}d columns=%{public}d rows=%{public}d visibleSlots=%{public}d popupOpen=%{public}s refreshTokenBefore=%{public}d",
+            request.operation,
+            request.sourceIndex,
+            request.destinationIndex,
+            request.gridColumns,
+            request.gridRows,
+            request.visibleSlotCount,
+            request.popupWasOpen ? "true" : "false",
+            request.frameRefreshTokenBefore
+        )
+    }
+
+    static func emitGestureStart(
+        sourceIndex: Int,
+        gridDimensions: GridDimensions,
+        visibleSlotCount: Int
+    ) {
+        let eventID = OSSignpostID(log: signpostLog)
+        os_signpost(
+            .event,
+            log: signpostLog,
+            name: "GridDragGestureStart",
+            signpostID: eventID,
+            "source=%{public}d columns=%{public}d rows=%{public}d visibleSlots=%{public}d",
+            sourceIndex,
+            gridDimensions.columns,
+            gridDimensions.rows,
+            visibleSlotCount
+        )
+        print(
+            "🐞 edit-move gesture-start source=\(sourceIndex) columns=\(gridDimensions.columns) " +
+            "rows=\(gridDimensions.rows) visibleSlots=\(visibleSlotCount)"
+        )
+    }
+
+    static func emit(
+        _ request: MainGridEditTimingRequest,
+        phase: String,
+        startedAt: TimeInterval,
+        detail: String? = nil
+    ) {
+        let releaseElapsedMilliseconds = (now() - request.releaseStartedAt) * 1_000
+        let phaseElapsedMilliseconds = (now() - startedAt) * 1_000
+        let detailText = detail.map { " \($0)" } ?? ""
+        os_signpost(
+            .event,
+            log: signpostLog,
+            name: "GridMovePhase",
+            signpostID: signpostID(for: request),
+            "phase=%{public}s releaseElapsedMs=%{public}.1f phaseElapsedMs=%{public}.1f",
+            phase,
+            releaseElapsedMilliseconds,
+            phaseElapsedMilliseconds
+        )
+        print(
+            "🐞 edit-move id=\(request.movementID) operation=\(request.operation) phase=\(phase) " +
+            "source=\(request.sourceIndex) destination=\(request.destinationIndex) " +
+            "releaseElapsedMs=\(String(format: "%.1f", releaseElapsedMilliseconds)) " +
+            "phaseElapsedMs=\(String(format: "%.1f", phaseElapsedMilliseconds))\(detailText)"
+        )
+    }
+
+    static func emitGestureDuration(_ request: MainGridEditTimingRequest) {
+        guard let gestureStartedAt = request.gestureStartedAt else {
+            return
+        }
+
+        let gestureElapsedMilliseconds = (request.releaseStartedAt - gestureStartedAt) * 1_000
+        print(
+            "🐞 edit-move id=\(request.movementID) operation=\(request.operation) " +
+            "phase=gesture-duration source=\(request.sourceIndex) " +
+            "destination=\(request.destinationIndex) " +
+            "gestureElapsedMs=\(String(format: "%.1f", gestureElapsedMilliseconds))"
+        )
+    }
+
+    static func emitContext(_ request: MainGridEditTimingRequest, refreshTokenAfter: Int) {
+        let refreshTokenIncremented = refreshTokenAfter != request.frameRefreshTokenBefore
+        os_signpost(
+            .event,
+            log: signpostLog,
+            name: "GridMoveContext",
+            signpostID: signpostID(for: request),
+            "columns=%{public}d rows=%{public}d visibleSlots=%{public}d popupOpen=%{public}s refreshTokenBefore=%{public}d refreshTokenAfter=%{public}d refreshTokenIncremented=%{public}s",
+            request.gridColumns,
+            request.gridRows,
+            request.visibleSlotCount,
+            request.popupWasOpen ? "true" : "false",
+            request.frameRefreshTokenBefore,
+            refreshTokenAfter,
+            refreshTokenIncremented ? "true" : "false"
+        )
+        print(
+            "🐞 edit-move id=\(request.movementID) operation=\(request.operation) phase=context " +
+            "columns=\(request.gridColumns) rows=\(request.gridRows) visibleSlots=\(request.visibleSlotCount) " +
+            "popupOpen=\(request.popupWasOpen) refreshTokenBefore=\(request.frameRefreshTokenBefore) " +
+            "refreshTokenAfter=\(refreshTokenAfter) refreshTokenIncremented=\(refreshTokenIncremented)"
+        )
+    }
+
+    static func endAtRenderedButtonFrame(_ request: MainGridEditTimingRequest) {
+        os_signpost(
+            .end,
+            log: signpostLog,
+            name: "GridMoveAfterRelease",
+            signpostID: signpostID(for: request),
+            "destination=%{public}d callback-not-proof-of-displayed-frame",
+            request.destinationIndex
+        )
+    }
+}
 
 enum GridEditorCommand: CaseIterable, Equatable {
     case rowUp

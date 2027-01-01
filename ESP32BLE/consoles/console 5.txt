@@ -1,0 +1,108 @@
+🐞 edit-move id=10 operation=drag phase=gesture-duration source=30 destination=41 gestureElapsedMs=368.9
+🐞 edit-move id=10 operation=drag phase=target-validation source=30 destination=41 releaseElapsedMs=0.1 phaseElapsedMs=0.1
+🐞 edit-move id=10 operation=drag phase=pre-movement-snapshot source=30 destination=41 releaseElapsedMs=0.1 phaseElapsedMs=0.0
+🐞 edit-move id=10 operation=drag phase=source-span-resolution source=30 destination=41 releaseElapsedMs=0.2 phaseElapsedMs=0.0
+🐞 edit-move id=10 operation=drag phase=planning-validation source=30 destination=41 releaseElapsedMs=1.1 phaseElapsedMs=1.0
+🐞 edit-move id=10 operation=drag phase=mutation source=30 destination=41 releaseElapsedMs=1.2 phaseElapsedMs=0.0
+🐞 edit-move id=10 operation=drag phase=persistence-disk source=30 destination=41 releaseElapsedMs=8.8 phaseElapsedMs=7.2
+🐞 edit-move id=10 operation=drag phase=slot-parse-publication source=30 destination=41 releaseElapsedMs=9.8 phaseElapsedMs=1.0
+🐞 edit-move id=10 operation=drag phase=persistence-total source=30 destination=41 releaseElapsedMs=9.8 phaseElapsedMs=8.6
+🐞 edit-move id=10 operation=drag phase=slot-move-closure source=30 destination=41 releaseElapsedMs=9.8 phaseElapsedMs=9.7
+🐞 edit-move id=10 operation=drag phase=undo-snapshot source=30 destination=41 releaseElapsedMs=9.9 phaseElapsedMs=0.0
+🐞 edit-move id=10 operation=drag phase=post-mutation-state-popup-scheduling source=30 destination=41 releaseElapsedMs=9.9 phaseElapsedMs=0.0
+🐞 edit-move id=10 operation=drag phase=synchronous-total-before-frame-callback source=30 destination=41 releaseElapsedMs=9.9 phaseElapsedMs=9.9
+🐞 edit-move id=11 operation=drag phase=gesture-duration source=41 destination=40 gestureElapsedMs=365.7
+🐞 edit-move id=11 operation=drag phase=target-validation source=41 destination=40 releaseElapsedMs=0.1 phaseElapsedMs=0.1
+🐞 edit-move id=11 operation=drag phase=pre-movement-snapshot source=41 destination=40 releaseElapsedMs=0.1 phaseElapsedMs=0.0
+🐞 edit-move id=11 operation=drag phase=source-span-resolution source=41 destination=40 releaseElapsedMs=0.1 phaseElapsedMs=0.0
+🐞 edit-move id=11 operation=drag phase=planning-validation source=41 destination=40 releaseElapsedMs=1.1 phaseElapsedMs=1.0
+🐞 edit-move id=11 operation=drag phase=mutation source=41 destination=40 releaseElapsedMs=1.2 phaseElapsedMs=0.0
+🐞 edit-move id=11 operation=drag phase=persistence-disk source=41 destination=40 releaseElapsedMs=8.1 phaseElapsedMs=6.6
+🐞 edit-move id=11 operation=drag phase=slot-parse-publication source=41 destination=40 releaseElapsedMs=9.1 phaseElapsedMs=1.0
+🐞 edit-move id=11 operation=drag phase=persistence-total source=41 destination=40 releaseElapsedMs=9.2 phaseElapsedMs=8.0
+🐞 edit-move id=11 operation=drag phase=slot-move-closure source=41 destination=40 releaseElapsedMs=9.2 phaseElapsedMs=9.0
+🐞 edit-move id=11 operation=drag phase=undo-snapshot source=41 destination=40 releaseElapsedMs=9.2 phaseElapsedMs=0.0
+🐞 edit-move id=11 operation=drag phase=post-mutation-state-popup-scheduling source=41 destination=40 releaseElapsedMs=9.2 phaseElapsedMs=0.0
+🐞 edit-move id=11 operation=drag phase=synchronous-total-before-frame-callback source=41 destination=40 releaseElapsedMs=9.2 phaseElapsedMs=9.2
+🐞 edit-move id=12 operation=drag phase=gesture-duration source=40 destination=39 gestureElapsedMs=366.9
+🐞 edit-move id=12 operation=drag phase=target-validation source=40 destination=39 releaseElapsedMs=0.1 phaseElapsedMs=0.1
+🐞 edit-move id=12 operation=drag phase=pre-movement-snapshot source=40 destination=39 releaseElapsedMs=0.1 phaseElapsedMs=0.0
+🐞 edit-move id=12 operation=drag phase=source-span-resolution source=40 destination=39 releaseElapsedMs=0.2 phaseElapsedMs=0.0
+🐞 edit-move id=12 operation=drag phase=planning-validation source=40 destination=39 releaseElapsedMs=1.2 phaseElapsedMs=1.0
+🐞 edit-move id=12 operation=drag phase=mutation source=40 destination=39 releaseElapsedMs=1.2 phaseElapsedMs=0.0
+🐞 edit-move id=12 operation=drag phase=persistence-disk source=40 destination=39 releaseElapsedMs=8.3 phaseElapsedMs=6.7
+🐞 edit-move id=12 operation=drag phase=slot-parse-publication source=40 destination=39 releaseElapsedMs=9.3 phaseElapsedMs=1.0
+🐞 edit-move id=12 operation=drag phase=persistence-total source=40 destination=39 releaseElapsedMs=9.4 phaseElapsedMs=8.2
+🐞 edit-move id=12 operation=drag phase=slot-move-closure source=40 destination=39 releaseElapsedMs=9.4 phaseElapsedMs=9.2
+🐞 edit-move id=12 operation=drag phase=undo-snapshot source=40 destination=39 releaseElapsedMs=9.4 phaseElapsedMs=0.0
+🐞 edit-move id=12 operation=drag phase=post-mutation-state-popup-scheduling source=40 destination=39 releaseElapsedMs=9.4 phaseElapsedMs=0.0
+🐞 edit-move id=12 operation=drag phase=synchronous-total-before-frame-callback source=40 destination=39 releaseElapsedMs=9.4 phaseElapsedMs=9.4
+🐞 edit-move id=13 operation=drag phase=gesture-duration source=39 destination=40 gestureElapsedMs=360.4
+🐞 edit-move id=13 operation=drag phase=target-validation source=39 destination=40 releaseElapsedMs=0.1 phaseElapsedMs=0.1
+🐞 edit-move id=13 operation=drag phase=pre-movement-snapshot source=39 destination=40 releaseElapsedMs=0.1 phaseElapsedMs=0.0
+🐞 edit-move id=13 operation=drag phase=source-span-resolution source=39 destination=40 releaseElapsedMs=0.2 phaseElapsedMs=0.0
+🐞 edit-move id=13 operation=drag phase=planning-validation source=39 destination=40 releaseElapsedMs=1.2 phaseElapsedMs=1.0
+🐞 edit-move id=13 operation=drag phase=mutation source=39 destination=40 releaseElapsedMs=1.2 phaseElapsedMs=0.0
+🐞 edit-move id=13 operation=drag phase=persistence-disk source=39 destination=40 releaseElapsedMs=9.2 phaseElapsedMs=7.6
+🐞 edit-move id=13 operation=drag phase=slot-parse-publication source=39 destination=40 releaseElapsedMs=10.1 phaseElapsedMs=1.0
+🐞 edit-move id=13 operation=drag phase=persistence-total source=39 destination=40 releaseElapsedMs=10.1 phaseElapsedMs=9.0
+🐞 edit-move id=13 operation=drag phase=slot-move-closure source=39 destination=40 releaseElapsedMs=10.2 phaseElapsedMs=10.0
+🐞 edit-move id=13 operation=drag phase=undo-snapshot source=39 destination=40 releaseElapsedMs=10.2 phaseElapsedMs=0.0
+🐞 edit-move id=13 operation=drag phase=post-mutation-state-popup-scheduling source=39 destination=40 releaseElapsedMs=10.2 phaseElapsedMs=0.0
+🐞 edit-move id=13 operation=drag phase=synchronous-total-before-frame-callback source=39 destination=40 releaseElapsedMs=10.2 phaseElapsedMs=10.2
+🐞 edit-move id=14 operation=drag phase=gesture-duration source=40 destination=41 gestureElapsedMs=375.3
+🐞 edit-move id=14 operation=drag phase=target-validation source=40 destination=41 releaseElapsedMs=0.1 phaseElapsedMs=0.1
+🐞 edit-move id=14 operation=drag phase=pre-movement-snapshot source=40 destination=41 releaseElapsedMs=0.1 phaseElapsedMs=0.0
+🐞 edit-move id=14 operation=drag phase=source-span-resolution source=40 destination=41 releaseElapsedMs=0.2 phaseElapsedMs=0.0
+🐞 edit-move id=14 operation=drag phase=planning-validation source=40 destination=41 releaseElapsedMs=1.1 phaseElapsedMs=1.0
+🐞 edit-move id=14 operation=drag phase=mutation source=40 destination=41 releaseElapsedMs=1.2 phaseElapsedMs=0.0
+🐞 edit-move id=14 operation=drag phase=persistence-disk source=40 destination=41 releaseElapsedMs=8.7 phaseElapsedMs=7.1
+🐞 edit-move id=14 operation=drag phase=slot-parse-publication source=40 destination=41 releaseElapsedMs=9.6 phaseElapsedMs=1.0
+🐞 edit-move id=14 operation=drag phase=persistence-total source=40 destination=41 releaseElapsedMs=9.7 phaseElapsedMs=8.5
+🐞 edit-move id=14 operation=drag phase=slot-move-closure source=40 destination=41 releaseElapsedMs=9.7 phaseElapsedMs=9.5
+🐞 edit-move id=14 operation=drag phase=undo-snapshot source=40 destination=41 releaseElapsedMs=9.7 phaseElapsedMs=0.0
+🐞 edit-move id=14 operation=drag phase=post-mutation-state-popup-scheduling source=40 destination=41 releaseElapsedMs=9.7 phaseElapsedMs=0.0
+🐞 edit-move id=14 operation=drag phase=synchronous-total-before-frame-callback source=40 destination=41 releaseElapsedMs=9.7 phaseElapsedMs=9.7
+🐞 edit-move id=14 operation=drag phase=rendered-button-frame-callback source=40 destination=41 releaseElapsedMs=361.2 phaseElapsedMs=361.2 callback-not-proof-of-displayed-frame
+🐞 edit-move id=15 operation=drag phase=gesture-duration source=41 destination=42 gestureElapsedMs=365.8
+🐞 edit-move id=15 operation=drag phase=target-validation source=41 destination=42 releaseElapsedMs=0.1 phaseElapsedMs=0.1
+🐞 edit-move id=15 operation=drag phase=pre-movement-snapshot source=41 destination=42 releaseElapsedMs=0.1 phaseElapsedMs=0.0
+🐞 edit-move id=15 operation=drag phase=source-span-resolution source=41 destination=42 releaseElapsedMs=0.2 phaseElapsedMs=0.0
+🐞 edit-move id=15 operation=drag phase=planning-validation source=41 destination=42 releaseElapsedMs=1.1 phaseElapsedMs=1.0
+🐞 edit-move id=15 operation=drag phase=mutation source=41 destination=42 releaseElapsedMs=1.2 phaseElapsedMs=0.0
+🐞 edit-move id=15 operation=drag phase=persistence-disk source=41 destination=42 releaseElapsedMs=7.9 phaseElapsedMs=6.3
+🐞 edit-move id=15 operation=drag phase=slot-parse-publication source=41 destination=42 releaseElapsedMs=9.0 phaseElapsedMs=1.0
+🐞 edit-move id=15 operation=drag phase=persistence-total source=41 destination=42 releaseElapsedMs=9.0 phaseElapsedMs=7.8
+🐞 edit-move id=15 operation=drag phase=slot-move-closure source=41 destination=42 releaseElapsedMs=9.0 phaseElapsedMs=8.8
+🐞 edit-move id=15 operation=drag phase=undo-snapshot source=41 destination=42 releaseElapsedMs=9.0 phaseElapsedMs=0.0
+🐞 edit-move id=15 operation=drag phase=post-mutation-state-popup-scheduling source=41 destination=42 releaseElapsedMs=9.0 phaseElapsedMs=0.0
+🐞 edit-move id=15 operation=drag phase=synchronous-total-before-frame-callback source=41 destination=42 releaseElapsedMs=9.1 phaseElapsedMs=9.1
+🐞 edit-move id=15 operation=drag phase=rendered-button-frame-callback source=41 destination=42 releaseElapsedMs=360.4 phaseElapsedMs=360.4 callback-not-proof-of-displayed-frame
+🐞 edit-move id=16 operation=drag phase=gesture-duration source=42 destination=41 gestureElapsedMs=359.7
+🐞 edit-move id=16 operation=drag phase=target-validation source=42 destination=41 releaseElapsedMs=0.1 phaseElapsedMs=0.1
+🐞 edit-move id=16 operation=drag phase=pre-movement-snapshot source=42 destination=41 releaseElapsedMs=0.1 phaseElapsedMs=0.0
+🐞 edit-move id=16 operation=drag phase=source-span-resolution source=42 destination=41 releaseElapsedMs=0.2 phaseElapsedMs=0.0
+🐞 edit-move id=16 operation=drag phase=planning-validation source=42 destination=41 releaseElapsedMs=1.1 phaseElapsedMs=1.0
+🐞 edit-move id=16 operation=drag phase=mutation source=42 destination=41 releaseElapsedMs=1.2 phaseElapsedMs=0.0
+🐞 edit-move id=16 operation=drag phase=persistence-disk source=42 destination=41 releaseElapsedMs=7.6 phaseElapsedMs=6.1
+🐞 edit-move id=16 operation=drag phase=slot-parse-publication source=42 destination=41 releaseElapsedMs=8.7 phaseElapsedMs=1.0
+🐞 edit-move id=16 operation=drag phase=persistence-total source=42 destination=41 releaseElapsedMs=8.7 phaseElapsedMs=7.6
+🐞 edit-move id=16 operation=drag phase=slot-move-closure source=42 destination=41 releaseElapsedMs=8.8 phaseElapsedMs=8.6
+🐞 edit-move id=16 operation=drag phase=undo-snapshot source=42 destination=41 releaseElapsedMs=8.8 phaseElapsedMs=0.0
+🐞 edit-move id=16 operation=drag phase=post-mutation-state-popup-scheduling source=42 destination=41 releaseElapsedMs=8.8 phaseElapsedMs=0.0
+🐞 edit-move id=16 operation=drag phase=synchronous-total-before-frame-callback source=42 destination=41 releaseElapsedMs=8.8 phaseElapsedMs=8.8
+🐞 edit-move id=16 operation=drag phase=rendered-button-frame-callback source=42 destination=41 releaseElapsedMs=361.4 phaseElapsedMs=361.4 callback-not-proof-of-displayed-frame
+🐞 edit-move id=17 operation=drag phase=gesture-duration source=41 destination=30 gestureElapsedMs=370.6
+🐞 edit-move id=17 operation=drag phase=target-validation source=41 destination=30 releaseElapsedMs=0.1 phaseElapsedMs=0.1
+🐞 edit-move id=17 operation=drag phase=pre-movement-snapshot source=41 destination=30 releaseElapsedMs=0.1 phaseElapsedMs=0.0
+🐞 edit-move id=17 operation=drag phase=source-span-resolution source=41 destination=30 releaseElapsedMs=0.2 phaseElapsedMs=0.0
+🐞 edit-move id=17 operation=drag phase=planning-validation source=41 destination=30 releaseElapsedMs=1.2 phaseElapsedMs=1.0
+🐞 edit-move id=17 operation=drag phase=mutation source=41 destination=30 releaseElapsedMs=1.2 phaseElapsedMs=0.0
+🐞 edit-move id=17 operation=drag phase=persistence-disk source=41 destination=30 releaseElapsedMs=9.1 phaseElapsedMs=7.5
+🐞 edit-move id=17 operation=drag phase=slot-parse-publication source=41 destination=30 releaseElapsedMs=10.1 phaseElapsedMs=1.0
+🐞 edit-move id=17 operation=drag phase=persistence-total source=41 destination=30 releaseElapsedMs=10.1 phaseElapsedMs=8.9
+🐞 edit-move id=17 operation=drag phase=slot-move-closure source=41 destination=30 releaseElapsedMs=10.1 phaseElapsedMs=9.9
+🐞 edit-move id=17 operation=drag phase=undo-snapshot source=41 destination=30 releaseElapsedMs=10.1 phaseElapsedMs=0.0
+🐞 edit-move id=17 operation=drag phase=post-mutation-state-popup-scheduling source=41 destination=30 releaseElapsedMs=10.2 phaseElapsedMs=0.0
+🐞 edit-move id=17 operation=drag phase=synchronous-total-before-frame-callback source=41 destination=30 releaseElapsedMs=10.2 phaseElapsedMs=10.2
+🐞 edit-move id=17 operation=drag phase=rendered-button-frame-callback source=41 destination=30 releaseElapsedMs=362.0 phaseElapsedMs=362.0 callback-not-proof-of-displayed-frame

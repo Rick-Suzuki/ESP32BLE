@@ -1072,6 +1072,8 @@ This command requires an ESP32 connection. Not all pins will work, it will depen
     @State private var filenameToastDismissTask: Task<Void, Never>?
     @State var isGridEditModeEnabled = false
     @State var activeDragIndex: Int?
+    @State var activeEditMovementStartedAt: TimeInterval?
+    @State private var editMovementTimingSequence: UInt64 = 0
     @State var editingSlotIndex: Int?
     @State var editingSlotText = ""
     @State var didModifyCurrentSlotEditorSession = false
@@ -1089,6 +1091,7 @@ This command requires an ESP32 connection. Not all pins will work, it will depen
     @State private var mainGridRenderedFrame: CGRect?
     @State private var mainGridMovementAnimationMapping: [Int: Int]?
     @State private var mainGridMovementAnimationToken = UUID()
+    @State private var pendingMainGridMovementTiming: MainGridEditTimingRequest?
     @State private var iPadBottomToolbarTopY: CGFloat?
     @State private var iPadBottomToolbarVisibleContentTopY: CGFloat?
     @State private var iPhoneBottomToolbarFrame: CGRect?
@@ -1251,11 +1254,12 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     let selectDocumentNamedFromGrid: (String) -> Bool
     let selectScreenDocumentNamedForSpeechOpen: (String) -> SpeechOpenDocumentSelectionResult
     let resizeVisibleBoxCount: (GridDimensions, GridDimensions) -> Bool
-    let moveFunctionKeySlot: (Int, Int, Int, GridDimensions) -> Int?
+    let moveFunctionKeySlot: (Int, Int, Int, GridDimensions, MainGridEditTimingRequest) -> Int?
     let duplicateFunctionKeySlot: (Int, Int) -> Bool
     let updateFunctionKeySlot: (Int, String) -> Bool
     let currentFunctionKeySlotLines: () -> [String]
     let restoreFunctionKeySlotLines: ([String]) -> Bool
+    let restoreMovementSlotLines: ([String], MainGridEditTimingRequest) -> Bool
     let restoreCompleteGridStateInContentView: (GridStateSnapshot, () -> Void) -> Bool
     let loadGridDimensions: (String, Int) -> GridDimensions
     let saveGridDimensions: (String, GridDimensions) -> Bool
@@ -1926,8 +1930,10 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     }
 
     private func mainGridSection(availableWidth: CGFloat, reservedBottomInset: CGFloat = 0) -> some View {
+        let hasThreeFormEntries = hasThreeFormMainGridEntries
+
         // MARK: - BM:🅱️ Temporary iPad mini grid crash diagnostic
-        AnyView(
+        return AnyView(
             MainScreenGridSection(
             availableWidth: availableWidth,
             reservedBottomInset: reservedBottomInset,
@@ -1943,6 +1949,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             renderedButtonFrameRefreshToken: mainGridRenderedButtonFrameRefreshToken,
             movementAnimationMapping: mainGridMovementAnimationMapping,
             movementAnimationToken: mainGridMovementAnimationToken,
+            hasThreeFormEntries: hasThreeFormEntries,
             bleSendEnabled: mainGridButtonMode != .disabled,
             onButtonClick: { entry, _ in
                 if mainGridButtonMode != .speech,
@@ -1988,7 +1995,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             onSimpleOrdinarySoundSingleTap: handleSimpleOrdinarySoundSingleTap,
             onSimpleOrdinarySoundDoubleTap: handleSimpleOrdinarySoundDoubleTap,
             onBeginSlotEditing: beginSlotEditing,
-            buttonLabel: { entry, index, buttonHeight, buttonSize in
+            buttonLabel: { entry, index, buttonHeight, buttonSize, hasThreeFormEntries in
                 // MARK: - BM:🅱️ Temporary iPad mini real label-view diagnostic
                 if ESP001DiagnosticDevice.isIPadMini5 {
                     // MARK: - BM:🅱️ Temporary iPad mini complete original label construction diagnostic
@@ -2000,7 +2007,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                             buttonSize: buttonSize,
                             backgroundOpacity: mainGridBackgroundOpacity,
                             defaultMIDIChannel: midiDefaultChannel,
-                            displayModeOverride: practiceDisplayMode(for: entry, index: index)
+                            displayModeOverride: practiceDisplayMode(for: entry, index: index),
+                            hasThreeFormEntries: hasThreeFormEntries
                         )
                     )
                 } else {
@@ -2012,7 +2020,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                             buttonSize: buttonSize,
                             backgroundOpacity: mainGridBackgroundOpacity,
                             defaultMIDIChannel: midiDefaultChannel,
-                            displayModeOverride: practiceDisplayMode(for: entry, index: index)
+                            displayModeOverride: practiceDisplayMode(for: entry, index: index),
+                            hasThreeFormEntries: hasThreeFormEntries
                         )
                     )
                 }
@@ -3103,6 +3112,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         }
 
         let originalSlotLines = currentFunctionKeySlotLines()
+        let preparationStartedAt = MainGridEditTiming.now()
         let preparation = GridEditorOperationExecutor.prepareCurrent(
             command: command,
             documentIdentity: selectedDocumentName,
@@ -3119,9 +3129,38 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             return
         }
 
+        var movementTiming: MainGridEditTimingRequest?
+        if command == .rowUp || command == .rowDown || command == .colLeft || command == .colRight {
+            editMovementTimingSequence &+= 1
+            movementTiming = MainGridEditTimingRequest(
+                movementID: editMovementTimingSequence,
+                operation: "grid-menu-\(command)",
+                sourceIndex: target.index,
+                destinationIndex: preparedMutation.proposedSelectedAnchor ?? target.index,
+                releaseStartedAt: preparationStartedAt,
+                gestureStartedAt: nil,
+                gridColumns: target.gridDimensions.columns,
+                gridRows: target.gridDimensions.rows,
+                visibleSlotCount: visibleBoxCount,
+                popupWasOpen: true,
+                frameRefreshTokenBefore: mainGridRenderedButtonFrameRefreshToken
+            )
+            if let movementTiming {
+                MainGridEditTiming.begin(movementTiming)
+            }
+        }
+        if let movementTiming {
+            MainGridEditTiming.emit(
+                movementTiming,
+                phase: "planning-validation",
+                startedAt: preparationStartedAt
+            )
+        }
+
         let postMutationTarget: MainGridActionMenuTarget
         let postMutationRequiresButton: Bool
         let postMutationKeepsGridEditorOpen: Bool
+        let postMutationStartedAt = MainGridEditTiming.now()
 
         switch command {
         case .rowUp, .rowDown, .colLeft, .colRight:
@@ -3166,6 +3205,14 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             postMutationKeepsGridEditorOpen = false
         }
 
+        if let movementTiming {
+            MainGridEditTiming.emit(
+                movementTiming,
+                phase: "post-validation-selection",
+                startedAt: postMutationStartedAt
+            )
+        }
+
         if case .rowUp = command {
             mainGridMovementAnimationMapping = preparedMutation.movementMapping.map {
                 Dictionary(uniqueKeysWithValues: $0.map { ($0.originalIndex, $0.finalIndex) })
@@ -3190,34 +3237,81 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             mainGridMovementAnimationMapping = nil
         }
 
-        guard restoreGridEditorSlotLines(preparedMutation.proposedSlotLines) else {
+        let restoreStartedAt = MainGridEditTiming.now()
+        guard restoreGridEditorSlotLines(
+            preparedMutation.proposedSlotLines,
+            movementTiming: movementTiming
+        ) else {
             mainGridMovementAnimationMapping = nil
             return
         }
+        if let movementTiming {
+            MainGridEditTiming.emit(
+                movementTiming,
+                phase: "restore-sync",
+                startedAt: restoreStartedAt
+            )
+        }
 
+        let undoStartedAt = MainGridEditTiming.now()
         recordPopupUndoSnapshot(
             preparedMutation.originalSlotLines,
             gridDimensions: target.gridDimensions,
             gridEditorSelectionTarget: target,
             gridEditorSelectionRequiresButton: true
         )
+        if let movementTiming {
+            MainGridEditTiming.emit(
+                movementTiming,
+                phase: "undo-snapshot",
+                startedAt: undoStartedAt
+            )
+        }
 
+        let postMutationStateStartedAt = MainGridEditTiming.now()
         mainGridActionMenuTarget = postMutationTarget
         mainGridActionMenuMode = postMutationKeepsGridEditorOpen ? .layout : .actions
         beginPendingActionMenuFrameRefresh(
             to: postMutationTarget.index,
             requiresButton: postMutationRequiresButton
         )
+        if let movementTiming {
+            MainGridEditTiming.emitContext(
+                movementTiming,
+                refreshTokenAfter: mainGridRenderedButtonFrameRefreshToken
+            )
+            pendingMainGridMovementTiming = movementTiming
+            MainGridEditTiming.emit(
+                movementTiming,
+                phase: "post-mutation-state-popup-scheduling",
+                startedAt: postMutationStateStartedAt
+            )
+            MainGridEditTiming.emit(
+                movementTiming,
+                phase: "synchronous-total-before-frame-callback",
+                startedAt: movementTiming.releaseStartedAt
+            )
+        }
     }
 
-    private func restoreGridEditorSlotLines(_ slotLines: [String]) -> Bool {
+    private func restoreGridEditorSlotLines(
+        _ slotLines: [String],
+        movementTiming: MainGridEditTimingRequest? = nil
+    ) -> Bool {
+        let restore: () -> Bool = {
+            if let movementTiming {
+                return self.restoreMovementSlotLines(slotLines, movementTiming)
+            }
+            return self.restoreFunctionKeySlotLines(slotLines)
+        }
+
         guard !accessibilityReduceMotion else {
-            return restoreFunctionKeySlotLines(slotLines)
+            return restore()
         }
 
         var didRestore = false
         withAnimation(.easeInOut(duration: gridEditorMutationFadeDuration)) {
-            didRestore = restoreFunctionKeySlotLines(slotLines)
+            didRestore = restore()
         }
         return didRestore
     }
@@ -3299,6 +3393,18 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         guard index >= 0,
               index < visibleBoxCount else {
             return
+        }
+
+        if let movementTiming = pendingMainGridMovementTiming,
+           movementTiming.destinationIndex == index {
+            MainGridEditTiming.emit(
+                movementTiming,
+                phase: "rendered-button-frame-callback",
+                startedAt: movementTiming.releaseStartedAt,
+                detail: "callback-not-proof-of-displayed-frame"
+            )
+            MainGridEditTiming.endAtRenderedButtonFrame(movementTiming)
+            pendingMainGridMovementTiming = nil
         }
 
         let renderedTarget = MainGridActionMenuTarget(
@@ -8454,10 +8560,13 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     func handleEditDragEnded(
         from sourceIndex: Int,
         translation: CGSize,
-        gridDimensions: (columns: Int, rows: Int)
+        gridDimensions: (columns: Int, rows: Int),
+        startedAt: TimeInterval? = nil
     ) {
+        let releaseStartedAt = MainGridEditTiming.now()
         defer {
             activeDragIndex = nil
+            activeEditMovementStartedAt = nil
         }
 
         guard isGridEditModeEnabled,
@@ -8465,6 +8574,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             return
         }
 
+        let targetResolutionStartedAt = MainGridEditTiming.now()
         guard let targetIndex = targetIndexForEditDrag(
             from: sourceIndex,
             translation: translation,
@@ -8472,23 +8582,75 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         ) else {
             return
         }
+        editMovementTimingSequence &+= 1
+        let movementTiming = MainGridEditTimingRequest(
+            movementID: editMovementTimingSequence,
+            operation: "drag",
+            sourceIndex: sourceIndex,
+            destinationIndex: targetIndex,
+            releaseStartedAt: releaseStartedAt,
+            gestureStartedAt: startedAt,
+            gridColumns: gridDimensions.columns,
+            gridRows: gridDimensions.rows,
+            visibleSlotCount: visibleBoxCount,
+            popupWasOpen: mainGridActionMenuTarget != nil,
+            frameRefreshTokenBefore: mainGridRenderedButtonFrameRefreshToken
+        )
+        MainGridEditTiming.begin(movementTiming)
+        MainGridEditTiming.emitGestureDuration(movementTiming)
+        MainGridEditTiming.emit(
+            movementTiming,
+            phase: "target-validation",
+            startedAt: targetResolutionStartedAt
+        )
 
+        let snapshotStartedAt = MainGridEditTiming.now()
         guard let preDragState = currentPopupGridStateSnapshot() else {
             return
         }
+        MainGridEditTiming.emit(
+            movementTiming,
+            phase: "pre-movement-snapshot",
+            startedAt: snapshotStartedAt
+        )
 
         let preservedActionMenuTarget = mainGridActionMenuTarget
+        let sourceSpanStartedAt = MainGridEditTiming.now()
         let sourceSpan = slotSpan(startingAt: sourceIndex, gridDimensions: gridDimensions)
-        guard let finalAnchorIndex = moveFunctionKeySlot(sourceIndex, targetIndex, sourceSpan, gridDimensions) else {
+        MainGridEditTiming.emit(
+            movementTiming,
+            phase: "source-span-resolution",
+            startedAt: sourceSpanStartedAt
+        )
+        let moveClosureStartedAt = MainGridEditTiming.now()
+        guard let finalAnchorIndex = moveFunctionKeySlot(
+            sourceIndex,
+            targetIndex,
+            sourceSpan,
+            gridDimensions,
+            movementTiming
+        ) else {
             showMainGridActionMenuMessage("can't move btn")
             return
         }
+        MainGridEditTiming.emit(
+            movementTiming,
+            phase: "slot-move-closure",
+            startedAt: moveClosureStartedAt
+        )
 
+        let postMutationStateStartedAt = MainGridEditTiming.now()
         resetDirectionalDeleteState()
+        let undoStartedAt = MainGridEditTiming.now()
         recordPopupUndoSnapshot(
             preDragState,
             gridEditorSelectionTarget: preservedActionMenuTarget,
             gridEditorSelectionRequiresButton: preservedActionMenuTarget != nil
+        )
+        MainGridEditTiming.emit(
+            movementTiming,
+            phase: "undo-snapshot",
+            startedAt: undoStartedAt
         )
 
         if let preservedActionMenuTarget {
@@ -8499,6 +8661,21 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             )
             beginPendingMovePopupRefresh(to: finalAnchorIndex)
         }
+        MainGridEditTiming.emit(
+            movementTiming,
+            phase: "post-mutation-state-popup-scheduling",
+            startedAt: postMutationStateStartedAt
+        )
+        pendingMainGridMovementTiming = movementTiming
+        MainGridEditTiming.emitContext(
+            movementTiming,
+            refreshTokenAfter: mainGridRenderedButtonFrameRefreshToken
+        )
+        MainGridEditTiming.emit(
+            movementTiming,
+            phase: "synchronous-total-before-frame-callback",
+            startedAt: movementTiming.releaseStartedAt
+        )
     }
 }
 

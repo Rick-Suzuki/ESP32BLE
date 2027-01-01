@@ -1313,6 +1313,9 @@ V67.12
 quick keys panel not tall enough - fixed
 270101 Fri 1309
 
-
+V67.13
+slow btn moves on complex screens
+improved btn names
+270101 Fri 1604
 
 

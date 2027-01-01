@@ -571,7 +571,8 @@ extension MainScreen {
     func buttonTitle(
         for entry: FunctionKeyEntry,
         defaultMIDIChannel: Int,
-        displayModeOverride: FunctionKeyDisplayMode? = nil
+        displayModeOverride: FunctionKeyDisplayMode? = nil,
+        hasThreeFormEntries: Bool
     ) -> String {
         let commandDefaultLabel = commandDefaultLabel(for: entry, defaultMIDIChannel: defaultMIDIChannel)
         let alternateDisplayText = effectiveAlternateDisplayText(for: entry, defaultMIDIChannel: defaultMIDIChannel)
@@ -588,17 +589,17 @@ extension MainScreen {
         case .left:
             return displayKeyboardModifierSymbols(in: displayText(from: entry.primaryDisplayText))
         case .right:
-            if hasThreeFormMainGridEntries,
+            if hasThreeFormEntries,
                let components = languageButtonTextComponents(for: entry) {
                 return components[0]
             }
             return displayText(from: alternateDisplayText)
         case .last:
-            if hasThreeFormMainGridEntries,
+            if hasThreeFormEntries,
                let components = languageButtonTextComponents(for: entry) {
                 return components[1]
             }
-            if hasThreeFormMainGridEntries,
+            if hasThreeFormEntries,
                entry.displayUsesAlternateText {
                 return displayText(from: alternateDisplayText)
             }
@@ -2771,7 +2772,8 @@ extension MainScreen {
         buttonSize: CGSize,
         backgroundOpacity: Double,
         defaultMIDIChannel: Int,
-        displayModeOverride: FunctionKeyDisplayMode? = nil
+        displayModeOverride: FunctionKeyDisplayMode? = nil,
+        hasThreeFormEntries: Bool
     ) -> some View {
         let resolvedDisplayMode = displayModeOverride ?? displayMode
         let leftTitle = resolvedDisplayMode == .left || resolvedDisplayMode == .all
@@ -2781,7 +2783,8 @@ extension MainScreen {
         let title = buttonTitle(
             for: entry,
             defaultMIDIChannel: defaultMIDIChannel,
-            displayModeOverride: resolvedDisplayMode
+            displayModeOverride: resolvedDisplayMode,
+            hasThreeFormEntries: hasThreeFormEntries
         )
         let automaticMIDILabel = automaticMIDILabel(
             for: entry,
@@ -2810,7 +2813,7 @@ extension MainScreen {
             imageForegroundText: symbolDisplay == nil ? (plainImageDisplay?.foregroundText ?? "") : "",
             isMainScreenVisible: isMainScreenVisible,
             isSpeechOnlyMode: mainGridButtonMode == .speech,
-            isLanguageDisplayScreen: hasThreeFormMainGridEntries,
+            isLanguageDisplayScreen: hasThreeFormEntries,
             displayMode: resolvedDisplayMode,
             widgetDescriptor: targetWidgetDescriptorForGridEntry(entry),
             widgetHeaderContent: widgetHeaderContent(for: entry),
@@ -2977,13 +2980,22 @@ extension MainScreen {
                         return
                     }
 
+                    if activeEditMovementStartedAt == nil {
+                        activeEditMovementStartedAt = MainGridEditTiming.now()
+                        MainGridEditTiming.emitGestureStart(
+                            sourceIndex: index,
+                            gridDimensions: gridDimensions,
+                            visibleSlotCount: visibleBoxCount
+                        )
+                    }
                     activeDragIndex = index
                 }
                 .onEnded { value in
                     handleEditDragEnded(
                         from: index,
                         translation: value.translation,
-                        gridDimensions: gridDimensions
+                        gridDimensions: gridDimensions,
+                        startedAt: activeEditMovementStartedAt
                     )
                 }
         )
