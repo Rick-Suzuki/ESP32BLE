@@ -1262,6 +1262,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     let openKeyboardScreen: () -> Void
     let openSettingsScreen: () -> Void
     let isSettingsScreenPresented: Bool
+    @Binding var showToolbars: Bool
     @Binding var settingsBLEText: String
 
     var body: some View {
@@ -1464,22 +1465,27 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             let contentWidth = max(0, geometry.size.width - (horizontalContentInset * 2))
             let topContentInset: CGFloat = 0
             let bottomContentInset: CGFloat = 0
+            let hiddenToolbarGridMargin: CGFloat = 8
             let iPhonePhysicalContentHeight = geometry.size.height + geometry.safeAreaInsets.bottom
             let iPhoneFallbackGridBottomY = iPhonePhysicalContentHeight
-                - iPhoneBottomToolbarRegionHeight
-                - iPhoneGridToBottomToolbarClearance
-            let iPhoneToolbarTopY = iPhoneBottomToolbarFrame.map { frame in
+                - (showToolbars ? iPhoneBottomToolbarRegionHeight : 0)
+                - (showToolbars ? iPhoneGridToBottomToolbarClearance : 0)
+            let iPhoneToolbarTopY = showToolbars ? iPhoneBottomToolbarFrame.map { frame in
                 frame.minY - geometry.frame(in: .global).minY
-            }
+            } : nil
             // MARK: - BM:🅱️ Match the grid to the rendered toolbar position when it is available.
-            let iPhoneGridBottomY = (iPhoneToolbarTopY.map { $0 - iPhoneGridToBottomToolbarClearance })
-                ?? iPhoneFallbackGridBottomY
+            let iPhoneGridBottomY = showToolbars
+                ? ((iPhoneToolbarTopY.map { $0 - iPhoneGridToBottomToolbarClearance }) ?? iPhoneFallbackGridBottomY)
+                : geometry.size.height
             let iPhoneGridHeight = max(
                 0,
-                iPhoneGridBottomY
-                - mainTopToolbarHeight
-                - topToolbarToGridSpacing
+                showToolbars
+                    ? iPhoneGridBottomY - mainTopToolbarHeight - topToolbarToGridSpacing
+                    : geometry.size.height - (hiddenToolbarGridMargin * 2)
             )
+            let gridTopY = topContentInset + (showToolbars
+                ? mainTopToolbarHeight + topToolbarToGridSpacing
+                : hiddenToolbarGridMargin)
             
 			let containerFrame = geometry.frame(in: .global)
             
@@ -1493,7 +1499,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             ZStack(alignment: .top) {
                 VStack(spacing: 0) {
 						
-						MainScreenToolbarContent(
+                        if showToolbars {
+                            MainScreenToolbarContent(
 							isGridEditModeEnabled: isGridEditModeEnabled,
 						editingSlotIndex: editingSlotIndex,
 						canPracticeShuffle: canPracticeShuffleCurrentScreen,
@@ -1549,26 +1556,35 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 								.buttonStyle(.plain)
 						)
 						)
+							}
 						
 						
                     Color.clear
-                        .frame(height: topToolbarToGridSpacing)
+                        .frame(height: showToolbars ? topToolbarToGridSpacing : hiddenToolbarGridMargin)
 
                     if isPad {
-                        mainGridSection(availableWidth: contentWidth)
+                        mainGridSection(
+                            availableWidth: contentWidth,
+                            reservedBottomInset: showToolbars ? 0 : iPhoneGridReservedBottomInset
+                        )
 
-                        Color.clear
-                            .frame(height: iPadGridToBottomToolbarSpacing)
+                        if showToolbars {
+                            Color.clear
+                                .frame(height: iPadGridToBottomToolbarSpacing)
 
-                        displayModeButtonSection(availableWidth: contentWidth)
-                            .background {
-                                GeometryReader { toolbarGeometry in
-                                    Color.clear.preference(
-                                        key: IPadBottomToolbarFramePreferenceKey.self,
-                                        value: toolbarGeometry.frame(in: .named(mainScreenPopupCoordinateSpaceName))
-                                    )
+                            displayModeButtonSection(availableWidth: contentWidth)
+                                .background {
+                                    GeometryReader { toolbarGeometry in
+                                        Color.clear.preference(
+                                            key: IPadBottomToolbarFramePreferenceKey.self,
+                                            value: toolbarGeometry.frame(in: .named(mainScreenPopupCoordinateSpaceName))
+                                        )
+                                    }
                                 }
-                            }
+                        } else {
+                            Color.clear
+                                .frame(height: hiddenToolbarGridMargin)
+                        }
                     } else {
                         mainGridSection(
                             availableWidth: contentWidth,
@@ -1583,7 +1599,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                 .padding(.bottom, bottomContentInset)
                 .ignoresSafeArea(.keyboard)
 
-                if !isPad {
+                if !isPad, showToolbars {
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
 
@@ -1637,14 +1653,14 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                 mainGridSectionOutlineOverlay(
                     target: mainGridActionMenuTarget,
                     validation: mainGridEditorValidation,
-                    gridTopY: topContentInset + mainTopToolbarHeight + topToolbarToGridSpacing
+                    gridTopY: gridTopY
                 )
 
                 mainGridActionMenuOverlay(
                     availableWidth: contentWidth,
                     availableHeight: geometry.size.height,
                     safeAreaInsets: geometry.safeAreaInsets,
-                    gridTopY: topContentInset + mainTopToolbarHeight + topToolbarToGridSpacing,
+                    gridTopY: gridTopY,
                     gridHeight: iPhoneGridHeight,
                     validation: mainGridEditorValidation
                 )

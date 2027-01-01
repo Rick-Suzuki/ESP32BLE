@@ -1,88 +1,45 @@
-Read-only investigation completed. No files were changed, the button was not connected, and no commit or build was performed.
+Fixed the hidden-toolbar grid layout in Main_Screen.swift.
 
-Current source finding:
+Cause:
 
-There is no showToolbars state or symbol in the active project.
+• The hidden state removed the toolbar spacing but gave the grid the full parent height.
+• MainScreenGridSection’s existing height calculation adds extra internal height when passed a zero reserved inset, causing the bottom row to extend beyond the available area.
+• The grid also had no top or bottom margin when toolbars were hidden.
+• Popup and outline overlays were still using the old toolbar-based grid top.
 
-A workspace-wide search found no definitions or references for:
+Changes:
 
-• showToolbars
-• toolbarsHidden
-• hideToolbars
-• equivalent toolbar-visibility state
+• Added an 8-point top and bottom margin for the hidden-toolbar layout.
+• Hidden iPhone grid height is now calculated as:
 
-Therefore, there are currently no existing controls that toggle a general toolbar-visibility state.
+available height minus 16 points of total margin
 
-Existing related state
+• Preserved the existing shown-toolbar height calculation.
+• Kept the iPhone grid’s internal reservation compensation active while hidden so it does not over-allocate height.
+• On iPad, the hidden grid receives the same reservation adjustment and a bottom margin.
+• Updated gridTopY for popup and outline positioning:
+   • Toolbar shown: existing toolbar-based position.
+   • Toolbars hidden: the new 8-point top margin.
+• The calculation continues to use GeometryReader dimensions, so it recalculates during rotation.
+• The circular toggle button remains unchanged, visible and tappable in both states.
 
-ContentView currently owns:
+Preserved:
 
-• isSettingsScreenPresented
-• isKeyboardScreenPresented
+• Rows and columns.
+• Relative button sizing.
+• Shown-toolbar layout.
+• Existing controls and saved data.
+• Transient showToolbars behavior.
 
-These control which major screen is shown, not whether the main toolbars are visible.
+Validation:
 
-MainScreen always constructs:
+• Xcode project build completed successfully.
+• No device was run.
 
-• MainScreenToolbarContent for the top toolbar.
-• displayModeButtonSection for the bottom toolbar.
+Device checks still needed:
 
-The bottom toolbar also contains the button-action mode, speech controls, stop-media control and display-mode button. None of those controls currently hide the toolbar.
-
-The existing edit/settings/keyboard states can suppress or replace parts of the main screen, but they are not a reusable toolbar-visibility mechanism.
-
-Current test-button placement
-
-The circular button is now defined in ContentView’s outer root ZStack, outside the clipped GeometryReader subtree.
-
-It is currently:
-
-• 48×48 points.
-• Circular.
-• Reduced opacity.
-• Aligned bottomTrailing.
-• Allowed to extend through the bottom and trailing safe-area edges.
-• Hidden and non-hit-testable while settings or the keyboard screen is presented.
-
-The button can access ContentView state directly because it is already declared in ContentView. It could therefore toggle a new ContentView-owned Boolean without needing a separate environment object.
-
-Whether it would remain visible with toolbars hidden
-
-Yes, if toolbar visibility only controls MainScreenToolbarContent and displayModeButtonSection.
-
-The button is a sibling overlay in ContentView, not a child of either toolbar. Hiding the toolbars would not automatically hide or disable it.
-
-Its position could change indirectly if MainScreen recalculates its grid height after the toolbar sections disappear. The button itself would remain anchored to the outer display corner, but the grid could occupy more vertical space behind it.
-
-The current settings and keyboard guards should remain so it does not appear over those screens.
-
-Saved settings and behavior
-
-No current showToolbars value is persisted.
-
-A new transient @State Boolean would not affect saved screens, ScreenConfig files or user settings. It would reset when the view hierarchy is recreated.
-
-Making it @AppStorage would introduce persistence and a new user preference, which is not necessary for this test and should not be done without a separate decision.
-
-Existing gestures and controls would not be affected if the new state only gates toolbar construction and the test button action.
-
-Smallest safe implementation
-
-The smallest coherent implementation would be:
-
-1. Add a transient ContentView-owned Boolean, initially true.
-2. Pass a Binding<Bool> into MainScreen.
-3. Use the binding to conditionally render:
-   • MainScreenToolbarContent.
-   • The bottom display-mode toolbar.
-4. Change the grid’s reserved top and bottom toolbar dimensions to zero when toolbars are hidden, so the grid can use the newly available space.
-5. Change the temporary button action to toggle the binding.
-6. Keep the button visible only when the main screen is visible, as it is now.
-
-The button should remain outside the clipped GeometryReader subtree and outside the toolbar views.
-
-A smaller but less complete alternative would be to hide only the toolbar views while leaving the existing toolbar-height constants unchanged. That would leave unused space in the grid and could make the result look incorrect, so it is not the recommended implementation.
-
-Important limitation
-
-Because showToolbars does not exist in the current source, the requested connection cannot be made by reusing an existing state. It would require introducing new state and a binding path. No such state was inferred or added during this probe.
+• Hide toolbars on iPhone and iPad and confirm the first and last rows are fully visible.
+• Confirm the 8-point margins look appropriate in portrait and landscape.
+• Restore toolbars and verify the original layout returns exactly.
+• Check grid popup/editor positioning while toolbars are hidden.
+• Confirm the circular toggle remains tappable after rotation.

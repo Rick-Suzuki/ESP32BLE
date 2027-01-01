@@ -1321,3 +1321,14 @@ improved btn names
 V67.14
 added auto hide toolbars btn
 270101 Fri 1738
+
+V67.15
+ESP — Toggle toolbars with the circular button
+270101 Fri 1829
+
+
+
+
+
+
+

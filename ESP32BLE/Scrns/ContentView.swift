@@ -216,6 +216,7 @@ struct ContentView: View {
     @State private var settingsSelectedTemplatePath: String?
     @State private var isKeyboardScreenPresented = false
     @State private var isSettingsScreenPresented = true
+    @State private var showToolbars = true
     @State private var didPresentInitialSettingsScreen = false
     @State private var didApplyStartupOutputMode = false
     @State private var isDeletingAllData = false
@@ -326,6 +327,7 @@ struct ContentView: View {
                             showSettingsScreen()
                         },
                         isSettingsScreenPresented: isSettingsScreenPresented,
+                        showToolbars: $showToolbars,
                         settingsBLEText: $settingsBLEText
                     )
                     .frame(width: containerWidth, height: containerHeight)
@@ -423,6 +425,7 @@ struct ContentView: View {
     private var bottomRightTestButton: some View {
         Button {
             print("🐞 Bottom-right test button tapped")
+            showToolbars.toggle()
         } label: {
             Color.black
                 .frame(width: 48, height: 48)
