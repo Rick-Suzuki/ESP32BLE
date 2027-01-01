@@ -771,6 +771,7 @@ anything you want
 
 **Note:** This command works without an ESP32 or Mac Helper connection.
 """),
+		("toggle TBs", ".toggleTBs", "Toggle the top and bottom toolbars on the main screen. The grid expands when the toolbars are hidden. This setting is temporary and is not saved separately."),
 		// TODO
 		//-----------------------------------------------------------------------------------------------
 		// *** MEDIA ***

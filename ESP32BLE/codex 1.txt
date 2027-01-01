@@ -1,45 +1,81 @@
-Fixed the hidden-toolbar grid layout in Main_Screen.swift.
+Read-only findings
 
-Cause:
+Likely cause
 
-• The hidden state removed the toolbar spacing but gave the grid the full parent height.
-• MainScreenGridSection’s existing height calculation adds extra internal height when passed a zero reserved inset, causing the bottom row to extend beyond the available area.
-• The grid also had no top or bottom margin when toolbars were hidden.
-• Popup and outline overlays were still using the old toolbar-based grid top.
+Plain image-only buttons pass an image filename but no foreground symbol or text.
 
-Changes:
+During loading, buttonContent follows this path:
 
-• Added an 8-point top and bottom margin for the hidden-toolbar layout.
-• Hidden iPhone grid height is now calculated as:
+1. displayedImage is nil.
+2. There is no image foreground content.
+3. There is no SF Symbol or emoji.
+4. It falls through to textLabel(title: title).
 
-available height minus 16 points of total margin
+That title comes from the normal buttonTitle calculation. Depending on display mode, it is usually the command, filename, or combined command/text representation.
 
-• Preserved the existing shown-toolbar height calculation.
-• Kept the iPhone grid’s internal reservation compensation active while hidden so it does not over-allocate height.
-• On iPad, the hidden grid receives the same reservation adjustment and a bottom margin.
-• Updated gridTopY for popup and outline positioning:
-   • Toolbar shown: existing toolbar-based position.
-   • Toolbars hidden: the new 8-point top margin.
-• The calculation continues to use GeometryReader dimensions, so it recalculates during rotation.
-• The circular toggle button remains unchanged, visible and tappable in both states.
+Once the image loads, displayedImage becomes non-nil and imageBackgroundForegroundContent renders the image. The temporary text is therefore the normal fallback label, not a deliberate image-loading placeholder.
 
-Preserved:
+Why resizing triggers it
 
-• Rows and columns.
-• Relative button sizing.
-• Shown-toolbar layout.
-• Existing controls and saved data.
-• Transient showToolbars behavior.
+imageRequest includes:
 
-Validation:
+• image filename
+• button width and height
+• display scale
+• image refresh revision
+• main-screen visibility
+• scene phase
+• display mode
+• widget presence
 
-• Xcode project build completed successfully.
-• No device was run.
+Toolbar visibility changes the grid’s button dimensions. That changes imageRequest, so the .task(id:) is cancelled and restarted.
 
-Device checks still needed:
+At the beginning of the task, the current state is explicitly cleared:
 
-• Hide toolbars on iPhone and iPad and confirm the first and last rows are fully visible.
-• Confirm the 8-point margins look appropriate in portrait and landscape.
-• Restore toolbars and verify the original layout returns exactly.
-• Check grid popup/editor positioning while toolbars are hidden.
-• Confirm the circular toggle remains tappable after rotation.
+• buttonImage = nil
+• loadedImageRequest = ""
+
+Until the new image finishes loading, displayedImage returns nil because loadedImageRequest no longer matches the new request. The view then exposes the ordinary text fallback.
+
+The label view is not necessarily recreated. Main_GridSection gives it an identity based mainly on the index and raw entry. However, the image task is restarted because the size-dependent request ID changes, which is sufficient to produce the flash.
+
+Other resize paths
+
+The same mechanism can occur during:
+
+• device rotation
+• changes to grid dimensions
+• button resizing or movement that changes button geometry
+• display-mode changes
+• main-screen visibility changes
+• image-file refresh notifications
+• scene activation changes
+
+The duration depends on image lookup, downsampling and scheduling. The observed 0.1–0.25 seconds is consistent with the asynchronous reload path, but device measurement would be required to prove the exact timing.
+
+SF Symbols and image-backed symbols differ
+
+A plain image-only button falls through to the text fallback while the image is unavailable.
+
+A button with a plain image plus foreground text or symbol already enters imageBackgroundForegroundContent even before the image loads, so it generally has visible foreground content rather than the ordinary fallback.
+
+An SF Symbol button normally uses the SF Symbol branch. If its subtitle is also recognised as an image filename, the async image path can participate, but the fallback is normally the symbol rendering rather than ordinary command text.
+
+Smallest safe fix
+
+Keep the last successfully loaded image visible while a new size-specific image is being prepared, but only when it belongs to the same image filename or source.
+
+The safe design is:
+
+• Track the loaded image’s source identity separately from its size-specific request.
+• Do not clear the existing image merely because button dimensions changed.
+• Continue loading a new size-appropriate image asynchronously.
+• Replace the displayed image only after the new request completes successfully.
+• Clear the image immediately when the filename/source changes or becomes invalid, preventing an old image from appearing on a different button.
+• Retain the existing request cancellation and final request-identity checks.
+
+This would preserve image loading quality while preventing a resize from exposing the text fallback.
+
+A simpler alternative would be to remove button size from imageRequest, but that would stop reloads on resize and could leave an image prepared for an old size. It is less desirable for rotation, large layout changes and image quality.
+
+No files were modified, no build or app run was performed, and no commit or backup was created.

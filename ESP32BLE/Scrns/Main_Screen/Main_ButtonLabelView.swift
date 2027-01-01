@@ -221,7 +221,7 @@ struct MainScreenButtonLabelView: View {
         switch widgetDescriptor {
         case .add, .minus, .random, .textFileRandom, .stopwatch, .timer:
             return true
-        case .ambientSound, .clock, .day, .month, .year, .second, .minute, .hour, .dow, .date, .power, .none:
+        case .ambientSound, .toggleToolbars, .clock, .day, .month, .year, .second, .minute, .hour, .dow, .date, .power, .none:
             return false
         }
     }
@@ -371,7 +371,7 @@ struct MainScreenButtonLabelView: View {
     private func usesCorrectedWidgetDisplayModes(_ descriptor: MainGridWidgetDescriptor) -> Bool {
         switch descriptor {
         case .clock, .day, .month, .year, .second, .minute, .hour, .dow, .date,
-             .power, .add, .minus, .random, .textFileRandom, .stopwatch, .timer:
+             .power, .add, .minus, .random, .textFileRandom, .stopwatch, .timer, .toggleToolbars:
             return true
         case .ambientSound:
             return false
@@ -633,6 +633,8 @@ struct MainScreenButtonLabelView: View {
                 )
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .toggleToolbars:
+            renderWidgetHeader()
         }
     }
 
@@ -1126,6 +1128,7 @@ enum MainGridWidgetDescriptor {
     case stopwatch
     case ambientSound(filename: String, volume: MainGridAmbientSoundVolume)
     case timer(initialDuration: Int, completion: MainGridTimerCompletion?)
+    case toggleToolbars
 }
 
 enum MainGridAmbientSoundVolume {

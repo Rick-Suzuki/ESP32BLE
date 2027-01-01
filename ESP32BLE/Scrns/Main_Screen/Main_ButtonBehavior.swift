@@ -871,6 +871,16 @@ extension MainScreen {
             return
         }
 
+        if let widgetDescriptor = targetWidgetDescriptorForGridEntry(entry),
+           case .toggleToolbars = widgetDescriptor {
+            var transaction = Transaction()
+            transaction.animation = nil
+            withTransaction(transaction) {
+                showToolbars.toggle()
+            }
+            return
+        }
+
         if isMIDIControlChangeCommandForGridEntry(entry) {
             guard let command = midiControlChangeCommandForGridEntry(entry),
                   command.mode == .oneShot,
@@ -2387,6 +2397,8 @@ extension MainScreen {
                 initialDuration: max(initialDuration, 0),
                 completion: timerCompletion(from: completionText)
             )
+        case ".toggletbs":
+            return .toggleToolbars
         default:
             return nil
         }
@@ -2432,7 +2444,7 @@ extension MainScreen {
         let widgetCommands = [
             ".plus", ".minus", ".power", ".rnd", ".random", ".clock", ".date",
             ".dow", ".sec", ".min", ".hour", ".ord", ".ordinal", ".month", ".year", ".timer",
-            ".stop", ".stopwatch", ".amb", ".ambient"
+            ".stop", ".stopwatch", ".amb", ".ambient", ".toggletbs"
         ]
 
         return widgetCommands.contains { command in
@@ -2882,6 +2894,12 @@ extension MainScreen {
 
         let configuredText = displayText(from: resolvedAlternateDisplayText(for: entry))
             .trimmingCharacters(in: .whitespacesAndNewlines)
+        let isToggleToolbarsWidget: Bool
+        if case .toggleToolbars = targetWidgetDescriptorForGridEntry(entry) {
+            isToggleToolbarsWidget = true
+        } else {
+            isToggleToolbarsWidget = false
+        }
         let configuredHeader: MainGridWidgetHeaderContent
         if let symbolDisplay = parsedSFSymbolDisplay(for: entry) {
             configuredHeader = .symbol(name: symbolDisplay.name, subtitle: symbolDisplay.subtitle)
@@ -2889,6 +2907,8 @@ extension MainScreen {
             configuredHeader = .emoji(emoji: emojiDisplay.emoji, subtitle: emojiDisplay.subtitle)
         } else if !configuredText.isEmpty {
             configuredHeader = .text(configuredText)
+        } else if isToggleToolbarsWidget {
+            configuredHeader = .text("toggle TBs")
         } else {
             configuredHeader = .none
         }

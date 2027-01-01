@@ -1326,7 +1326,9 @@ V67.15
 ESP — Toggle toolbars with the circular button
 270101 Fri 1829
 
-
+V67.16
+ESP — Add the “toggle TBs” widget
+270101 Fri 1923
 
 
 
