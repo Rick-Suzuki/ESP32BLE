@@ -1,57 +1,88 @@
-Implemented the focused optimization.
+Read-only investigation completed. No files were changed, the button was not connected, and no commit or build was performed.
 
-Changed:
+Current source finding:
 
-• Main_Screen.swift
-   • Computes hasThreeFormMainGridEntries once at mainGridSection construction.
-   • Uses the original functionKeys-based predicate, not practiceShuffledFunctionKeys.
-   • Passes the result into MainScreenGridSection and each button-label call.
+There is no showToolbars state or symbol in the active project.
 
-• Main_GridSection.swift
-   • Threads the computed Boolean through all four button-label construction paths.
+A workspace-wide search found no definitions or references for:
 
-• Main_ButtonBehavior.swift
-   • buttonTitle(...) now receives the computed result.
-   • mainGridButtonLabel(...) passes that result to buttonTitle and MainScreenButtonLabelView.
-   • Removed repeated grid-label calls to hasThreeFormMainGridEntries.
+• showToolbars
+• toolbarsHidden
+• hideToolbars
+• equivalent toolbar-visibility state
 
-Unchanged:
+Therefore, there are currently no existing controls that toggle a general toolbar-visibility state.
 
-• The predicate’s implementation and eligibility rules.
-• Toolbar display-mode checks.
-• Display-mode cycling and normalization.
-• Practice menu and speech behavior.
-• Movement, persistence, undo/redo, animations and popup positioning.
-• Existing temporary movement diagnostics and AnyView boundaries.
-• Other working-tree changes.
+Existing related state
 
-Remaining callers of hasThreeFormMainGridEntries are intentionally unchanged:
+ContentView currently owns:
 
-• Main_ModePersistence.advanceDisplayMode()
-• Main_ModePersistence.normalizeDisplayModeForCurrentScreen()
-• Main_Screen toolbar construction
+• isSettingsScreenPresented
+• isKeyboardScreenPresented
 
-Those remain current-screen checks as requested.
+These control which major screen is shown, not whether the main toolbars are visible.
 
-Validation:
+MainScreen always constructs:
 
-• Xcode project build completed successfully.
-• git diff --check reported no whitespace errors.
-• Source search confirms the grid label path now uses the passed value rather than rescanning for each label.
+• MainScreenToolbarContent for the top toolbar.
+• displayModeButtonSection for the bottom toolbar.
 
-The value is recomputed whenever mainGridSection is rebuilt, so edits, imports, screen switches, undo/redo and other existing grid-invalidating state changes obtain the current result. No persistent cache or manual invalidation path was introduced.
+The bottom toolbar also contains the button-action mode, speech controls, stop-media control and display-mode button. None of those controls currently hide the toolbar.
 
-Limitations:
+The existing edit/settings/keyboard states can suppress or replace parts of the main screen, but they are not a reusable toolbar-visibility mechanism.
 
-• I did not run the app or device tests.
-• Toolbar and display-mode persistence callers still evaluate the original predicate independently.
-• A device comparison is still needed to measure movement impact.
+Current test-button placement
 
-Suggested test:
+The circular button is now defined in ContentView’s outer root ZStack, outside the clipped GeometryReader subtree.
 
-1. On the same iPad mini, move one button on the simple screen and record the existing diagnostics.
-2. Repeat the identical move on the complex screen.
-3. Confirm ordinary screens retain their existing four-mode cycle.
-4. Confirm a two-form entry screen still uses the ordinary behavior.
-5. Confirm a three-form entry screen still cycles Command, Button first and Button second.
-6. Switch screens, edit content, undo/redo and import content, then verify the displayed labels and mode cycle reflect the current screen.
+It is currently:
+
+• 48×48 points.
+• Circular.
+• Reduced opacity.
+• Aligned bottomTrailing.
+• Allowed to extend through the bottom and trailing safe-area edges.
+• Hidden and non-hit-testable while settings or the keyboard screen is presented.
+
+The button can access ContentView state directly because it is already declared in ContentView. It could therefore toggle a new ContentView-owned Boolean without needing a separate environment object.
+
+Whether it would remain visible with toolbars hidden
+
+Yes, if toolbar visibility only controls MainScreenToolbarContent and displayModeButtonSection.
+
+The button is a sibling overlay in ContentView, not a child of either toolbar. Hiding the toolbars would not automatically hide or disable it.
+
+Its position could change indirectly if MainScreen recalculates its grid height after the toolbar sections disappear. The button itself would remain anchored to the outer display corner, but the grid could occupy more vertical space behind it.
+
+The current settings and keyboard guards should remain so it does not appear over those screens.
+
+Saved settings and behavior
+
+No current showToolbars value is persisted.
+
+A new transient @State Boolean would not affect saved screens, ScreenConfig files or user settings. It would reset when the view hierarchy is recreated.
+
+Making it @AppStorage would introduce persistence and a new user preference, which is not necessary for this test and should not be done without a separate decision.
+
+Existing gestures and controls would not be affected if the new state only gates toolbar construction and the test button action.
+
+Smallest safe implementation
+
+The smallest coherent implementation would be:
+
+1. Add a transient ContentView-owned Boolean, initially true.
+2. Pass a Binding<Bool> into MainScreen.
+3. Use the binding to conditionally render:
+   • MainScreenToolbarContent.
+   • The bottom display-mode toolbar.
+4. Change the grid’s reserved top and bottom toolbar dimensions to zero when toolbars are hidden, so the grid can use the newly available space.
+5. Change the temporary button action to toggle the binding.
+6. Keep the button visible only when the main screen is visible, as it is now.
+
+The button should remain outside the clipped GeometryReader subtree and outside the toolbar views.
+
+A smaller but less complete alternative would be to hide only the toolbar views while leaving the existing toolbar-height constants unchanged. That would leave unused space in the grid and could make the result look incorrect, so it is not the recommended implementation.
+
+Important limitation
+
+Because showToolbars does not exist in the current source, the requested connection cannot be made by reusing an existing state. It would require introducing new state and a binding path. No such state was inferred or added during this probe.

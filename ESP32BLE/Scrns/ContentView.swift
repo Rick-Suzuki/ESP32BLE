@@ -291,13 +291,12 @@ struct ContentView: View {
                         selectDocumentNamedFromGrid: selectDocumentNamedFromGrid,
                         selectScreenDocumentNamedForSpeechOpen: selectScreenDocumentNamedForSpeechOpen,
                         resizeVisibleBoxCount: resizeSelectedDocumentGrid,
-                        moveFunctionKeySlot: { sourceIndex, targetIndex, span, gridDimensions, timingRequest in
+                        moveFunctionKeySlot: { sourceIndex, targetIndex, span, gridDimensions in
                             moveSelectedDocumentSlot(
                                 from: sourceIndex,
                                 to: targetIndex,
                                 span: span,
-                                gridDimensions: gridDimensions,
-                                movementTiming: timingRequest
+                                gridDimensions: gridDimensions
                             )
                         },
                         duplicateFunctionKeySlot: duplicateSelectedDocumentSlot,
@@ -307,9 +306,6 @@ struct ContentView: View {
                         },
                         restoreFunctionKeySlotLines: { slotLines in
                             return persistSlotLines(slotLines)
-                        },
-                        restoreMovementSlotLines: { slotLines, timingRequest in
-                            persistSlotLines(slotLines, movementTiming: timingRequest)
                         },
                         restoreCompleteGridStateInContentView: { snapshot, publishVisibleGridState in
                             restoreCompleteGridState(
@@ -346,6 +342,11 @@ struct ContentView: View {
                 .clipped()
                 .ignoresSafeArea(.keyboard)
             }
+
+            bottomRightTestButton
+                .opacity(isSettingsScreenPresented || isKeyboardScreenPresented ? 0 : 1)
+                .allowsHitTesting(!isSettingsScreenPresented && !isKeyboardScreenPresented)
+
             .ignoresSafeArea(.keyboard)
         }
         .ignoresSafeArea(.keyboard)
@@ -417,6 +418,22 @@ struct ContentView: View {
                 applyKeepScreenAwakePreference()
             }
         }
+    }
+
+    private var bottomRightTestButton: some View {
+        Button {
+            print("🐞 Bottom-right test button tapped")
+        } label: {
+            Color.black
+                .frame(width: 48, height: 48)
+                .clipShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .opacity(0.45)
+        .padding(.trailing, 2)
+        .padding(.bottom, 2)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+        .ignoresSafeArea(.container, edges: [.bottom, .trailing])
     }
 
     private func applyKeepScreenAwakePreference() {
@@ -1109,45 +1126,16 @@ struct ContentView: View {
     }
 
     @discardableResult
-    private func persistSlotLines(
-        _ slotLines: [String],
-        movementTiming: MainGridEditTimingRequest? = nil
-    ) -> Bool {
-        let persistenceStartedAt = MainGridEditTiming.now()
+    private func persistSlotLines(_ slotLines: [String]) -> Bool {
         let normalizedLines = Array(slotLines.prefix(maxFunctionKeyCount))
             .map(escapedSlotLineForPersistence)
         let contents = normalizedLines.joined(separator: "\n")
-        defer {
-            if let movementTiming {
-                MainGridEditTiming.emit(
-                    movementTiming,
-                    phase: "persistence-total",
-                    startedAt: persistenceStartedAt
-                )
-            }
-        }
 
-        let saveStartedAt = MainGridEditTiming.now()
         let saveResult = saveMainScreenText(contents)
-        if let movementTiming {
-            MainGridEditTiming.emit(
-                movementTiming,
-                phase: "persistence-disk",
-                startedAt: saveStartedAt
-            )
-        }
 
         switch saveResult {
         case .saved, .unchanged:
-            let publicationStartedAt = MainGridEditTiming.now()
             applySlotLines(normalizedLines)
-            if let movementTiming {
-                MainGridEditTiming.emit(
-                    movementTiming,
-                    phase: "slot-parse-publication",
-                    startedAt: publicationStartedAt
-                )
-            }
             return true
         case .conflict:
             presentMainScreenSaveAlert(
@@ -1875,10 +1863,8 @@ struct ContentView: View {
         from sourceIndex: Int,
         to targetIndex: Int,
         span: Int,
-        gridDimensions: GridDimensions,
-        movementTiming: MainGridEditTimingRequest
+        gridDimensions: GridDimensions
     ) -> Int? {
-        let planningStartedAt = MainGridEditTiming.now()
         guard sourceIndex != targetIndex,
               functionKeySlotLines.indices.contains(sourceIndex),
               targetIndex >= 0,
@@ -1909,13 +1895,6 @@ struct ContentView: View {
         ) else {
             return nil
         }
-        MainGridEditTiming.emit(
-            movementTiming,
-            phase: "planning-validation",
-            startedAt: planningStartedAt
-        )
-
-        let mutationStartedAt = MainGridEditTiming.now()
         guard let movedSourceAnchor = movePlan.first(where: { $0.tile.anchor == sourceIndex })?.anchor else {
             return nil
         }
@@ -1950,13 +1929,7 @@ struct ContentView: View {
                 updatedLines[continuation.index] = continuation.token
             }
         }
-        MainGridEditTiming.emit(
-            movementTiming,
-            phase: "mutation",
-            startedAt: mutationStartedAt
-        )
-
-        guard persistSlotLines(updatedLines, movementTiming: movementTiming) else {
+        guard persistSlotLines(updatedLines) else {
             return nil
         }
         return movedSourceAnchor

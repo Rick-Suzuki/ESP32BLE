@@ -1318,4 +1318,6 @@ slow btn moves on complex screens
 improved btn names
 270101 Fri 1604
 
-
+V67.14
+added auto hide toolbars btn
+270101 Fri 1738

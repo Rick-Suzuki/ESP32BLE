@@ -318,7 +318,6 @@ struct MainScreenToolbarContent: View {
 							didRecognizeKBLongPress = false
 							return
 						}
-									print("🐞 KB short tap action: requesting Practice menu")
 										isPracticeMenuPresented = true
 			} label: {
 				Text("KB")
@@ -336,7 +335,6 @@ struct MainScreenToolbarContent: View {
 					.clipShape(.rect(cornerRadius: 10))
 					.contentShape(.rect)
 				.onAppear {
-					print("🐞 KB button appeared; isPad=\(isPad); disabled=\(isGridEditModeEnabled || editingSlotIndex != nil)")
 				}
 			}
 			.accessibilityAction(named: "Open Keyboard") {
@@ -347,14 +345,12 @@ struct MainScreenToolbarContent: View {
 				LongPressGesture(minimumDuration: 0.5)
 					.onEnded { _ in
 							didRecognizeKBLongPress = true
-							print("🐞 KB long press recognized")
 						isPracticeMenuPresented = false
 						openKeyboardScreen()
 					}
 			)
 				.simultaneousGesture(
 					TapGesture().onEnded {
-						print("🐞 KB tap gesture observed")
 					}
 				)
 			.popover(
@@ -462,14 +458,11 @@ struct MainScreenToolbarContent: View {
 					.background(Color(.systemBackground))
 					.presentationCompactAdaptation(.popover)
 				.onAppear {
-					print("🐞 KB Practice popover content appeared")
 				}
 				.onDisappear {
-					print("🐞 KB Practice popover content disappeared")
 				}
 			}
 			.onChange(of: isPracticeMenuPresented) { _, isPresented in
-				print("🐞 KB Practice menu state: \(isPresented)")
 			}
 			.disabled(isGridEditModeEnabled || editingSlotIndex != nil)
 			//

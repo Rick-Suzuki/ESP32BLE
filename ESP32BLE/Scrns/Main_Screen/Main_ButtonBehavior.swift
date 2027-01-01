@@ -2980,22 +2980,13 @@ extension MainScreen {
                         return
                     }
 
-                    if activeEditMovementStartedAt == nil {
-                        activeEditMovementStartedAt = MainGridEditTiming.now()
-                        MainGridEditTiming.emitGestureStart(
-                            sourceIndex: index,
-                            gridDimensions: gridDimensions,
-                            visibleSlotCount: visibleBoxCount
-                        )
-                    }
                     activeDragIndex = index
                 }
                 .onEnded { value in
                     handleEditDragEnded(
                         from: index,
                         translation: value.translation,
-                        gridDimensions: gridDimensions,
-                        startedAt: activeEditMovementStartedAt
+                        gridDimensions: gridDimensions
                     )
                 }
         )
