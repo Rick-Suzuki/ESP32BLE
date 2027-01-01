@@ -1306,7 +1306,13 @@ btm right btn text better, espsically iphones
 V67.11
 ESP — SOFT EDITOR QUICK: NUMPAD KEYS
 ESP — NUMPAD QUICK PANEL REFINEMENTS
+added 256 keys in total
 270101 Fri 1238
+
+V67.12
+quick keys panel not tall enough - fixed
+270101 Fri 1309
+
 
 
 

@@ -7363,7 +7363,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                         },
                         onDescriptionSelected: { smartCommandDescription = $0 },
                         onClose: { isSoftEditorAccessoryPaletteVisible = false },
-                        bottomHeightAdjustment: isPad ? 0 : SoftEditorAccessoryConfiguration.iPhoneToolsHelperBottomHeightAdjustment
+                        bottomHeightAdjustment: isPad ? 0 : SoftEditorAccessoryConfiguration.iPhoneToolsHelperBottomHeightAdjustment,
+                        submenuHeight: isPad ? SoftEditorAccessoryConfiguration.filesMenuHeight : toolsHelperHeight
                     )
                     .frame(
                         width: pickerWidth,
@@ -7436,7 +7437,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                         },
                         onDescriptionSelected: { smartCommandDescription = $0 },
                         onClose: { isSoftEditorAccessoryPaletteVisible = false },
-                        bottomHeightAdjustment: isPad ? 0 : SoftEditorAccessoryConfiguration.iPhoneToolsHelperBottomHeightAdjustment
+                        bottomHeightAdjustment: isPad ? 0 : SoftEditorAccessoryConfiguration.iPhoneToolsHelperBottomHeightAdjustment,
+                        submenuHeight: isPad ? SoftEditorAccessoryConfiguration.filesMenuHeight : fallbackHeight
                     )
                     .frame(width: fallbackWidth, height: fallbackHeight)
                     .position(x: fallbackWidth / 2 + 8, y: fallbackHeight / 2 + 8)
@@ -10073,6 +10075,7 @@ private struct SoftEditorAccessoryPalette: View {
     let onDescriptionSelected: (String) -> Void
     let onClose: () -> Void
     let bottomHeightAdjustment: CGFloat
+    let submenuHeight: CGFloat
     // MARK: - BM:🅱️ add your comments here
     // Files presentation is intentionally local to this accessory-bar view; the Boolean below
     // controls both category and file-list rendering without MainScreen presentation state.
@@ -10148,7 +10151,7 @@ private struct SoftEditorAccessoryPalette: View {
                 )
                 .frame(
                     width: filesPanelWidth,
-                    height: SoftEditorAccessoryConfiguration.filesMenuHeight
+                    height: submenuHeight
                 )
                 .contentShape(Rectangle())
                 .allowsHitTesting(true)
@@ -10169,7 +10172,7 @@ private struct SoftEditorAccessoryPalette: View {
                 )
                 .frame(
                     width: filesPanelWidth,
-                    height: SoftEditorAccessoryConfiguration.filesMenuHeight
+                    height: submenuHeight
                 )
                 .contentShape(Rectangle())
                 .allowsHitTesting(true)
@@ -10185,7 +10188,7 @@ private struct SoftEditorAccessoryPalette: View {
                     onColonInsert: onNumpadColonInsert,
                     onClose: { showNumpadMenu = false }
                 )
-                .frame(width: filesPanelWidth, height: SoftEditorAccessoryConfiguration.filesMenuHeight)
+                .frame(width: filesPanelWidth, height: submenuHeight)
                 .contentShape(Rectangle())
                 .allowsHitTesting(true)
                 .zIndex(600)
@@ -10217,8 +10220,8 @@ private struct SoftEditorAccessoryPalette: View {
             )
             .frame(
                 maxWidth: .infinity,
-                minHeight: SoftEditorAccessoryConfiguration.filesMenuHeight,
-                maxHeight: SoftEditorAccessoryConfiguration.filesMenuHeight,
+                minHeight: submenuHeight,
+                maxHeight: submenuHeight,
                 alignment: .topLeading
             )
             .zIndex(500)
@@ -10231,8 +10234,8 @@ private struct SoftEditorAccessoryPalette: View {
             )
             .frame(
                 maxWidth: .infinity,
-                minHeight: SoftEditorAccessoryConfiguration.filesMenuHeight,
-                maxHeight: SoftEditorAccessoryConfiguration.filesMenuHeight,
+                minHeight: submenuHeight,
+                maxHeight: submenuHeight,
                 alignment: .topLeading
             )
             .zIndex(500)
@@ -10347,6 +10350,7 @@ private struct SoftEditorNumpadMenu: View {
 
             Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .buttonStyle(.plain)
         .padding(.horizontal, 4)
         .padding(.bottom, 8)
@@ -10404,6 +10408,7 @@ private struct SoftEditorAccessoryTimeMenu: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .buttonStyle(.plain)
         .padding(.horizontal, SoftEditorAccessoryConfiguration.filesMenuContentPadding)
         .foregroundStyle(.white)
@@ -10636,6 +10641,7 @@ private struct SoftEditorAccessoryFilesMenu: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .buttonStyle(.plain)
         // Files uses the same dark Tools-panel background and white border. The width comes
         // from the owning Tools panel; these values keep every label inside the panel edge.
