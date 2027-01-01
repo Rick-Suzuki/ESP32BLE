@@ -1,81 +1,105 @@
 Read-only findings
 
-Likely cause
+Tap path
 
-Plain image-only buttons pass an image filename but no foreground symbol or text.
+.toggleTBs is handled by the normal grid button path:
 
-During loading, buttonContent follows this path:
+1. Main_GridSection creates a standard Button for the widget.
+2. The tap calls onPracticeCardTap.
+3. It calls onButtonClick.
+4. If Bluetooth output is enabled, it calls sendLine.
+5. sendLine reaches handlePracticeTap and then sendMainGridEntry.
+6. sendMainGridEntry toggles showToolbars and returns.
 
-1. displayedImage is nil.
-2. There is no image foreground content.
-3. There is no SF Symbol or emoji.
-4. It falls through to textLabel(title: title).
+The toggle widget is intentionally not in the interactive-widget subset, so it uses the same path as ordinary non-MIDI buttons.
 
-That title comes from the normal buttonTitle calculation. Depending on display mode, it is usually the command, filename, or combined command/text representation.
+Audio path
 
-Once the image loads, displayedImage becomes non-nil and imageBackgroundForegroundContent renders the image. The temporary text is therefore the normal fallback label, not a deliberate image-loading placeholder.
+MainScreen.onButtonClick contains:
 
-Why resizing triggers it
+• If the mode is not speech
+• And shouldPlayOptionalClick(for:) returns true
+• Play ButtonClickFeedback
 
-imageRequest includes:
+.toggleTBs currently passes shouldPlayOptionalClick because it is not:
 
-• image filename
-• button width and height
-• display scale
-• image refresh revision
-• main-screen visibility
-• scene phase
-• display mode
-• widget presence
+• MIDI
+• MIDI CC
+• ordinary sound
+• spoken text
+• spoken filename
 
-Toolbar visibility changes the grid’s button dimensions. That changes imageRequest, so the .task(id:) is cancelled and restarted.
+ButtonClickFeedback schedules KeypressSoundManager.playSelectedSound() on the main actor.
 
-At the beginning of the task, the current state is explicitly cleared:
+KeypressSoundManager then either:
 
-• buttonImage = nil
-• loadedImageRequest = ""
+• Plays an already prepared AVAudioPlayer through playFromPreparedPool, or
+• Starts asynchronous preparation of the selected keypress sound.
 
-Until the new image finishes loading, displayedImage returns nil because loadedImageRequest no longer matches the new request. The view then exposes the ordinary text fallback.
+The selected keypress sound is the likely source of the warning. AVAudioPlayer playback can cause AVAudioSession activation internally, and that activation can produce the warning when initiated from the main thread. The toggle itself only changes a SwiftUI binding and does not call AVAudioSession.
 
-The label view is not necessarily recreated. Main_GridSection gives it an identity based mainly on the index and raw entry. However, the image task is restarted because the size-dependent request ID changes, which is sufficient to produce the flash.
+Direct audio-session calls
 
-Other resize paths
+The explicit AVAudioSession configuration paths are used for:
 
-The same mechanism can occur during:
+• Speech playback
+• Speech recognition
+• Speech-recognition deactivation
+• Settings sound preparation
 
-• device rotation
-• changes to grid dimensions
-• button resizing or movement that changes button geometry
-• display-mode changes
-• main-screen visibility changes
-• image-file refresh notifications
-• scene activation changes
+The toggle path does not directly call those methods.
 
-The duration depends on image lookup, downsampling and scheduling. The observed 0.1–0.25 seconds is consistent with the asynchronous reload path, but device measurement would be required to prove the exact timing.
+When speech mode is active, MainScreen suppresses optional click feedback and sendMainGridEntry follows the speech path instead. Therefore the keypress-sound path should not run for the toggle in speech mode.
 
-SF Symbols and image-backed symbols differ
+Relation to the image-loading change
 
-A plain image-only button falls through to the text fallback while the image is unavailable.
+There is no code connection between the recent image-loading change and audio-session activation.
 
-A button with a plain image plus foreground text or symbol already enters imageBackgroundForegroundContent even before the image loads, so it generally has visible foreground content rather than the ordinary fallback.
+The image code uses:
 
-An SF Symbol button normally uses the SF Symbol branch. If its subtitle is also recognised as an image filename, the async image path can participate, but the fallback is normally the symbol rendering rather than ordinary command text.
+• CGImageSource
+• UIImage creation
+• a detached utility task
+• SwiftUI image state
+
+It does not access AVAudioSession, AVAudioPlayer or KeypressSoundManager. The warning is therefore independent of the image flash fix.
+
+Same path as ordinary buttons
+
+Yes. Ordinary non-MIDI buttons also call onButtonClick and can trigger ButtonClickFeedback. The toggle widget currently participates in that same optional-click feedback.
+
+MIDI buttons and interactive widgets use different paths and generally do not call the same optional-click handler.
+
+Likely explanation
+
+The warning is likely conditional:
+
+• If keypress click feedback is disabled, tapping toggle should not reach audio playback.
+• If click feedback is enabled and a sound is selected, tapping toggle can invoke AVAudioPlayer playback.
+• The warning may appear when the player or underlying audio session becomes active.
+
+This is strongly supported by the code path, but the exact AVAudioSession operation producing the warning is inside Apple’s audio implementation and cannot be confirmed from this source alone.
 
 Smallest safe fix
 
-Keep the last successfully loaded image visible while a new size-specific image is being prepared, but only when it belongs to the same image filename or source.
+The narrowest fix would be to exclude only .toggleTBs from optional click feedback while leaving ordinary-button feedback unchanged.
 
-The safe design is:
+That would:
 
-• Track the loaded image’s source identity separately from its size-specific request.
-• Do not clear the existing image merely because button dimensions changed.
-• Continue loading a new size-appropriate image asynchronously.
-• Replace the displayed image only after the new request completes successfully.
-• Clear the image immediately when the filename/source changes or becomes invalid, preventing an old image from appearing on a different button.
-• Retain the existing request cancellation and final request-identity checks.
+• Prevent the toggle widget from entering KeypressSoundManager.
+• Leave toolbar toggling unchanged.
+• Leave speech behavior unchanged.
+• Avoid changing the audio implementation globally.
+• Preserve click sounds for ordinary buttons.
 
-This would preserve image loading quality while preventing a resize from exposing the text fallback.
+If the toggle must also produce click feedback, the broader fix would be to modernize KeypressSoundManager playback/session activation using the project’s asynchronous audio-session coordinator. That would require more testing because it affects every button with click feedback and could interact with speech recognition.
 
-A simpler alternative would be to remove button size from imageRequest, but that would stop reloads on resize and could leave an image prepared for an old size. It is less desirable for rotation, large layout changes and image quality.
+Focused confirmation
+
+1. Disable the selected button-click sound and tap .toggleTBs.
+2. Enable it and tap .toggleTBs.
+3. Tap an ordinary button with the same click-sound setting.
+4. Tap .toggleTBs in speech mode.
+5. Compare whether the warning occurs only when click feedback is active.
 
 No files were modified, no build or app run was performed, and no commit or backup was created.

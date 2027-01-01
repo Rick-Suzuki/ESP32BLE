@@ -1,109 +1,104 @@
-🐞 edit-move id=1 operation=drag phase=gesture-duration source=19 destination=18 gestureElapsedMs=76.2
-🐞 edit-move id=1 operation=drag phase=target-validation source=19 destination=18 releaseElapsedMs=0.9 phaseElapsedMs=0.9
-🐞 edit-move id=1 operation=drag phase=pre-movement-snapshot source=19 destination=18 releaseElapsedMs=0.9 phaseElapsedMs=0.0
-🐞 edit-move id=1 operation=drag phase=source-span-resolution source=19 destination=18 releaseElapsedMs=1.0 phaseElapsedMs=0.0
-🐞 edit-move id=1 operation=drag phase=planning-validation source=19 destination=18 releaseElapsedMs=1.7 phaseElapsedMs=0.7
-🐞 edit-move id=1 operation=drag phase=mutation source=19 destination=18 releaseElapsedMs=1.7 phaseElapsedMs=0.0
-🐞 edit-move id=1 operation=drag phase=persistence-disk source=19 destination=18 releaseElapsedMs=6.8 phaseElapsedMs=4.9
-🐞 edit-move id=1 operation=drag phase=slot-parse-publication source=19 destination=18 releaseElapsedMs=7.1 phaseElapsedMs=0.2
-🐞 edit-move id=1 operation=drag phase=persistence-total source=19 destination=18 releaseElapsedMs=7.1 phaseElapsedMs=5.4
-🐞 edit-move id=1 operation=drag phase=slot-move-closure source=19 destination=18 releaseElapsedMs=7.1 phaseElapsedMs=6.1
-🐞 edit-move id=1 operation=drag phase=undo-snapshot source=19 destination=18 releaseElapsedMs=7.1 phaseElapsedMs=0.0
-🐞 edit-move id=1 operation=drag phase=post-mutation-state-popup-scheduling source=19 destination=18 releaseElapsedMs=7.2 phaseElapsedMs=0.0
-🐞 edit-move id=1 operation=drag phase=synchronous-total-before-frame-callback source=19 destination=18 releaseElapsedMs=7.2 phaseElapsedMs=7.2
-🐞 edit-move id=2 operation=drag phase=gesture-duration source=18 destination=17 gestureElapsedMs=88.5
-🐞 edit-move id=2 operation=drag phase=target-validation source=18 destination=17 releaseElapsedMs=0.1 phaseElapsedMs=0.1
-🐞 edit-move id=2 operation=drag phase=pre-movement-snapshot source=18 destination=17 releaseElapsedMs=0.1 phaseElapsedMs=0.0
-🐞 edit-move id=2 operation=drag phase=source-span-resolution source=18 destination=17 releaseElapsedMs=0.2 phaseElapsedMs=0.0
-🐞 edit-move id=2 operation=drag phase=planning-validation source=18 destination=17 releaseElapsedMs=0.4 phaseElapsedMs=0.3
-🐞 edit-move id=2 operation=drag phase=mutation source=18 destination=17 releaseElapsedMs=0.5 phaseElapsedMs=0.0
-🐞 edit-move id=2 operation=drag phase=persistence-disk source=18 destination=17 releaseElapsedMs=6.8 phaseElapsedMs=6.2
-🐞 edit-move id=2 operation=drag phase=slot-parse-publication source=18 destination=17 releaseElapsedMs=7.1 phaseElapsedMs=0.3
-🐞 edit-move id=2 operation=drag phase=persistence-total source=18 destination=17 releaseElapsedMs=7.1 phaseElapsedMs=6.7
-🐞 edit-move id=2 operation=drag phase=slot-move-closure source=18 destination=17 releaseElapsedMs=7.1 phaseElapsedMs=7.0
-🐞 edit-move id=2 operation=drag phase=undo-snapshot source=18 destination=17 releaseElapsedMs=7.2 phaseElapsedMs=0.0
-🐞 edit-move id=2 operation=drag phase=post-mutation-state-popup-scheduling source=18 destination=17 releaseElapsedMs=7.2 phaseElapsedMs=0.0
-🐞 edit-move id=2 operation=drag phase=synchronous-total-before-frame-callback source=18 destination=17 releaseElapsedMs=7.2 phaseElapsedMs=7.2
-🐞 edit-move id=3 operation=drag phase=gesture-duration source=17 destination=9 gestureElapsedMs=89.3
-🐞 edit-move id=3 operation=drag phase=target-validation source=17 destination=9 releaseElapsedMs=0.1 phaseElapsedMs=0.1
-🐞 edit-move id=3 operation=drag phase=pre-movement-snapshot source=17 destination=9 releaseElapsedMs=0.1 phaseElapsedMs=0.0
-🐞 edit-move id=3 operation=drag phase=source-span-resolution source=17 destination=9 releaseElapsedMs=0.2 phaseElapsedMs=0.0
-🐞 edit-move id=3 operation=drag phase=planning-validation source=17 destination=9 releaseElapsedMs=0.4 phaseElapsedMs=0.3
-🐞 edit-move id=3 operation=drag phase=mutation source=17 destination=9 releaseElapsedMs=0.5 phaseElapsedMs=0.0
-🐞 edit-move id=3 operation=drag phase=persistence-disk source=17 destination=9 releaseElapsedMs=7.5 phaseElapsedMs=6.8
-🐞 edit-move id=3 operation=drag phase=slot-parse-publication source=17 destination=9 releaseElapsedMs=7.8 phaseElapsedMs=0.3
-🐞 edit-move id=3 operation=drag phase=persistence-total source=17 destination=9 releaseElapsedMs=7.8 phaseElapsedMs=7.3
-🐞 edit-move id=3 operation=drag phase=slot-move-closure source=17 destination=9 releaseElapsedMs=7.8 phaseElapsedMs=7.6
-🐞 edit-move id=3 operation=drag phase=undo-snapshot source=17 destination=9 releaseElapsedMs=7.8 phaseElapsedMs=0.0
-🐞 edit-move id=3 operation=drag phase=post-mutation-state-popup-scheduling source=17 destination=9 releaseElapsedMs=7.8 phaseElapsedMs=0.0
-🐞 edit-move id=3 operation=drag phase=synchronous-total-before-frame-callback source=17 destination=9 releaseElapsedMs=7.8 phaseElapsedMs=7.8
-🐞 edit-move id=4 operation=drag phase=gesture-duration source=9 destination=1 gestureElapsedMs=86.2
-🐞 edit-move id=4 operation=drag phase=target-validation source=9 destination=1 releaseElapsedMs=0.1 phaseElapsedMs=0.1
-🐞 edit-move id=4 operation=drag phase=pre-movement-snapshot source=9 destination=1 releaseElapsedMs=0.1 phaseElapsedMs=0.0
-🐞 edit-move id=4 operation=drag phase=source-span-resolution source=9 destination=1 releaseElapsedMs=0.2 phaseElapsedMs=0.0
-🐞 edit-move id=4 operation=drag phase=planning-validation source=9 destination=1 releaseElapsedMs=0.4 phaseElapsedMs=0.3
-🐞 edit-move id=4 operation=drag phase=mutation source=9 destination=1 releaseElapsedMs=0.5 phaseElapsedMs=0.0
-🐞 edit-move id=4 operation=drag phase=persistence-disk source=9 destination=1 releaseElapsedMs=7.2 phaseElapsedMs=6.6
-🐞 edit-move id=4 operation=drag phase=slot-parse-publication source=9 destination=1 releaseElapsedMs=7.5 phaseElapsedMs=0.3
-🐞 edit-move id=4 operation=drag phase=persistence-total source=9 destination=1 releaseElapsedMs=7.5 phaseElapsedMs=7.0
-🐞 edit-move id=4 operation=drag phase=slot-move-closure source=9 destination=1 releaseElapsedMs=7.5 phaseElapsedMs=7.3
-🐞 edit-move id=4 operation=drag phase=undo-snapshot source=9 destination=1 releaseElapsedMs=7.5 phaseElapsedMs=0.0
-🐞 edit-move id=4 operation=drag phase=post-mutation-state-popup-scheduling source=9 destination=1 releaseElapsedMs=7.6 phaseElapsedMs=0.0
-🐞 edit-move id=4 operation=drag phase=synchronous-total-before-frame-callback source=9 destination=1 releaseElapsedMs=7.6 phaseElapsedMs=7.6
-/Users/mini/00-Home/Xcode/Projects2/100_IOS PROJECTS/10_IN_PROG/ESP32_BLE/ESP32BLE/ESP32BLE/consoles/console mini.txt
-🐞 edit-move id=5 operation=drag phase=gesture-duration source=1 destination=2 gestureElapsedMs=100.2
-🐞 edit-move id=5 operation=drag phase=target-validation source=1 destination=2 releaseElapsedMs=0.2 phaseElapsedMs=0.2
-🐞 edit-move id=5 operation=drag phase=pre-movement-snapshot source=1 destination=2 releaseElapsedMs=0.2 phaseElapsedMs=0.0
-🐞 edit-move id=5 operation=drag phase=source-span-resolution source=1 destination=2 releaseElapsedMs=0.2 phaseElapsedMs=0.0
-🐞 edit-move id=5 operation=drag phase=planning-validation source=1 destination=2 releaseElapsedMs=0.5 phaseElapsedMs=0.3
-🐞 edit-move id=5 operation=drag phase=mutation source=1 destination=2 releaseElapsedMs=0.5 phaseElapsedMs=0.0
-🐞 edit-move id=5 operation=drag phase=persistence-disk source=1 destination=2 releaseElapsedMs=5.7 phaseElapsedMs=5.0
-🐞 edit-move id=5 operation=drag phase=slot-parse-publication source=1 destination=2 releaseElapsedMs=6.0 phaseElapsedMs=0.3
-🐞 edit-move id=5 operation=drag phase=persistence-total source=1 destination=2 releaseElapsedMs=6.0 phaseElapsedMs=5.5
-🐞 edit-move id=5 operation=drag phase=slot-move-closure source=1 destination=2 releaseElapsedMs=6.0 phaseElapsedMs=5.8
-🐞 edit-move id=5 operation=drag phase=undo-snapshot source=1 destination=2 releaseElapsedMs=6.1 phaseElapsedMs=0.0
-🐞 edit-move id=5 operation=drag phase=post-mutation-state-popup-scheduling source=1 destination=2 releaseElapsedMs=6.1 phaseElapsedMs=0.0
-🐞 edit-move id=5 operation=drag phase=synchronous-total-before-frame-callback source=1 destination=2 releaseElapsedMs=6.1 phaseElapsedMs=6.1
-🐞 edit-move id=5 operation=drag phase=rendered-button-frame-callback source=1 destination=2 releaseElapsedMs=82.0 phaseElapsedMs=82.0 callback-not-proof-of-displayed-frame
-🐞 edit-move id=6 operation=drag phase=gesture-duration source=2 destination=3 gestureElapsedMs=101.1
-🐞 edit-move id=6 operation=drag phase=target-validation source=2 destination=3 releaseElapsedMs=0.1 phaseElapsedMs=0.1
-🐞 edit-move id=6 operation=drag phase=pre-movement-snapshot source=2 destination=3 releaseElapsedMs=0.1 phaseElapsedMs=0.0
-🐞 edit-move id=6 operation=drag phase=source-span-resolution source=2 destination=3 releaseElapsedMs=0.2 phaseElapsedMs=0.0
-🐞 edit-move id=6 operation=drag phase=planning-validation source=2 destination=3 releaseElapsedMs=0.4 phaseElapsedMs=0.3
-🐞 edit-move id=6 operation=drag phase=mutation source=2 destination=3 releaseElapsedMs=0.5 phaseElapsedMs=0.0
-🐞 edit-move id=6 operation=drag phase=persistence-disk source=2 destination=3 releaseElapsedMs=6.8 phaseElapsedMs=6.2
-🐞 edit-move id=6 operation=drag phase=slot-parse-publication source=2 destination=3 releaseElapsedMs=7.1 phaseElapsedMs=0.3
-🐞 edit-move id=6 operation=drag phase=persistence-total source=2 destination=3 releaseElapsedMs=7.1 phaseElapsedMs=6.7
-🐞 edit-move id=6 operation=drag phase=slot-move-closure source=2 destination=3 releaseElapsedMs=7.2 phaseElapsedMs=7.0
-🐞 edit-move id=6 operation=drag phase=undo-snapshot source=2 destination=3 releaseElapsedMs=7.2 phaseElapsedMs=0.0
-🐞 edit-move id=6 operation=drag phase=post-mutation-state-popup-scheduling source=2 destination=3 releaseElapsedMs=7.2 phaseElapsedMs=0.0
-🐞 edit-move id=6 operation=drag phase=synchronous-total-before-frame-callback source=2 destination=3 releaseElapsedMs=7.2 phaseElapsedMs=7.2
-🐞 edit-move id=6 operation=drag phase=rendered-button-frame-callback source=2 destination=3 releaseElapsedMs=82.5 phaseElapsedMs=82.5 callback-not-proof-of-displayed-frame
-🐞 edit-move id=7 operation=drag phase=gesture-duration source=3 destination=11 gestureElapsedMs=94.0
-🐞 edit-move id=7 operation=drag phase=target-validation source=3 destination=11 releaseElapsedMs=0.1 phaseElapsedMs=0.1
-🐞 edit-move id=7 operation=drag phase=pre-movement-snapshot source=3 destination=11 releaseElapsedMs=0.1 phaseElapsedMs=0.0
-🐞 edit-move id=7 operation=drag phase=source-span-resolution source=3 destination=11 releaseElapsedMs=0.2 phaseElapsedMs=0.0
-🐞 edit-move id=7 operation=drag phase=planning-validation source=3 destination=11 releaseElapsedMs=0.4 phaseElapsedMs=0.3
-🐞 edit-move id=7 operation=drag phase=mutation source=3 destination=11 releaseElapsedMs=0.5 phaseElapsedMs=0.0
-🐞 edit-move id=7 operation=drag phase=persistence-disk source=3 destination=11 releaseElapsedMs=6.7 phaseElapsedMs=6.1
-🐞 edit-move id=7 operation=drag phase=slot-parse-publication source=3 destination=11 releaseElapsedMs=7.0 phaseElapsedMs=0.3
-🐞 edit-move id=7 operation=drag phase=persistence-total source=3 destination=11 releaseElapsedMs=7.0 phaseElapsedMs=6.5
-🐞 edit-move id=7 operation=drag phase=slot-move-closure source=3 destination=11 releaseElapsedMs=7.0 phaseElapsedMs=6.9
-🐞 edit-move id=7 operation=drag phase=undo-snapshot source=3 destination=11 releaseElapsedMs=7.1 phaseElapsedMs=0.0
-🐞 edit-move id=7 operation=drag phase=post-mutation-state-popup-scheduling source=3 destination=11 releaseElapsedMs=7.1 phaseElapsedMs=0.0
-🐞 edit-move id=7 operation=drag phase=synchronous-total-before-frame-callback source=3 destination=11 releaseElapsedMs=7.1 phaseElapsedMs=7.1
-🐞 edit-move id=7 operation=drag phase=rendered-button-frame-callback source=3 destination=11 releaseElapsedMs=83.0 phaseElapsedMs=83.0 callback-not-proof-of-displayed-frame
-🐞 edit-move id=8 operation=drag phase=gesture-duration source=11 destination=10 gestureElapsedMs=101.5
-🐞 edit-move id=8 operation=drag phase=target-validation source=11 destination=10 releaseElapsedMs=0.1 phaseElapsedMs=0.1
-🐞 edit-move id=8 operation=drag phase=pre-movement-snapshot source=11 destination=10 releaseElapsedMs=0.1 phaseElapsedMs=0.0
-🐞 edit-move id=8 operation=drag phase=source-span-resolution source=11 destination=10 releaseElapsedMs=0.2 phaseElapsedMs=0.0
-🐞 edit-move id=8 operation=drag phase=planning-validation source=11 destination=10 releaseElapsedMs=0.5 phaseElapsedMs=0.3
-🐞 edit-move id=8 operation=drag phase=mutation source=11 destination=10 releaseElapsedMs=0.5 phaseElapsedMs=0.0
-🐞 edit-move id=8 operation=drag phase=persistence-disk source=11 destination=10 releaseElapsedMs=7.0 phaseElapsedMs=6.3
-🐞 edit-move id=8 operation=drag phase=slot-parse-publication source=11 destination=10 releaseElapsedMs=7.3 phaseElapsedMs=0.3
-🐞 edit-move id=8 operation=drag phase=persistence-total source=11 destination=10 releaseElapsedMs=7.4 phaseElapsedMs=6.8
-🐞 edit-move id=8 operation=drag phase=slot-move-closure source=11 destination=10 releaseElapsedMs=7.4 phaseElapsedMs=7.2
-🐞 edit-move id=8 operation=drag phase=undo-snapshot source=11 destination=10 releaseElapsedMs=7.4 phaseElapsedMs=0.0
-🐞 edit-move id=8 operation=drag phase=post-mutation-state-popup-scheduling source=11 destination=10 releaseElapsedMs=7.4 phaseElapsedMs=0.0
-🐞 edit-move id=8 operation=drag phase=synchronous-total-before-frame-callback source=11 destination=10 releaseElapsedMs=7.4 phaseElapsedMs=7.4
-🐞 edit-move id=8 operation=drag phase=rendered-button-frame-callback source=11 destination=10 releaseElapsedMs=82.9 phaseElapsedMs=82.9 callback-not-proof-of-displayed-frame
+Read-only findings
+
+Keypress sound preparation
+
+KeypressSoundManager is a main-actor object.
+
+When the selected sound changes:
+
+• Existing preparation is cancelled.
+• Existing players are stopped and discarded.
+• The filename is stored in UserDefaults.
+• A preparation Task creates three AVAudioPlayer instances.
+• Audio file creation and prepareToPlay are delegated to AudioSessionOperationCoordinator.prepareSettingsSoundPlayer.
+• That preparation runs on the coordinator’s serial background queue.
+
+When a button is tapped:
+
+• ButtonClickFeedback schedules playSelectedSound on the main actor.
+• If speech recognition is active, playback is skipped.
+• If three prepared players are available, the first idle player is reused.
+• If all prepared players are busy, a new AVAudioPlayer is created, prepared and played on the main actor.
+• Playback calls AVAudioPlayer.play().
+
+There is no explicit AVAudioSession.setActive call in the keypress sound path.
+
+Likely warning source
+
+The warning is not produced by .toggleTBs itself. The widget reaches the shared optional click-feedback path used by ordinary buttons.
+
+The most likely trigger is AVAudioPlayer playback causing an internal AVAudioSession activation or related session work on the main thread. This is an inference about Apple’s implementation; the project does not directly call setActive from this path.
+
+Rapid taps make the situation more likely because:
+
+• Three prepared players are available.
+• If all three are playing, the code creates and prepares another AVAudioPlayer on the main actor.
+• There is no explicit upper bound on that fallback pool.
+• Repeated taps can therefore cause more preparation and playback work during the tap sequence.
+
+The selected sound can also be cold rather than prepared. In that case, the first tap starts asynchronous preparation and later playback occurs from the preparation task.
+
+Existing asynchronous audio handling
+
+AudioSessionOperationCoordinator is an actor that serializes audio-session operations.
+
+It currently provides:
+
+• configurePlaybackSession
+• configureRecordingSession
+• deactivateRecordingSession
+• prepareSettingsSoundPlayer
+
+For newer OS versions, playback and recording use AVAudioSession’s asynchronous activate/deactivate APIs.
+
+For older OS versions, setActive is dispatched through the coordinator’s serial background queue using performBlocking, so the explicit project-owned session calls do not block the main thread.
+
+Speech playback uses configurePlaybackSession. Speech recognition uses configureRecordingSession and deactivation methods. The actor serializes those operations and prevents concurrent session changes.
+
+However, keypress click playback does not call configurePlaybackSession. It only uses the coordinator for off-main AVAudioPlayer preparation, then calls AVAudioPlayer.play() on the main actor.
+
+Reusing configurePlaybackSession directly for every click is not automatically safe. It changes the category and mode to playback/spokenAudio and may interfere with active speech recognition or other audio state. It could also add latency to every click.
+
+Speech and interruptions
+
+Confirmed behavior:
+
+• Keypress playback is suppressed while the session category is record.
+• Speech playback uses the shared coordinator.
+• Speech recognition changes the session to record and later restores playback through the coordinator.
+• The coordinator serializes explicit session operations.
+
+No project-specific AVAudioSession interruption or route-change notification handling was found for KeypressSoundManager. Behavior during phone calls, route changes or other interruptions is therefore largely delegated to AVAudioPlayer and the system.
+
+Smallest safe implementation direction
+
+The best narrow fix is to keep click feedback but move its session activation responsibility into a dedicated asynchronous coordinator operation rather than relying on implicit activation during AVAudioPlayer.play().
+
+That operation should:
+
+• Serialize with speech-recognition and speech-playback session changes.
+• Avoid changing to spokenAudio mode unless required.
+• Use the asynchronous activation API where available.
+• Use the existing off-main fallback on older OS versions.
+• Avoid activating while speech recognition is using the record category.
+• Preserve the current prepared-player pool and click timing as much as possible.
+
+The keypress manager would await that operation before starting playback. This keeps ordinary-button and toggle-widget behavior the same and avoids a toggle-specific exception.
+
+The exact benefit is not proven until device testing because the warning may originate inside AVAudioPlayer.play() rather than an explicit project call. If Apple’s internal playback path still activates synchronously, the project may need to maintain an already-active playback session or use a different audio playback architecture.
+
+Focused validation
+
+Test with click feedback enabled:
+
+1. Tap .toggleTBs after normal startup.
+2. Tap an ordinary button.
+3. Change the selected click sound, then tap both buttons while preparation is still possible.
+4. Tap rapidly enough to exceed the three prepared players.
+5. Test while speech recognition is active.
+6. Test during or immediately after speech playback.
+7. Test after an audio interruption or route change if available.
+
+Compare with click feedback disabled. Record whether the warning appears during cold preparation, prepared playback, or only rapid overflow playback.
+
+No files were modified, no build or app run was performed, and no commit or backup was created.

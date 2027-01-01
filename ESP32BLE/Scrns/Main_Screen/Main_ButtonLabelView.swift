@@ -55,14 +55,47 @@ struct MainScreenButtonLabelView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var buttonImage: UIImage?
     @State private var loadedImageRequest = ""
+    @State private var loadedImageSource = ""
     @State private var imageRefreshRevision = 0
 
+    private var supportedImageExtensions: Set<String> {
+        ["png", "jpg", "jpeg", "heic", "heif", "gif", "bmp", "tif", "tiff", "webp"]
+    }
+
+    private var resolvedImageURLForLoading: URL? {
+        guard !imageFilename.isEmpty,
+              !imageFilename.contains("/"),
+              !imageFilename.contains("\\"),
+              imageFilename.rangeOfCharacter(from: .newlines) == nil,
+              supportedImageExtensions.contains((imageFilename as NSString).pathExtension.lowercased()),
+              let url = resolveImageURL(imageFilename),
+              (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else {
+            return nil
+        }
+
+        return url
+    }
+
+    private var imageSourceIdentity: String {
+        guard !imageFilename.isEmpty else {
+            return ""
+        }
+
+        let resolvedPath = resolvedImageURLForLoading?.standardizedFileURL.path ?? ""
+        return "\(imageFilename)|\(resolvedPath)"
+    }
+
     private var imageRequest: String {
-        "\(imageFilename)|\(buttonSize.width)|\(buttonSize.height)|\(displayScale)|\(imageRefreshRevision)|\(isMainScreenVisible)|\(scenePhase)|\(displayMode)|\(widgetDescriptor != nil)"
+        "\(imageSourceIdentity)|\(buttonSize.width)|\(buttonSize.height)|\(displayScale)|\(imageRefreshRevision)|\(isMainScreenVisible)|\(scenePhase)|\(displayMode)|\(widgetDescriptor != nil)"
     }
 
     private var displayedImage: UIImage? {
-        loadedImageRequest == imageRequest ? buttonImage : nil
+        guard !imageSourceIdentity.isEmpty,
+              loadedImageSource == imageSourceIdentity else {
+            return nil
+        }
+
+        return buttonImage
     }
 
     private var hasImageDisplayCandidate: Bool {
@@ -156,24 +189,27 @@ struct MainScreenButtonLabelView: View {
         )
         .task(id: imageRequest) {
             let request = imageRequest
-            buttonImage = nil
-            loadedImageRequest = ""
-            let supportedExtensions = Set(["png", "jpg", "jpeg", "heic", "heif", "gif", "bmp", "tif", "tiff", "webp"])
+            let source = imageSourceIdentity
+            let sourceURL = resolvedImageURLForLoading
+            if source != loadedImageSource || sourceURL == nil {
+                buttonImage = nil
+                loadedImageRequest = ""
+                loadedImageSource = ""
+            }
+
             guard isMainScreenVisible, scenePhase == .active,
                   widgetDescriptor == nil, displayMode != .left,
-                  !imageFilename.contains("/"),
-                  !imageFilename.contains("\\"),
-                  imageFilename.rangeOfCharacter(from: .newlines) == nil,
-                  supportedExtensions.contains((imageFilename as NSString).pathExtension.lowercased()),
-                  let url = resolveImageURL(imageFilename),
-                  (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { return }
+                  let url = sourceURL else { return }
             let pixelSize = CGSize(width: buttonSize.width * displayScale, height: buttonSize.height * displayScale)
             let image = await Task.detached(priority: .utility) {
                 mainButtonImage(at: url, pixelSize: pixelSize)
             }.value
-            guard !Task.isCancelled, request == imageRequest else { return }
+            guard !Task.isCancelled,
+                  request == imageRequest,
+                  let image else { return }
             buttonImage = image
             loadedImageRequest = request
+            loadedImageSource = source
         }
         .task {
             for await _ in NotificationCenter.default.notifications(named: .mainButtonImageFilesDidRefresh) {

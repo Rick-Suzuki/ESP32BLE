@@ -1330,7 +1330,9 @@ V67.16
 ESP — Add the “toggle TBs” widget
 270101 Fri 1923
 
-
+V67.17
+btn images flash text when toggling
+270101 Fri 1942
 
 
 
