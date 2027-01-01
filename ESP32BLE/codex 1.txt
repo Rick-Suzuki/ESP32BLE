@@ -1,169 +1,161 @@
-Read-only review complete. No files were changed, no app was run, and no backups or commits were created.
+Read-only review complete. No files were changed, no app was run, and no commits or backups were created.
 
-1. Show All construction
+1. Relevant files and functions
 
-For ordinary text, buttonTitle currently returns:
+Main_ButtonBehavior.swift:
 
-primaryDisplayText + one newline + effectiveAlternateDisplayText
+• buttonTitle(for:defaultMIDIChannel:displayModeOverride:)
+• displayKeyboardModifierSymbols(in:)
+• isDisplayKeyboardKeyToken(_:)
+• mainGridButtonLabel(...)
+• widgetHeaderContent(for:)
 
-The code uses:
+Main_ButtonLabelView.swift:
 
-displayText(from: entry.primaryDisplayText)
-displayText(from: alternateDisplayText)
+• buttonContent
+• imageBackgroundForegroundContent()
+• symbolContent(...)
+• emojiContent(...)
+• automaticMIDILabelContent(...)
 
-displayText expands escaped “\n” and “\t” sequences into actual line breaks and tabs.
+2. Command mode path
 
-Show All itself adds exactly one separator newline. It does not intentionally add a blank line.
+When displayMode is .left:
 
-Therefore, a blank line can come from the source strings themselves. For example:
+mainGridButtonLabel computes:
 
-Command:
-get in/
-out of plane
+• leftTitle from entry.primaryDisplayText
+• displayText(from:) first expands escaped “\n” and “\t”
+• displayKeyboardModifierSymbols(in:) then formats keyboard modifiers
 
-Button text:
-sense
+buttonTitle also uses displayKeyboardModifierSymbols for the ordinary text title.
 
-R1 + X
+The modifier formatter maps:
 
-combined with the one separator newline produces at least these lines:
+• ct or ctl to ⌃
+• op to ⌥
+• sh to ⇧
+• cm to ⌘
 
-get in/
-out of plane
-sense
+It splits the command on colons and combines pending modifier tokens with the next recognized keyboard key.
 
-R1 + X
+For example:
 
-That is five visible line positions, including the blank line. If either source already has an additional leading or trailing newline, there can be more.
+ct:op:F14
 
-2. Confirmed truncation limit
+becomes:
 
-The ordinary text renderer is MainScreenButtonLabelView.textLabel(title:).
+⌃⌥F14
 
-It applies:
+For a multi-part command such as:
 
-• system bold font at boxFontSize
-• centered multiline alignment
-• lineLimit(4)
-• tail truncation
-• allowsTightening(true)
-• the current button text color
+cm:F16:.SP
 
-The four-line limit is therefore sufficient to explain the reported result. The example needs at least five lines, so the final “R1 + X” line can be omitted or shown as a truncated “sense…” depending on the available layout and where SwiftUI decides to truncate.
+the current parser combines cm with F16 and leaves the later component intact:
 
-There is no Show All-specific line-count calculation. The combined string is created first and then passed through the same four-line text label.
+⌘F16:.SP
 
-3. Which modes are affected
+The formatter recognizes F keys, named keys such as SP, ESC, RET and TAB, dotted variants such as .SP and .ESC, several special command tokens, and any single-character token.
 
-The same textLabel function is used by ordinary text in:
+3. Show All path
 
-• Command mode
-• Button mode
-• Button Text mode
-• Show All mode
-• legacy .both mode
+For .all, buttonTitle currently returns:
 
-Therefore, a multiline Command, Button or Button Text value can also be limited to four lines.
+displayText(primaryDisplayText) + newline + displayText(alternateDisplayText)
 
-The difference is that Show All combines two independently multiline values, so it reaches the four-line limit much more easily.
+It does not call displayKeyboardModifierSymbols.
 
-Special-content paths do not all use this exact single Text label:
+mainGridButtonLabel also currently assigns leftTitle as:
 
-• SF Symbol subtitles use textLabel and can inherit the four-line limit.
-• Emoji subtitles use textLabel and can inherit the four-line limit.
-• Image foreground text uses textLabel in relevant branches.
-• Automatic MIDI labels use a separate VStack with each component limited to one line.
-• Widgets use specialized views and header content; some header text uses textLabel, but live widget content has separate layout rules.
-• The legacy .both path currently shares the same combined branches as Show All.
+• formatted primary text only for .left
+• raw displayText(primaryDisplayText) for every other mode, including .all
 
-4. Button size and fitting
+For ordinary text, MainScreenButtonLabelView falls through to:
 
-MainScreenButtonLabelView receives the actual buttonSize calculated by the grid.
+textLabel(title: title)
 
-The content is placed inside a fixed button frame:
+Therefore Show All receives the raw combined title. A command such as:
 
-• width: buttonSize.width
-• height: buttonSize.height
+ct:op:F14
 
-The content also receives:
+appears as:
 
-• 8 points of vertical padding
-• horizontal padding of the greater of 8 points or 5 percent of button width
-• a maximum-width and maximum-height frame inside the button
+ct:op:F14
 
-The grid calculates button dimensions from the available grid width and height, row and column counts, spacing, and any multi-cell span. Larger buttons therefore receive a larger frame, but the text renderer still has a hard four-line limit.
+above the button content.
 
-The boxFontSize is passed into the text renderer, but there is no calculation that increases the allowed line count when buttonSize becomes larger. A large button can consequently have unused space while still truncating at line four.
+For SF Symbols, emoji, images and automatic MIDI labels, the combined .all branches use leftTitle for the command portion. Since leftTitle is also raw in .all, those branches likewise show the unformatted command.
 
-The current text label also does not use minimumScaleFactor. It allows tightening, but tightening only compresses glyph spacing; it does not remove the four-line cap.
+Widget headers have a separate issue: widgetHeaderContent(for:) creates completeCommand directly from displayText(entry.primaryDisplayText). Its .all branch combines that raw command with the configured widget header.
 
-5. Smallest safe options
+4. Why Command and Show All differ
 
-Option A: Give Show All its own text-label path.
+Command mode explicitly invokes displayKeyboardModifierSymbols in both:
 
-For Show All only:
+• buttonTitle
+• mainGridButtonLabel.leftTitle
 
-• allow more than four lines, or use an adaptive line limit
-• preserve the existing font, padding and alignment
-• retain truncation only when the actual button cannot contain the content
+Show All currently invokes it nowhere for the command portion. Its combined text and leftTitle are built from displayText only.
 
-This is the safest targeted change because Command, Button, Button Text and legacy .both remain unchanged.
+This is confirmed code behavior, not a device-specific rendering issue.
 
-Option B: Use a larger fixed limit for Show All, such as six or eight lines.
+5. Side effects of reusing Command formatting
 
-This is small and would handle the reported example, but very long content could still truncate and the limit would not be based on the actual button height.
+The formatter is designed as a heuristic keyboard-command formatter rather than a command-type-validated parser.
 
-Option C: Remove the fixed line limit for Show All and let the fixed button frame contain the text.
+It is safe for ordinary keyboard shortcuts such as:
 
-This displays all lines when the available height permits, but on small buttons the text can become clipped or extend beyond the useful area unless a minimum scale, adaptive font size, or explicit clipping rule is also added.
+ct:op:F14
+cm:F16:.SP
+sh:A
 
-Option D: Calculate an adaptive maximum line count from button height and boxFontSize.
+However, it could alter a non-keyboard command if its colon-separated text happens to match the formatter’s tokens. For example:
 
-This is the most controlled approach. It could reserve space for padding and estimate how many lines fit, then use a bounded line limit and possibly a minimum scale factor. It is more code and should be tested with different fonts, devices and Dynamic Type settings.
+cm:A
 
-The most conservative next step is Option A with a modest larger bounded limit or an adaptive limit only for Show All.
+would become:
 
-6. Effect on special content and legacy .both
+⌘A
 
-Changing the shared textLabel line limit would affect every path that calls it, including ordinary modes, symbol subtitles, emoji subtitles and image foreground text. It could also affect portions of widget header rendering.
+even if the entry was not intended to represent a keyboard shortcut.
 
-Because Show All and legacy .both currently share the same combined rendering branches, changing those branches together would affect legacy .both as well.
+Tokens that are not followed by a recognized key are preserved. For example:
 
-To limit the change to Show All, the implementation should either:
+cm:parking:brake
 
-• add a Show All-specific text label helper; or
-• pass an explicit line-limit/fitting configuration into textLabel.
+should remain unchanged because parking is not a recognized key token.
 
-The automatic MIDI components and live widget layouts have separate constraints, so changing ordinary Show All text alone would not make those components unlimited.
+The formatter also formats only a modifier followed by the next recognized key. It does not reinterpret every later component as part of the same shortcut. Thus cm:F16:.SP becomes ⌘F16:.SP rather than combining the modifier with .SP as a second action.
 
-7. Suggested focused tests
+The same heuristic is already used by Command mode, so applying it to Show All would extend an existing behavior rather than introduce a new formatting algorithm. It would nevertheless affect any non-keyboard command displayed in Show All if it matches the same token pattern.
 
-Large-button test:
+6. Small focused recommendation
 
-• Use the reported multiline command and button text.
-• Test Show All on a large multi-row or multi-column button.
-• Confirm all command lines, the separator, blank lines and button-text lines are visible.
+Use the existing formatter for the command portion of Show All only, while leaving legacy .both unchanged.
 
-Large button without blank lines:
+A focused implementation would:
 
-• Use two command lines and two button-text lines with no empty line.
-• Confirm whether four lines fit exactly.
+• format the primary command in mainGridButtonLabel when displayMode is .all
+• format the primary command in buttonTitle for .all before concatenating it with the normal button content
+• use the same formatted command for .all widget headers
+• keep .left behavior unchanged
+• keep .right, .last and legacy .both unchanged
 
-Small-button test:
+Conceptually:
 
-• Use the same content on a 1×1 button.
-• Confirm the label remains contained and readable, even if truncation is necessary.
+• .left: formatted command, as today
+• .all: formatted command plus normal button content
+• .both: preserve its current raw legacy behavior
 
-Device test:
+This would make:
 
-• Repeat on the iPad and both iPhones.
-• Test portrait and landscape where supported.
-• Test at the current, minimum and maximum button font sizes.
+ct:op:F14::Reload
 
-Regression test:
+display approximately as:
 
-• Verify Command, Button and Button Text retain their current behavior.
-• Verify SF Symbol, emoji, image, widget and automatic MIDI buttons.
-• Verify legacy .both values still normalize and render as before.
+⌃⌥F14
+Reload
 
-Confirmed conclusion: the current four-line limit explains the reported large-button truncation. Hypothesis: the apparent blank line is likely present in one of the stored command or button-text strings, because Show All adds only one separator newline.
+and would make the same formatted command appear above SF Symbols, emoji, images, MIDI labels and widget content where those .all branches use the command portion.
+
+A small additional design decision is whether Show All should format only commands that pass an explicit keyboard-command predicate, or reuse the current formatter unconditionally for the command portion. Reusing the current formatter is the smallest and most consistent change, but it retains the existing heuristic side effect for command-like text that is not actually a keyboard shortcut.

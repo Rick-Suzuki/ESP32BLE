@@ -578,7 +578,7 @@ extension MainScreen {
         let resolvedDisplayMode = displayModeOverride ?? displayMode
 
         guard entry.displayUsesAlternateText || commandDefaultLabel != nil else {
-            if resolvedDisplayMode == .left {
+            if resolvedDisplayMode == .left || resolvedDisplayMode == .all {
                 return displayKeyboardModifierSymbols(in: displayText(from: entry.primaryDisplayText))
             }
             return displayText(from: rawLineWithoutHiddenMetadata(entry))
@@ -603,8 +603,10 @@ extension MainScreen {
                 return displayText(from: alternateDisplayText)
             }
             return displayTextAfterLastColon(in: alternateDisplayText)
-        case .both, .all:
+        case .both:
             return "\(displayText(from: entry.primaryDisplayText))\n\(displayText(from: alternateDisplayText))"
+        case .all:
+            return "\(displayKeyboardModifierSymbols(in: displayText(from: entry.primaryDisplayText)))\n\(displayText(from: alternateDisplayText))"
         }
     }
 
@@ -2772,7 +2774,7 @@ extension MainScreen {
         displayModeOverride: FunctionKeyDisplayMode? = nil
     ) -> some View {
         let resolvedDisplayMode = displayModeOverride ?? displayMode
-        let leftTitle = resolvedDisplayMode == .left
+        let leftTitle = resolvedDisplayMode == .left || resolvedDisplayMode == .all
             ? displayKeyboardModifierSymbols(in: displayText(from: entry.primaryDisplayText))
             : displayText(from: entry.primaryDisplayText)
         let rightTitle = displayText(from: effectiveAlternateDisplayText(for: entry, defaultMIDIChannel: defaultMIDIChannel))
@@ -2888,8 +2890,11 @@ extension MainScreen {
             configuredHeader = .none
         }
 
-        let completeCommand = displayText(from: entry.primaryDisplayText)
+        let completeCommandText = displayText(from: entry.primaryDisplayText)
             .trimmingCharacters(in: .whitespacesAndNewlines)
+        let completeCommand = displayMode == .all
+            ? displayKeyboardModifierSymbols(in: completeCommandText)
+            : completeCommandText
         let commandHeader: MainGridWidgetHeaderContent = completeCommand.isEmpty
             ? .none
             : .command(completeCommand)

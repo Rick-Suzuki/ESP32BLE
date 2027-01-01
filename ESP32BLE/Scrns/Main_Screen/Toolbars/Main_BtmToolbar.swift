@@ -504,7 +504,7 @@ struct MainScreenBottomBar: View {
             Button {
                 onAdvanceDisplayMode()
             } label: {
-                Text(displayMode.title(hasThreeFormEntries: hasThreeFormDisplayModes))
+                Text(displayMode.title(hasThreeFormEntries: hasThreeFormDisplayModes, isPad: isPad))
                     .font(bottomToolbarButtonFont)
                     .lineLimit(1)
                     .minimumScaleFactor(bottomToolbarMinimumScaleFactor)

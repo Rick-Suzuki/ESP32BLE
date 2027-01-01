@@ -4,6 +4,7 @@ enum PracticeSpeechForm: String, CaseIterable, Identifiable {
     case command
     case buttonFirst
     case buttonSecond
+    case speakAll
 
     var id: String { rawValue }
 
@@ -15,6 +16,8 @@ enum PracticeSpeechForm: String, CaseIterable, Identifiable {
             return "Button first"
         case .buttonSecond:
             return "Button second"
+        case .speakAll:
+            return "Speak All"
         }
     }
 }

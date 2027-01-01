@@ -82,25 +82,25 @@ enum FunctionKeyDisplayMode: CaseIterable, Equatable {
         }
     }
 
-    func title(hasThreeFormEntries: Bool) -> String {
+    func title(hasThreeFormEntries: Bool, isPad: Bool) -> String {
         guard hasThreeFormEntries else {
             switch self {
             case .left:
-                return "Command"
+                return isPad ? "command" : "cmd"
             case .right:
-                return "Button"
+                return isPad ? "button" : "btn"
             case .last:
-                return "Button Text"
+                return "btn txt"
             case .both:
                 return "Button"
             case .all:
-                return "Show All"
+                return "show all"
             }
         }
 
         switch self {
         case .left:
-            return "Command"
+            return isPad ? "command" : "cmd"
         case .right:
             return "Button first"
         case .last:
@@ -108,7 +108,7 @@ enum FunctionKeyDisplayMode: CaseIterable, Equatable {
         case .both:
             return "Button"
         case .all:
-            return "Show All"
+            return "show all"
         }
     }
 

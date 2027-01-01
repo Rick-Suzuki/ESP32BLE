@@ -1298,5 +1298,11 @@ V67.09
 ESP — Allow more text lines in Show All
 271231 Thu 1131
 
+V67.10
+show all now shows correct: ctl, cmd etc
+btm right btn text better, espsically iphones
+270101 Fri 1101
+
+
 
 

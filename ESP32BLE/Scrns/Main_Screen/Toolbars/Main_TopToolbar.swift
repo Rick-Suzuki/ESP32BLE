@@ -54,6 +54,7 @@ struct MainScreenToolbarContent: View {
     let canPracticeCardColour: Bool
     let canClearAllPracticeCardColours: Bool
     let canPracticeSpeechForm: Bool
+    let canPracticeSpeakAll: Bool
     let practiceSpeechForm: PracticeSpeechForm?
     let isPracticeTapEnabled: Bool
     let currentFileNumber: Int
@@ -404,7 +405,7 @@ struct MainScreenToolbarContent: View {
 								showsCheckmark: practiceSpeechForm == form
 							)
 						}
-						.disabled(!canPracticeSpeechForm)
+                        .disabled(form == .speakAll ? !canPracticeSpeakAll : !canPracticeSpeechForm)
 						.accessibilityLabel(form.title)
 					}
 

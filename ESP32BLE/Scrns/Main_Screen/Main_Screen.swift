@@ -1501,6 +1501,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
 						canPracticeCardColour: canApplyPracticeCardColour,
 						canClearAllPracticeCardColours: canClearAllPracticeCardColours,
 						canPracticeSpeechForm: canPracticeSpeechForm,
+						canPracticeSpeakAll: canPracticeSpeakAll,
 						practiceSpeechForm: practiceSpeechForm,
 							isPracticeTapEnabled: practiceTapEnabled,
 						currentFileNumber: currentFileNumber,
@@ -2128,9 +2129,22 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         }
     }
 
+    private var canPracticeSpeakAll: Bool {
+        guard isLanguagePracticeScreen else {
+            return false
+        }
+
+        let maximumIndex = min(visibleBoxCount, functionKeys.count)
+        return (0..<maximumIndex).contains { index in
+            practiceSpeakAllText(for: functionKeys[index], index: index) != nil
+        }
+    }
+
     func practiceSpeechButtonTextComponents(
         for entry: FunctionKeyEntry,
-        index: Int
+        index: Int,
+        allowsEmoji: Bool = false,
+        allowsMultipleComponents: Bool = false
     ) -> [String]? {
         guard index >= 0,
               index < visibleBoxCount,
@@ -2144,7 +2158,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
               midiControlChangeCommandForGridEntry(entry) == nil,
               parsedSFSymbolDisplay(for: entry) == nil,
               !practiceEntryHasPlainImage(entry),
-              parsedEmojiDisplay(for: entry) == nil,
+              (allowsEmoji || parsedEmojiDisplay(for: entry) == nil),
               targetSoundRequestForGridEntry(entry) == nil,
               targetDocumentNameForGridEntry(entry) == nil,
               targetURLForGridEntry(entry) == nil,
@@ -2163,7 +2177,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             .components(separatedBy: ":")
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-        guard (components.count == 1 || components.count == 2),
+        guard (allowsMultipleComponents || components.count == 1 || components.count == 2),
               components.contains(where: { !$0.isEmpty }) else {
             return nil
         }
@@ -2171,11 +2185,52 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
         return components
     }
 
+    private func practiceSpeakAllText(for entry: FunctionKeyEntry, index: Int) -> String? {
+        guard index >= 0,
+              index < visibleBoxCount,
+              !entry.isBlankPlaceholder,
+              !isEmptyButtonEntry(entry),
+              !entry.isHiddenInNormalMode,
+              slotSpan(startingAt: index, gridDimensions: visibleGridDimensions) == 1 else {
+            return nil
+        }
+
+        if let explicitSpokenText = targetSpokenTextForGridEntry(entry) {
+            let spokenText = displayText(from: explicitSpokenText)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            return spokenText.isEmpty ? nil : spokenText
+        }
+
+        guard let components = practiceSpeechButtonTextComponents(
+            for: entry,
+            index: index,
+            allowsEmoji: true,
+            allowsMultipleComponents: true
+        ) else {
+            return nil
+        }
+
+        let buttonTexts = components.filter { !$0.isEmpty }
+        let command = displayText(from: entry.primaryDisplayText)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let sections = ([command] + buttonTexts).filter { !$0.isEmpty }
+
+        guard !sections.isEmpty else {
+            return nil
+        }
+
+        return sections.joined(separator: "\n")
+    }
+
     func practiceSpeechText(
         for entry: FunctionKeyEntry,
         index: Int,
         form: PracticeSpeechForm
     ) -> String? {
+        if form == .speakAll {
+            return practiceSpeakAllText(for: entry, index: index)
+        }
+
         guard let components = practiceSpeechButtonTextComponents(for: entry, index: index) else {
             return nil
         }
@@ -2192,6 +2247,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
             selectedText = buttonTexts.first ?? command
         case .buttonSecond:
             selectedText = buttonTexts.dropFirst().first ?? buttonTexts.first ?? command
+        case .speakAll:
+            return nil
         }
 
         guard let selectedText,
