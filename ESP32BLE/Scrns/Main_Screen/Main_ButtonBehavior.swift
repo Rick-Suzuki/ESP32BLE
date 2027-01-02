@@ -2409,9 +2409,9 @@ extension MainScreen {
             )
         case ".toggletbs":
             return .toggleToolbars
-        case ".frontapp":
+        case ".mac_frontapp":
             return .frontapp
-        case ".mactxt":
+        case ".mac_btn":
             guard components.count == 2,
                   isValidMacTextReference(String(components[1])) else {
                 return nil
@@ -2462,7 +2462,7 @@ extension MainScreen {
         let widgetCommands = [
             ".plus", ".minus", ".power", ".rnd", ".random", ".clock", ".date",
             ".dow", ".sec", ".min", ".hour", ".ord", ".ordinal", ".month", ".year", ".timer",
-            ".stop", ".stopwatch", ".amb", ".ambient", ".toggletbs", ".frontapp", ".mactxt"
+            ".stop", ".stopwatch", ".amb", ".ambient", ".toggletbs", ".mac_frontapp", ".mac_btn"
         ]
 
         return widgetCommands.contains { command in
