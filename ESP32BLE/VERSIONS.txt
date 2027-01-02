@@ -1302,7 +1302,9 @@ V67.10
 show all now shows correct: ctl, cmd etc
 btm right btn text better, espsically iphones
 270101 Fri 1101
-
+//
+//----------------------------------------
+//
 V67.11
 ESP — SOFT EDITOR QUICK: NUMPAD KEYS
 ESP — NUMPAD QUICK PANEL REFINEMENTS
@@ -1333,6 +1335,10 @@ ESP — Add the “toggle TBs” widget
 V67.17
 btn images flash text when toggling
 270101 Fri 1942
+
+V67.18
+before reversable fix
+270102 Sat 0922
 
 
 

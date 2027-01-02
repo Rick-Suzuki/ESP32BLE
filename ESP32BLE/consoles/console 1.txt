@@ -1,104 +1,79 @@
-Read-only findings
-
-Keypress sound preparation
-
-KeypressSoundManager is a main-actor object.
-
-When the selected sound changes:
-
-• Existing preparation is cancelled.
-• Existing players are stopped and discarded.
-• The filename is stored in UserDefaults.
-• A preparation Task creates three AVAudioPlayer instances.
-• Audio file creation and prepareToPlay are delegated to AudioSessionOperationCoordinator.prepareSettingsSoundPlayer.
-• That preparation runs on the coordinator’s serial background queue.
-
-When a button is tapped:
-
-• ButtonClickFeedback schedules playSelectedSound on the main actor.
-• If speech recognition is active, playback is skipped.
-• If three prepared players are available, the first idle player is reused.
-• If all prepared players are busy, a new AVAudioPlayer is created, prepared and played on the main actor.
-• Playback calls AVAudioPlayer.play().
-
-There is no explicit AVAudioSession.setActive call in the keypress sound path.
-
-Likely warning source
-
-The warning is not produced by .toggleTBs itself. The widget reaches the shared optional click-feedback path used by ordinary buttons.
-
-The most likely trigger is AVAudioPlayer playback causing an internal AVAudioSession activation or related session work on the main thread. This is an inference about Apple’s implementation; the project does not directly call setActive from this path.
-
-Rapid taps make the situation more likely because:
-
-• Three prepared players are available.
-• If all three are playing, the code creates and prepares another AVAudioPlayer on the main actor.
-• There is no explicit upper bound on that fallback pool.
-• Repeated taps can therefore cause more preparation and playback work during the tap sequence.
-
-The selected sound can also be cold rather than prepared. In that case, the first tap starts asynchronous preparation and later playback occurs from the preparation task.
-
-Existing asynchronous audio handling
-
-AudioSessionOperationCoordinator is an actor that serializes audio-session operations.
-
-It currently provides:
-
-• configurePlaybackSession
-• configureRecordingSession
-• deactivateRecordingSession
-• prepareSettingsSoundPlayer
-
-For newer OS versions, playback and recording use AVAudioSession’s asynchronous activate/deactivate APIs.
-
-For older OS versions, setActive is dispatched through the coordinator’s serial background queue using performBlocking, so the explicit project-owned session calls do not block the main thread.
-
-Speech playback uses configurePlaybackSession. Speech recognition uses configureRecordingSession and deactivation methods. The actor serializes those operations and prevents concurrent session changes.
-
-However, keypress click playback does not call configurePlaybackSession. It only uses the coordinator for off-main AVAudioPlayer preparation, then calls AVAudioPlayer.play() on the main actor.
-
-Reusing configurePlaybackSession directly for every click is not automatically safe. It changes the category and mode to playback/spokenAudio and may interfere with active speech recognition or other audio state. It could also add latency to every click.
-
-Speech and interruptions
-
-Confirmed behavior:
-
-• Keypress playback is suppressed while the session category is record.
-• Speech playback uses the shared coordinator.
-• Speech recognition changes the session to record and later restores playback through the coordinator.
-• The coordinator serializes explicit session operations.
-
-No project-specific AVAudioSession interruption or route-change notification handling was found for KeypressSoundManager. Behavior during phone calls, route changes or other interruptions is therefore largely delegated to AVAudioPlayer and the system.
-
-Smallest safe implementation direction
-
-The best narrow fix is to keep click feedback but move its session activation responsibility into a dedicated asynchronous coordinator operation rather than relying on implicit activation during AVAudioPlayer.play().
-
-That operation should:
-
-• Serialize with speech-recognition and speech-playback session changes.
-• Avoid changing to spokenAudio mode unless required.
-• Use the asynchronous activation API where available.
-• Use the existing off-main fallback on older OS versions.
-• Avoid activating while speech recognition is using the record category.
-• Preserve the current prepared-player pool and click timing as much as possible.
-
-The keypress manager would await that operation before starting playback. This keeps ordinary-button and toggle-widget behavior the same and avoids a toggle-specific exception.
-
-The exact benefit is not proven until device testing because the warning may originate inside AVAudioPlayer.play() rather than an explicit project call. If Apple’s internal playback path still activates synchronously, the project may need to maintain an already-active playback session or use a different audio playback architecture.
-
-Focused validation
-
-Test with click feedback enabled:
-
-1. Tap .toggleTBs after normal startup.
-2. Tap an ordinary button.
-3. Change the selected click sound, then tap both buttons while preparation is still possible.
-4. Tap rapidly enough to exceed the three prepared players.
-5. Test while speech recognition is active.
-6. Test during or immediately after speech playback.
-7. Test after an audio interruption or route change if available.
-
-Compare with click feedback disabled. Record whether the warning appears during cold preparation, prepared playback, or only rapid overflow playback.
-
-No files were modified, no build or app run was performed, and no commit or backup was created.
+Update the Info.plist: Support for all orientations will soon be required.
+🐞 KP[prep] PREPARE start file=keypress_04.mp3 preview=false
+[BLE-CONNECT-PROBE] 🐞 t=0.000s scan stop requested reason=stop() activePeripheralUUID=nil discoveredDeviceCount=0
+API MISUSE: <CBCentralManager: 0x10fd71540> can only accept this command while in the powered on state
+[BLE-CONNECT-PROBE] 🐞 t=0.000s scanning stopped
+[BLE-CONNECT-PROBE] 🐞 t=0.000s state isConnected previous=false new=false activePeripheralUUID=nil attempt=0
+🐞 KP[prep] PREPARE start file=keypress_04.mp3 preview=false
+🐞 KP[prep] PREPARE start file=keypress_04.mp3 preview=false
+🐞 KP[prep] PREPARE player file=keypress_04.mp3 main=false begin
+non-launching port is incompatible with service identifier "com.apple.PointerUI.pointeruid.default-service"
+The tracking window controller is unable to get the keyboard scene from <UIWindowScene: 0x10867fc50; role: UIWindowSceneSessionRoleApplication; persistentIdentifier: 60D383A4-4FAF-4BE6-9612-E094E66A2C92; activationState: UISceneActivationStateForegroundInactive> for conversions
+Got a keyboard will change frame notification, but keyboard was not even present.
+Got a keyboard will hide notification, but keyboard was not even present.
+Reading from public effective user settings.
+🐞 KP[prep] PREPARE player result=true end
+🐞 KP[prep] PREPARE player file=keypress_04.mp3 main=false begin
+🐞 KP[prep] PREPARE player result=true end
+🐞 KP[prep] PREPARE player file=keypress_04.mp3 main=false begin
+🐞 KP[prep] PREPARE player result=true end
+🐞 KP[prep] PREPARE player file=keypress_04.mp3 main=false begin
+🐞 KP[prep] PREPARE player result=true end
+🐞 KP[prep] PREPARE player file=keypress_04.mp3 main=false begin
+🐞 KP[prep] PREPARE player result=true end
+🐞 KP[prep] PREPARE player file=keypress_04.mp3 main=false begin
+🐞 KP[prep] PREPARE player result=true end
+🐞 KP[prep] PREPARE player file=keypress_04.mp3 main=false begin
+🐞 KP[prep] PREPARE player result=true end
+🐞 KP[prep] PREPARE player file=keypress_04.mp3 main=false begin
+🐞 KP[prep] PREPARE player result=true end
+🐞 KP[prep] PREPARE player file=keypress_04.mp3 main=false begin
+🐞 KP[prep] PREPARE player result=true end
+🐞 KP[prep] PREPARE complete players=3
+[BLE-CONNECT-PROBE] 🐞 t=42.357s scan stop requested reason=stop() activePeripheralUUID=nil discoveredDeviceCount=0
+[BLE-CONNECT-PROBE] 🐞 t=42.357s scanning stopped
+[BLE-CONNECT-PROBE] 🐞 t=42.357s state isConnected previous=false new=false activePeripheralUUID=nil attempt=0
+🐞 2027/01/02, 9:08:02 Bonjour browser starting serviceType=_esp-network-test._tcp preferredIdentity=M4 Mac mini_esp-network-test._tcplocal.anpi0,awdl0,en0,en2 selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.anpi0,awdl0,en0,en2
+🐞 2027/01/02, 9:08:02 Bonjour browser state=ready
+🐞 2027/01/02, 9:08:02 Bonjour results update rawResultCount=2
+🐞 2027/01/02, 9:08:02 Bonjour result serviceName=M4 Mac mini serviceType=_esp-network-test._tcp domain=local. endpoint=M4\032Mac\032mini._esp-network-test._tcp.local. endpointInterface=<none> resultInterfaces=anpi0,awdl0,en0,en2 identity=M4 Mac mini_esp-network-test._tcplocal.anpi0,awdl0,en0,en2
+🐞 2027/01/02, 9:08:02 Bonjour result serviceName=M1 iMac serviceType=_esp-network-test._tcp domain=local. endpoint=M1\032iMac._esp-network-test._tcp.local. endpointInterface=<none> resultInterfaces=awdl0,en0 identity=M1 iMac_esp-network-test._tcplocal.awdl0,en0
+🐞 2027/01/02, 9:08:02 Bonjour helper mapping rawResultCount=2 mappedHelperCount=2 deduplicatedHelperCount=2
+🐞 2027/01/02, 9:08:02 discovered Mac Helper name=M1 iMac identity=M1 iMac_esp-network-test._tcplocal.awdl0,en0
+🐞 2027/01/02, 9:08:02 discovered Mac Helper name=M4 Mac mini identity=M4 Mac mini_esp-network-test._tcplocal.anpi0,awdl0,en0,en2
+🐞 2027/01/02, 9:08:02 helper selection UI discoveredHelperCount=2 shouldShowHelperSelection=true reason=multiple discovered helpers preferredIdentity=M4 Mac mini_esp-network-test._tcplocal.anpi0,awdl0,en0,en2 selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.anpi0,awdl0,en0,en2
+🐞 2027/01/02, 9:08:02 TCP connection attempt helperName=M4 Mac mini selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.anpi0,awdl0,en0,en2 endpoint=M4\032Mac\032mini._esp-network-test._tcp.local.
+🐞 2027/01/02, 9:08:02 TCP connection state=preparing
+🐞 2027/01/02, 9:08:02 TCP connection state=ready
+🐞 2027/01/02, 9:08:03 authentication challenge received savedHelperMatchesChallenge=true selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.anpi0,awdl0,en0,en2
+[ESP-MAC-TX] payload="AUTH:RESPONSE:1:esp-3ffe413d5567d3fe234140d45118cef4:e207951a4753abb4802d05f6791f6c2897a54aeca01593b216bcd2afc12a1899\n" bytes=118 values=[65,85,84,72,58,82,69,83,80,79,78,83,69,58,49,58,101,115,112,45,51,102,102,101,52,49,51,100,53,53,54,55,100,51,102,101,50,51,52,49,52,48,100,52,53,49,49,56,99,101,102,52,58,101,50,48,55,57,53,49,97,52,55,53,51,97,98,98,52,56,48,50,100,48,53,102,54,55,57,49,102,54,99,50,56,57,55,97,53,52,97,101,99,97,48,49,53,57,51,98,50,49,54,98,99,100,50,97,102,99,49,50,97,49,56,57,57,10]
+[ESP-AUTH] authentication response sent
+🐞 2027/01/02, 9:08:03 Mac Helper authentication succeeded
+🐞 2027-01-02T00:08:11Z SETTINGS TOOLBAR MAIN TAP mode=files
+🐞 2027-01-02T00:08:11Z SETTINGS TOOLBAR MAIN ACTION INVOKED
+🐞 [ESP-BUTTON] Via="tap" | SF="" | Text="Xcode.png"
+🐞 [ESP-COMMAND] no content
+🐞 KP[1] CLICK file=keypress_04.mp3 prepared=true players=3
+🐞 KP[1] PLAY reuse player=0 players=3 main=true begin
+🐞 KP[1] PLAY reuse player=0 result=true end
+🐞 KP COMPLETE player=0 id=ObjectIdentifier(0x000000011a6ed2c0) success=true time=2027-01-02T00:08:14Z current=0.0 duration=0.1301814058956916 playing=false category=AVAudioSessionCategorySoloAmbient
+🐞 [ESP-BUTTON] Via="tap" | SF="" | Text="Xcode.png"
+🐞 [ESP-COMMAND] no content
+🐞 KP[2] CLICK file=keypress_04.mp3 prepared=true players=3
+🐞 KP[2] PLAY reuse player=0 players=3 main=true begin
+	AVAudioSession_iOS.mm:978   :::____message__:This method can lead to UI unresponsiveness if called on the main thread. Consider using the asynchronous activate/deactivate API instead for calls from the main thread.
+🐞 KP[2] PLAY reuse player=0 result=true end
+<0x10fd708c0> Gesture: System gesture gate timed out.
+[!] <_UISystemGestureGateGestureRecognizer: 0x10fd708c0; id = 5; cid = 1; phase = possible | failed(timeout)> has been in possible phase for 20.586140833 seconds
+🐞 KP COMPLETE player=0 id=ObjectIdentifier(0x000000011a6ed2c0) success=true time=2027-01-02T00:08:42Z current=0.0 duration=0.1301814058956916 playing=false category=AVAudioSessionCategorySoloAmbient
+🐞 [ESP-BUTTON] Via="tap" | SF="" | Text="Xcode.png"
+🐞 [ESP-COMMAND] no content
+🐞 KP[3] CLICK file=keypress_04.mp3 prepared=true players=3
+🐞 KP[3] PLAY reuse player=0 players=3 main=true begin
+	AVAudioSession_iOS.mm:978   :::____message__:This method can lead to UI unresponsiveness if called on the main thread. Consider using the asynchronous activate/deactivate API instead for calls from the main thread.
+🐞 KP[3] PLAY reuse player=0 result=true end
+🐞 KP COMPLETE player=0 id=ObjectIdentifier(0x000000011a6ed2c0) success=true time=2027-01-02T00:09:27Z current=0.0 duration=0.1301814058956916 playing=false category=AVAudioSessionCategorySoloAmbient
+🐞 [ESP-BUTTON] Via="tap" | SF="" | Text="Xcode.png"
+🐞 [ESP-COMMAND] no content
+🐞 KP[4] CLICK file=keypress_04.mp3 prepared=true players=3
+🐞 KP[4] PLAY reuse player=0 players=3 main=true begin

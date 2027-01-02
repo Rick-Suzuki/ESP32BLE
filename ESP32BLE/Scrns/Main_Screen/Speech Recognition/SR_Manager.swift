@@ -227,16 +227,21 @@ actor AudioSessionOperationCoordinator {
         sessionGeneration &+= 1
     }
 
-    func prepareSettingsSoundPlayer(at soundURL: URL) async throws -> AVAudioPlayer {
+    func prepareSettingsSoundPlayer(
+        at soundURL: URL,
+        diagnosticContext: String = "SETTINGS"
+    ) async throws -> AVAudioPlayer {
         await acquireOperation()
         defer { releaseOperation() }
 
         return try await withCheckedThrowingContinuation { continuation in
             Self.blockingQueue.async {
                 do {
-                    print("🐞 \(ISO8601DateFormatter().string(from: Date())) SETTINGS SOUND PREPARATION STARTED OFF MAIN THREAD file=\(soundURL.lastPathComponent)")
+                    print("🐞 \(diagnosticContext) PREPARE player file=\(soundURL.lastPathComponent) main=\(Thread.isMainThread) begin")
                     let player = try AVAudioPlayer(contentsOf: soundURL)
-                    guard player.prepareToPlay() else {
+                    let didPrepare = player.prepareToPlay()
+                    print("🐞 \(diagnosticContext) PREPARE player result=\(didPrepare) end")
+                    guard didPrepare else {
                         throw AudioSessionOperationError.soundPlayerPreparationFailed
                     }
                     continuation.resume(returning: player)

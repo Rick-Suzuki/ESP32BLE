@@ -1,105 +1,219 @@
-Read-only findings
+Read-only investigation completed. No code was changed, built, or committed.
 
-Tap path
+CONFIRMED BY THE CALL STACK
 
-.toggleTBs is handled by the normal grid button path:
+The second-tap warning is caused by AVAudioPlayer.play() invoking AVAudioSession.setActive:withOptions:error: on the main thread.
 
-1. Main_GridSection creates a standard Button for the widget.
-2. The tap calls onPracticeCardTap.
-3. It calls onButtonClick.
-4. If Bluetooth output is enabled, it calls sendLine.
-5. sendLine reaches handlePracticeTap and then sendMainGridEntry.
-6. sendMainGridEntry toggles showToolbars and returns.
+The captured path is:
 
-The toggle widget is intentionally not in the interactive-widget subset, so it uses the same path as ordinary non-MIDI buttons.
+ButtonClickFeedback.playIfEnabled()
+KeypressSoundManager.playSelectedSound()
+KeypressSoundManager.playFromPreparedPool()
+AVAudioPlayer.play()
+AVAudioSession.setActive:withOptions:error:
 
-Audio path
+This confirms:
 
-MainScreen.onButtonClick contains:
+• The warning is on the prepared-player reuse path.
+• The fallback player is not required to reproduce it.
+• The earlier explicit asynchronous activation trial was not sufficient.
+• The main-thread call is the current hang-risk location.
 
-• If the mode is not speech
-• And shouldPlayOptionalClick(for:) returns true
-• Play ButtonClickFeedback
+It does not prove exactly why AVAudioPlayer decides to reactivate the session. Possible causes include natural completion releasing playback resources, an interruption, a route change, or a session category transition.
 
-.toggleTBs currently passes shouldPlayOptionalClick because it is not:
+CURRENT OWNERSHIP
 
-• MIDI
-• MIDI CC
-• ordinary sound
-• spoken text
-• spoken filename
+Current source has mixed ownership:
 
-ButtonClickFeedback schedules KeypressSoundManager.playSelectedSound() on the main actor.
+• KeypressSoundManager and replay decisions are @MainActor.
+• AVAudioPlayer creation and startup prepareToPlay() run on AudioSessionOperationCoordinator’s private serial queue.
+• The resulting players are then stored and controlled by KeypressSoundManager on the main actor.
+• currentTime, isPlaying, play(), fallback construction, and fallback prepareToPlay() run on the main actor.
+• Completion callbacks can arrive outside the main actor and currently hop back to the main actor only for diagnostics.
+• Audio-session category and activation changes are serialized by AudioSessionOperationCoordinator, but player replay is not part of that same serialized operation.
 
-KeypressSoundManager then either:
+This is not one unified player ownership model. Moving only play() to a background queue would leave currentTime, isPlaying, preparation, delegate callbacks, and pool replacement crossing execution contexts.
 
-• Plays an already prepared AVAudioPlayer through playFromPreparedPool, or
-• Starts asynchronous preparation of the selected keypress sound.
+PROPOSED SAFE FIX
 
-The selected keypress sound is the likely source of the warning. AVAudioPlayer playback can cause AVAudioSession activation internally, and that activation can produce the warning when initiated from the main thread. The toggle itself only changes a SwiftUI binding and does not call AVAudioSession.
+Create a dedicated serial keypress-audio worker.
 
-Direct audio-session calls
+The worker would exclusively own:
 
-The explicit AVAudioSession configuration paths are used for:
+• The prepared AVAudioPlayer pool.
+• Player creation.
+• prepareToPlay().
+• currentTime reset.
+• isPlaying checks.
+• play().
+• Fallback player creation.
+• stop() and pool replacement.
+• AVAudioPlayerDelegate callbacks.
 
-• Speech playback
-• Speech recognition
-• Speech-recognition deactivation
-• Settings sound preparation
+KeypressSoundManager would retain only UI-facing state:
 
-The toggle path does not directly call those methods.
+• Selected filename.
+• Available files.
+• Selection changes.
+• Request and generation identifiers.
+• Published status, if needed.
 
-When speech mode is active, MainScreen suppresses optional click feedback and sendMainGridEntry follows the speech path instead. Therefore the keypress-sound path should not run for the toggle in speech mode.
+The worker would receive commands such as:
 
-Relation to the image-loading change
+• Prepare this filename for generation N.
+• Play request N.
+• Stop and replace the current selection.
+• Cancel or discard stale generation N.
+• Stop all players.
 
-There is no code connection between the recent image-loading change and audio-session activation.
+All commands and all player callbacks would execute through the same serial context.
 
-The image code uses:
+The worker should re-check the request generation and selected filename immediately before installing or playing a player. A preparation that finishes after the user changes the sound selection must be discarded without affecting the current pool.
 
-• CGImageSource
-• UIImage creation
-• a detached utility task
-• SwiftUI image state
+RAPID TAP HANDLING
 
-It does not access AVAudioSession, AVAudioPlayer or KeypressSoundManager. The warning is therefore independent of the image flash fix.
+To preserve current behavior:
 
-Same path as ordinary buttons
+• Keep the prepared-player pool.
+• Reuse an idle player when available.
+• Allow overlapping clicks using different players.
+• Preserve the current fallback behavior when all players are busy.
+• Perform fallback creation, preparation, and playback on the worker context.
+• Do not block the main actor waiting synchronously for audio operations.
 
-Yes. Ordinary non-MIDI buttons also call onButtonClick and can trigger ButtonClickFeedback. The toggle widget currently participates in that same optional-click feedback.
+The worker can reprepare a completed player immediately before replay on its own serial context. That would address the likely implicit session activation without placing the call on the main thread.
 
-MIDI buttons and interactive widgets use different paths and generally do not call the same optional-click handler.
+A Boolean result from play() should be returned asynchronously only for diagnostics or state reporting. The click should be submitted immediately and should not wait synchronously on the main actor.
 
-Likely explanation
+AUDIO SESSION COORDINATOR INTEGRATION
 
-The warning is likely conditional:
+The worker should not create a second independent audio-session serialization system.
 
-• If keypress click feedback is disabled, tapping toggle should not reach audio playback.
-• If click feedback is enabled and a sound is selected, tapping toggle can invoke AVAudioPlayer playback.
-• The warning may appear when the player or underlying audio session becomes active.
+The existing AudioSessionOperationCoordinator already serializes:
 
-This is strongly supported by the code path, but the exact AVAudioSession operation producing the warning is inside Apple’s audio implementation and cannot be confirmed from this source alone.
+• Playback-session configuration.
+• Recording-session configuration.
+• Recording-session deactivation.
+• Startup player preparation.
 
-Smallest safe fix
+The keypress worker should be integrated with that serialization, either by:
 
-The narrowest fix would be to exclude only .toggleTBs from optional click feedback while leaving ordinary-button feedback unchanged.
+• Extending the coordinator with a serial audio-player operation API, or
+• Moving the worker’s player queue into the coordinator’s existing serialized audio operation path.
 
-That would:
+The important requirement is that player operations cannot race with:
 
-• Prevent the toggle widget from entering KeypressSoundManager.
-• Leave toolbar toggling unchanged.
-• Leave speech behavior unchanged.
-• Avoid changing the audio implementation globally.
-• Preserve click sounds for ordinary buttons.
+• Recording-session activation.
+• Recording-session deactivation.
+• Playback-session restoration.
+• Session category changes.
 
-If the toggle must also produce click feedback, the broader fix would be to modernize KeypressSoundManager playback/session activation using the project’s asynchronous audio-session coordinator. That would require more testing because it affects every button with click feedback and could interact with speech recognition.
+The existing iOS 27 availability branches should remain in the coordinator. The keypress worker should not duplicate AVAudioSession.activate() or setActive() logic.
 
-Focused confirmation
+SPEECH RECOGNITION AND SPEECH PLAYBACK
 
-1. Disable the selected button-click sound and tap .toggleTBs.
-2. Enable it and tap .toggleTBs.
-3. Tap an ordinary button with the same click-sound setting.
-4. Tap .toggleTBs in speech mode.
-5. Compare whether the warning occurs only when click feedback is active.
+Before submitting a click, the main-actor layer can retain the current speech-recognition guard.
 
-No files were modified, no build or app run was performed, and no commit or backup was created.
+The worker should also validate the request before playing, because speech recognition could start after the main-actor check but before the queued audio operation executes.
+
+When the session category is record, the worker should discard or defer the click rather than changing the recording session.
+
+Speech playback should continue to use the existing configurePlaybackSession() path. The keypress worker must not independently switch the session to playback while speech recognition is active.
+
+The existing recording shutdown path restores playback configuration after recording ends. The worker must use the coordinator so it cannot race that restoration.
+
+INTERRUPTIONS AND ROUTE CHANGES
+
+The current source has explicit recording-session lifecycle handling, but no complete keypress-player interruption or route-change ownership layer.
+
+The worker should account for these cases:
+
+• AVAudioPlayer interruption begins.
+• AVAudioPlayer interruption ends.
+• Audio route changes.
+• Bluetooth route disconnects.
+• App backgrounding or foregrounding.
+• Recording session activation.
+
+A natural completion callback must not be confused with an interruption. Apple documents that audioPlayerDidFinishPlaying is not called for an audio interruption.
+
+After an interruption or route change, the worker should treat the affected player as needing re-preparation before replay. It should not mutate the player directly from the delegate callback if that callback is outside the worker’s serial context.
+
+SMALLER ALTERNATIVES
+
+The smallest apparent change would be to call prepareToPlay() before every reuse and move only prepareToPlay() and play() to the existing blocking queue.
+
+That is not fully safe because the manager would still read and mutate the same AVAudioPlayer objects on the main actor while the queue controls them. It would create a partially serialized design and could introduce races.
+
+Creating a new player for every click on the background queue would avoid reuse, but would increase latency, reduce the benefit of preparation, and still require a clear owner for fallback players.
+
+Keeping players alive with pause() is not a reliable solution because the current clicks naturally finish, and pause() cannot be applied after completion to preserve the same prepared state.
+
+The explicit asynchronous session activation trial has already shown that activation alone does not solve the replay path.
+
+Therefore, the smallest safe robust fix is a focused serial worker that owns all keypress-player operations, integrated with the existing audio-session coordinator.
+
+STAGED IMPLEMENTATION
+
+Stage 1: Worker scaffolding behind the existing keypress API.
+
+• Keep ButtonClickFeedback unchanged.
+• Keep KeypressSoundManager’s public selection API unchanged.
+• Introduce a serial worker for player ownership.
+• Preserve the existing three-player pool and fallback behavior.
+• Add generation tokens for selection and preparation requests.
+• Keep existing 🐞 diagnostics.
+
+Stage 2: Move only keypress player operations.
+
+Move these operations together:
+
+• AVAudioPlayer creation.
+• prepareToPlay().
+• isPlaying.
+• currentTime.
+• play().
+• fallback creation.
+• stop().
+• completion handling.
+
+Do not move speech-recognition code or speech playback code in this stage.
+
+Stage 3: Integrate coordinator serialization.
+
+Ensure keypress player commands cannot overlap recording-session or playback-session transitions.
+
+Stage 4: Handle interruptions and routes.
+
+Add worker-owned invalidation and re-preparation behavior for interruption and route changes.
+
+DEVICE CHECKS
+
+Use a physical device because the warning is an audio-session runtime behavior.
+
+Test:
+
+1. Clean launch with click sound enabled.
+2. First tap after preparation.
+3. Repeated taps after the sound naturally finishes.
+4. Rapid taps while the sound is still playing.
+5. Ordinary buttons.
+6. Toggle TB buttons.
+7. Click sound disabled.
+8. Change the selected click sound.
+9. Enter and exit speech recognition.
+10. Speech playback.
+11. Bluetooth connected and disconnected.
+12. Audio route changes.
+13. App background and foreground.
+14. Interruption from another audio source or phone call if available.
+
+SUCCESS CRITERIA
+
+The warning should no longer show a main-thread AVAudioSession.setActive call beneath AVAudioPlayer.play.
+
+The replay stack should show the worker’s serial context rather than the main thread.
+
+Clicks should remain responsive, rapid taps should still produce the expected overlapping sound behavior, sound selection should remain correct, and speech recognition should never be displaced by click playback.
+
+The existing completion diagnostic and symbolic breakpoints should remain enabled during the first validation pass, then be removed separately after review.

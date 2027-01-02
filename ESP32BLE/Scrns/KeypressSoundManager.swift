@@ -14,6 +14,7 @@ final class KeypressSoundManager: NSObject, ObservableObject {
     private var preparedFilename: String?
     private var preparedPlayers: [AVAudioPlayer] = []
     private var preparationTask: Task<Void, Never>?
+    private var clickRequestSequence: UInt64 = 0
 
     private override init() {
         selectedFilename = UserDefaults.standard.string(forKey: Self.selectionKey) ?? ""
@@ -90,19 +91,35 @@ final class KeypressSoundManager: NSObject, ObservableObject {
     }
 
     func playSelectedSound() {
-        guard !isSpeechRecognitionActive,
-              let selectedFile = availableFiles.first(where: {
-                  $0.lastPathComponent.caseInsensitiveCompare(selectedFilename) == .orderedSame
-              }) else {
+        clickRequestSequence &+= 1
+        let requestSequence = clickRequestSequence
+
+        guard !isSpeechRecognitionActive else {
+            print("🐞 KP[\(requestSequence)] CLICK blocked=speech-recognition")
             return
         }
 
-        if preparedFilename != selectedFile.lastPathComponent || preparedPlayers.isEmpty {
-            prepareSelectedSound(from: selectedFile, shouldPreview: true)
+        guard let selectedFile = availableFiles.first(where: {
+            $0.lastPathComponent.caseInsensitiveCompare(selectedFilename) == .orderedSame
+        }) else {
+            print("🐞 KP[\(requestSequence)] CLICK blocked=no-selected-sound")
             return
         }
 
-        playFromPreparedPool()
+        let isPrepared = preparedFilename == selectedFile.lastPathComponent && !preparedPlayers.isEmpty
+        print("🐞 KP[\(requestSequence)] CLICK file=\(selectedFile.lastPathComponent) prepared=\(isPrepared) players=\(preparedPlayers.count)")
+
+        if !isPrepared {
+            print("🐞 KP[\(requestSequence)] PREPARE required")
+            prepareSelectedSound(
+                from: selectedFile,
+                shouldPreview: true,
+                clickSequence: requestSequence
+            )
+            return
+        }
+
+        playFromPreparedPool(clickSequence: requestSequence)
     }
 
     private func selectFilename(_ filename: String) {
@@ -122,14 +139,23 @@ final class KeypressSoundManager: NSObject, ObservableObject {
         prepareSelectedSound(from: selectedFile, shouldPreview: true)
     }
 
-    private func prepareSelectedSound(from url: URL, shouldPreview: Bool) {
+    private func prepareSelectedSound(
+        from url: URL,
+        shouldPreview: Bool,
+        clickSequence: UInt64? = nil
+    ) {
         preparationTask?.cancel()
         let requestedFilename = url.lastPathComponent
-        preparationTask = Task { @MainActor [weak self, url, requestedFilename, shouldPreview] in
+        let diagnosticContext = clickSequence.map { "KP[\($0)]" } ?? "KP[prep]"
+        print("🐞 \(diagnosticContext) PREPARE start file=\(requestedFilename) preview=\(shouldPreview)")
+        preparationTask = Task { @MainActor [weak self, url, requestedFilename, shouldPreview, clickSequence, diagnosticContext] in
             do {
                 var players: [AVAudioPlayer] = []
                 for _ in 0..<3 {
-                    let player = try await AudioSessionOperationCoordinator.shared.prepareSettingsSoundPlayer(at: url)
+                    let player = try await AudioSessionOperationCoordinator.shared.prepareSettingsSoundPlayer(
+                        at: url,
+                        diagnosticContext: diagnosticContext
+                    )
                     player.delegate = self
                     players.append(player)
                 }
@@ -144,9 +170,10 @@ final class KeypressSoundManager: NSObject, ObservableObject {
                 self.preparedFilename = requestedFilename
                 self.preparedPlayers = players
                 self.preparationTask = nil
+                print("🐞 \(diagnosticContext) PREPARE complete players=\(players.count)")
 
                 if shouldPreview {
-                    self.playFromPreparedPool()
+                    self.playFromPreparedPool(clickSequence: clickSequence)
                 }
             } catch {
                 guard let self,
@@ -157,32 +184,47 @@ final class KeypressSoundManager: NSObject, ObservableObject {
                 self.preparedFilename = nil
                 self.preparedPlayers = []
                 self.preparationTask = nil
+                print("🐞 \(diagnosticContext) PREPARE failed")
                 self.selectFilename("")
             }
         }
     }
 
-    private func playFromPreparedPool() {
+    private func playFromPreparedPool(clickSequence: UInt64? = nil) {
+        let diagnosticContext = clickSequence.map { "KP[\($0)]" } ?? "KP[prep]"
+
         guard !isSpeechRecognitionActive,
               let selectedFile = availableFiles.first(where: {
                   $0.lastPathComponent.caseInsensitiveCompare(selectedFilename) == .orderedSame
               }) else {
+            print("🐞 \(diagnosticContext) PLAY skipped")
             return
         }
 
-        if let player = preparedPlayers.first(where: { !$0.isPlaying }) {
+        if let playerIndex = preparedPlayers.firstIndex(where: { !$0.isPlaying }) {
+            let player = preparedPlayers[playerIndex]
             player.currentTime = 0
-            _ = player.play()
+            print("🐞 \(diagnosticContext) PLAY reuse player=\(playerIndex) players=\(preparedPlayers.count) main=\(Thread.isMainThread) begin")
+            let didPlay = player.play()
+            print("🐞 \(diagnosticContext) PLAY reuse player=\(playerIndex) result=\(didPlay) end")
             return
         }
 
+        print("🐞 \(diagnosticContext) PLAY fallback players=\(preparedPlayers.count) main=\(Thread.isMainThread) create-begin")
         do {
             let player = try AVAudioPlayer(contentsOf: selectedFile)
-            guard player.prepareToPlay() else { return }
+            print("🐞 \(diagnosticContext) PLAY fallback create-end")
+            print("🐞 \(diagnosticContext) PREPARE fallback main=\(Thread.isMainThread) begin")
+            let didPrepare = player.prepareToPlay()
+            print("🐞 \(diagnosticContext) PREPARE fallback result=\(didPrepare) end")
+            guard didPrepare else { return }
             player.delegate = self
             preparedPlayers.append(player)
-            _ = player.play()
+            print("🐞 \(diagnosticContext) PLAY fallback main=\(Thread.isMainThread) begin")
+            let didPlay = player.play()
+            print("🐞 \(diagnosticContext) PLAY fallback result=\(didPlay) end")
         } catch {
+            print("🐞 \(diagnosticContext) PLAY fallback failed")
             selectFilename("")
         }
     }
@@ -230,6 +272,18 @@ final class KeypressSoundManager: NSObject, ObservableObject {
 
 extension KeypressSoundManager: AVAudioPlayerDelegate {
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        let playerID = ObjectIdentifier(player)
+        let completionTime = ISO8601DateFormatter().string(from: Date())
+        let currentTime = player.currentTime
+        let duration = player.duration
+        let isPlaying = player.isPlaying
+        let audioCategory = AVAudioSession.sharedInstance().category.rawValue
+
+        Task { @MainActor [weak self] in
+            let poolIndex = self?.preparedPlayers.firstIndex { ObjectIdentifier($0) == playerID }
+            let poolLabel = poolIndex.map(String.init) ?? "untracked"
+            print("🐞 KP COMPLETE player=\(poolLabel) id=\(playerID) success=\(flag) time=\(completionTime) current=\(currentTime) duration=\(duration) playing=\(isPlaying) category=\(audioCategory)")
+        }
     }
 }
 
