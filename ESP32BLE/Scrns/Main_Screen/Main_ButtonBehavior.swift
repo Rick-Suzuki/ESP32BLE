@@ -886,6 +886,11 @@ extension MainScreen {
             return
         }
 
+        if let widgetDescriptor = targetWidgetDescriptorForGridEntry(entry),
+           case .mactxt = widgetDescriptor {
+            return
+        }
+
         if isMIDIControlChangeCommandForGridEntry(entry) {
             guard let command = midiControlChangeCommandForGridEntry(entry),
                   command.mode == .oneShot,
@@ -2406,6 +2411,12 @@ extension MainScreen {
             return .toggleToolbars
         case ".frontapp":
             return .frontapp
+        case ".mactxt":
+            guard components.count == 2,
+                  isValidMacTextReference(String(components[1])) else {
+                return nil
+            }
+            return .mactxt(reference: String(components[1]))
         default:
             return nil
         }
@@ -2451,7 +2462,7 @@ extension MainScreen {
         let widgetCommands = [
             ".plus", ".minus", ".power", ".rnd", ".random", ".clock", ".date",
             ".dow", ".sec", ".min", ".hour", ".ord", ".ordinal", ".month", ".year", ".timer",
-            ".stop", ".stopwatch", ".amb", ".ambient", ".toggletbs", ".frontapp"
+            ".stop", ".stopwatch", ".amb", ".ambient", ".toggletbs", ".frontapp", ".mactxt"
         ]
 
         return widgetCommands.contains { command in

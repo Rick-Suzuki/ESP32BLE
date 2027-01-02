@@ -175,6 +175,18 @@ struct DiscoveredMacHelper: Identifiable {
     let endpoint: NWEndpoint
 }
 
+func isValidMacTextReference(_ reference: String) -> Bool {
+    guard !reference.isEmpty,
+          reference.utf8.count <= 64 else {
+        return false
+    }
+
+    return reference.unicodeScalars.allSatisfy { scalar in
+        !CharacterSet.whitespacesAndNewlines.contains(scalar) &&
+            !CharacterSet.controlCharacters.contains(scalar)
+    }
+}
+
 // MARK: - BM:🅱️
 @MainActor
 final class MacConnectionManager: ObservableObject {
@@ -186,6 +198,10 @@ final class MacConnectionManager: ObservableObject {
 
     static let serviceType = "_esp-network-test._tcp"
     private static let activeApplicationMessagePrefix = "ESP:ACTIVE_APP:"
+    private static let macTextMessagePrefix = "ESP:MACTXT:"
+    private static let maximumMacTextReferenceCount = 64
+    private static let maximumMacTextReferenceByteCount = 64
+    private static let maximumMacTextByteCount = 4096
     private static let preferredHelperDefaultsKey = "ESP.PreferredMacHelperBonjourIdentity"
 
     @Published private(set) var status: ConnectionStatus = .searching
@@ -194,11 +210,12 @@ final class MacConnectionManager: ObservableObject {
     @Published private(set) var helperSelectionStatusText = "Searching for Mac Helpers"
     @Published private(set) var requiresPairingForSelectedHelper = false
     @Published private(set) var activeApplicationName: String?
+    @Published private(set) var macTextValues: [String: String] = [:]
     @Published private(set) var isAuthenticated = false {
         willSet {
             if isAuthenticated && !newValue {
                 invalidateMIDISession(canTransmit: false)
-                activeApplicationName = nil
+                clearMacLiveState()
             }
         }
     }
@@ -209,6 +226,12 @@ final class MacConnectionManager: ObservableObject {
     private func invalidateMIDISession(canTransmit: Bool) {
         midiSessionWillEnd?.action(canTransmit)
         midiSessionID = UUID()
+    }
+
+    private func clearMacLiveState() {
+        activeApplicationName = nil
+        macTextValues.removeAll()
+        macTextReferenceOrder.removeAll()
     }
     @Published private(set) var pairingStatusText = "Not Paired"
 
@@ -223,9 +246,14 @@ final class MacConnectionManager: ObservableObject {
     private var challengeNonceHex: String?
     private var isPairingRequested = false
     private var automaticSelectionTask: Task<Void, Never>?
+    private var macTextReferenceOrder: [String] = []
 
     var canSend: Bool {
         status == .connected && isAuthenticated
+    }
+
+    func macTextValue(for reference: String) -> String? {
+        macTextValues[reference]
     }
 
     var connectionStatusText: String {
@@ -335,7 +363,7 @@ final class MacConnectionManager: ObservableObject {
         connection?.cancel()
         connection = nil
         receiveBuffer.removeAll()
-        activeApplicationName = nil
+        clearMacLiveState()
         isAuthenticated = false
         challengeHelperID = nil
         challengeNonceHex = nil
@@ -508,7 +536,7 @@ final class MacConnectionManager: ObservableObject {
         connection?.cancel()
         connection = nil
         receiveBuffer.removeAll()
-        activeApplicationName = nil
+        clearMacLiveState()
         isAuthenticated = false
         challengeHelperID = nil
         challengeNonceHex = nil
@@ -639,7 +667,7 @@ final class MacConnectionManager: ObservableObject {
         case .ready:
             diagnostic("TCP connection state=ready")
             status = .connected
-            activeApplicationName = nil
+            clearMacLiveState()
             isAuthenticated = false
             receive(on: connection)
             sendPairingRequestIfPossible()
@@ -667,7 +695,7 @@ final class MacConnectionManager: ObservableObject {
         browser?.cancel()
         browser = nil
         receiveBuffer.removeAll()
-        activeApplicationName = nil
+        clearMacLiveState()
         isAuthenticated = false
         challengeHelperID = nil
         challengeNonceHex = nil
@@ -716,6 +744,12 @@ final class MacConnectionManager: ObservableObject {
     }
 
     private func handleMacMessage(_ message: String) {
+        if message.hasPrefix(Self.macTextMessagePrefix) {
+            guard isAuthenticated else { return }
+            handleMacTextMessage(message)
+            return
+        }
+
         if message.hasPrefix(Self.activeApplicationMessagePrefix) {
             guard isAuthenticated else { return }
             handleActiveApplicationMessage(message)
@@ -753,6 +787,38 @@ final class MacConnectionManager: ObservableObject {
             diagnostic("pairing failed for selected helper identity=\(diagnosticIdentity(selectedHelperID))")
             return
         }
+    }
+
+    private func handleMacTextMessage(_ message: String) {
+        let encodedPayload = String(message.dropFirst(Self.macTextMessagePrefix.count))
+        guard !encodedPayload.isEmpty,
+              let jsonData = Data(base64Encoded: encodedPayload),
+              let jsonObject = try? JSONSerialization.jsonObject(with: jsonData),
+              let payload = jsonObject as? [String: Any],
+              payload.count == 2,
+              let reference = payload["reference"] as? String,
+              let text = payload["text"] as? String,
+              isValidMacTextReference(reference),
+              reference.utf8.count <= Self.maximumMacTextReferenceByteCount,
+              text.utf8.count <= Self.maximumMacTextByteCount else {
+            return
+        }
+
+        storeMacText(text, for: reference)
+    }
+
+    private func storeMacText(_ text: String, for reference: String) {
+        if macTextValues[reference] == nil {
+            if macTextReferenceOrder.count >= Self.maximumMacTextReferenceCount {
+                let evictedReference = macTextReferenceOrder.removeFirst()
+                macTextValues.removeValue(forKey: evictedReference)
+            }
+        } else {
+            macTextReferenceOrder.removeAll { $0 == reference }
+        }
+
+        macTextReferenceOrder.append(reference)
+        macTextValues[reference] = text
     }
 
     private func handleActiveApplicationMessage(_ message: String) {

@@ -258,7 +258,7 @@ struct MainScreenButtonLabelView: View {
         switch widgetDescriptor {
         case .add, .minus, .random, .textFileRandom, .stopwatch, .timer:
             return true
-        case .ambientSound, .toggleToolbars, .frontapp, .clock, .day, .month, .year, .second, .minute, .hour, .dow, .date, .power, .none:
+        case .ambientSound, .toggleToolbars, .frontapp, .mactxt, .clock, .day, .month, .year, .second, .minute, .hour, .dow, .date, .power, .none:
             return false
         }
     }
@@ -408,7 +408,7 @@ struct MainScreenButtonLabelView: View {
     private func usesCorrectedWidgetDisplayModes(_ descriptor: MainGridWidgetDescriptor) -> Bool {
         switch descriptor {
         case .clock, .day, .month, .year, .second, .minute, .hour, .dow, .date,
-             .power, .add, .minus, .random, .textFileRandom, .stopwatch, .timer, .toggleToolbars, .frontapp:
+             .power, .add, .minus, .random, .textFileRandom, .stopwatch, .timer, .toggleToolbars, .frontapp, .mactxt:
             return true
         case .ambientSound:
             return false
@@ -683,6 +683,17 @@ struct MainScreenButtonLabelView: View {
             }
             .foregroundStyle(buttonTextColor)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .mactxt(let reference):
+            VStack(spacing: 4) {
+                renderWidgetHeader()
+                Text(macTextDisplayText(for: reference))
+                    .font(.system(size: boxFontSize, weight: .bold, design: .rounded))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(8)
+                    .minimumScaleFactor(0.4)
+            }
+            .foregroundStyle(buttonTextColor)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
@@ -692,6 +703,18 @@ struct MainScreenButtonLabelView: View {
         }
 
         return macConnection.activeApplicationName ?? "Waiting for active application"
+    }
+
+    private func macTextDisplayText(for reference: String) -> String {
+        guard macConnection.canSend else {
+            return "No Mac connected"
+        }
+
+        guard let value = macConnection.macTextValue(for: reference) else {
+            return "Waiting for \(reference)"
+        }
+
+        return value.isEmpty ? "Empty text" : value
     }
 
     @ViewBuilder
@@ -1186,6 +1209,7 @@ enum MainGridWidgetDescriptor {
     case timer(initialDuration: Int, completion: MainGridTimerCompletion?)
     case toggleToolbars
     case frontapp
+    case mactxt(reference: String)
 }
 
 enum MainGridAmbientSoundVolume {

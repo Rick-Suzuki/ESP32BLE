@@ -1,4 +1,4 @@
-Implemented only the ESP side. ESPMacHelper was not modified; its pre-existing working-tree changes remain untouched.
+Implemented only the ESP side. ESPMacHelper was not modified; its existing separate working-tree changes remain untouched.
 
 Files changed:
 
@@ -6,49 +6,76 @@ ESP32BLE/Scrns/MacConnectionManager.swift
 ESP32BLE/Scrns/Main_Screen/Main_ButtonBehavior.swift
 ESP32BLE/Scrns/Main_Screen/Main_ButtonLabelView.swift
 
-Implementation:
+Implemented behavior:
 
-• Recognizes ESP:ACTIVE_APP: messages.
-• Strictly Base64-decodes the payload and then decodes UTF-8.
-• Ignores malformed, empty, invalid, or unauthenticated messages safely.
-• Publishes activeApplicationName as live connection state.
-• Clears the application name when:
-   • Switching Macs.
-   • A connection becomes ready before authentication.
+• Recognizes ESP:MACTXT: messages only after authentication.
+• Base64-decodes the payload.
+• Requires exactly the reference and text JSON strings.
+• Validates:
+   • Non-empty reference.
+   • Case-sensitive reference matching.
+   • Maximum 64 UTF-8 bytes.
+   • No whitespace or control characters.
+   • Maximum 4096 UTF-8 bytes for text.
+• Ignores malformed messages without affecting the connection.
+• Caches up to 64 references in memory.
+• Evicts the oldest cached reference if an unexpected additional reference arrives.
+• Clears all cached values when:
+   • The Mac connection is lost.
    • Authentication is lost.
-   • The connection stops or reconnects.
-• Added .frontapp to the widget parser and descriptor.
-• Added live widget rendering with:
-   • “No Mac connected”
-   • “Waiting for active application”
-   • The received application name.
-• Prevented the .frontapp command from being sent back to the Mac when tapped.
-• Saved screen contents and the .frontapp command are not rewritten when the application name changes.
+   • A different Mac is selected.
+   • A new connection begins.
+• Replayed values after authentication are accepted.
+• Multiple widgets using the same reference read the same cached value.
+• Cache is not persisted.
+
+Widget behavior:
+
+• Added .mactxt <reference>.
+• Example:
+.mactxt codex
+• Reference matching is case-sensitive.
+• Text updates live without changing the saved screen command.
+• Tapping the widget does not send the .mactxt command to the Mac.
+• Existing styling and sizing conventions are used.
+
+Exact display states:
+
+• No authenticated Mac connection:
+No Mac connected
+
+• Authenticated connection with no value for the reference:
+Waiting for <reference>
+
+• Authenticated connection with an explicitly received empty string:
+Empty text
+
+• Authenticated connection with non-empty text:
+The received text, including supported Unicode, punctuation, and newline content.
+
+How to add and test:
+
+1. Open the ESP button editor.
+2. Set a button command to:
+.mactxt codex
+3. Save the screen.
+4. Connect to the paired ESPMacHelper.
+5. Have the helper send updates for the codex reference.
+6. Verify the widget updates without rewriting the .screen file.
+7. Test a second widget using .mactxt codex and confirm both update together.
+8. Test an empty text update and verify “Empty text”.
+9. Disconnect and reconnect, confirming the old value disappears and replayed values return.
 
 Checks performed:
 
 • Xcode diagnostics reported no issues in all three changed files.
-• ESP project build succeeded.
+• ESP project build succeeded in 56.1 seconds.
 • Scoped diff check passed.
+• ESPMacHelper was not built or edited.
 • No commit or backup was created.
-• ESPMacHelper was not edited or built.
 
-How to add the widget:
+Remaining limitations:
 
-1. Open the ESP button editor.
-2. Set a button’s command text to:
-.frontapp
-3. Save the screen.
-4. Connect ESP to a paired ESPMacHelper.
-
-Suggested testing:
-
-1. With no Mac connected, verify “No Mac connected”.
-2. Connect to ESPMacHelper and verify the waiting text briefly appears.
-3. Confirm the current Mac application name arrives.
-4. Switch between applications such as Safari, Finder, and ESPMacHelper.
-5. Disconnect and confirm stale application text is cleared.
-6. Reconnect and verify the current application name appears again.
-7. Confirm the saved .screen file still contains only the original .frontapp command.
-
-Device testing remains necessary to verify Bonjour discovery, authentication, reconnection timing, and real-time updates between the physical ESP device and ESPMacHelper.
+• No physical device interoperability test was run in this turn.
+• The helper-to-ESP replay and live update behavior should be verified with the newly implemented helper side.
+• No dedicated unit tests currently cover malformed JSON, invalid Base64, reference limits, or cache eviction.
