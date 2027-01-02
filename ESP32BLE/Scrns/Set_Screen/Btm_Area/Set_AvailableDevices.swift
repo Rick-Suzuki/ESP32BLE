@@ -164,12 +164,37 @@ private struct MacHelperSelectionRow: View {
     }
 }
 
+private struct SettingsKeypressSoundToggleButton: View {
+    @ObservedObject var keypressSounds: KeypressSoundManager
+    let font: Font
+    let horizontalPadding: CGFloat
+    let width: CGFloat
+    let height: CGFloat
+    let cornerRadius: CGFloat
+
+    var body: some View {
+        Button(keypressSounds.buttonLabel) {
+            keypressSounds.cycleSelection()
+        }
+        .buttonStyle(.plain)
+        .font(font)
+        .foregroundStyle(.white)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .padding(.horizontal, horizontalPadding)
+        .frame(width: width, height: height)
+        .background(keypressSounds.isSelectionOff ? Color.gray.opacity(0.5) : Color.blue.opacity(0.5))
+        .clipShape(.rect(cornerRadius: cornerRadius))
+        .disabled(!keypressSounds.hasAvailableFiles)
+    }
+}
+
 struct SettingsAvailableDevicesPanel: View {
     @ObservedObject var ble: BLEKeyboardManager
     @ObservedObject var macConnection: MacConnectionManager
     @Binding var outputModeRawValue: String
     @Binding var keepScreenAwake: Bool
-    @ObservedObject var keypressSounds: KeypressSoundManager
+    let keypressSounds: KeypressSoundManager
     @Binding var isBluetoothMonitorMode: Bool
     @Binding var isStatusBarVisible: Bool
     @Binding var opacitySliderValue: Double
@@ -679,19 +704,14 @@ struct SettingsAvailableDevicesPanel: View {
     }
 
     private var buttonClickToggleButton: some View {
-        Button(keypressSounds.buttonLabel) {
-            keypressSounds.cycleSelection()
-        }
-        .buttonStyle(.plain)
-        .font(settingsBodyButtonFont)
-        .foregroundStyle(.white)
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
-        .padding(.horizontal, settingsBodyButtonHorizontalPadding)
-        .frame(width: settingsActionButtonWidth, height: settingsBodyButtonHeight)
-        .background(keypressSounds.isSelectionOff ? Color.gray.opacity(0.5) : Color.blue.opacity(0.5))
-        .clipShape(.rect(cornerRadius: bodyButtonCornerRadius))
-        .disabled(!keypressSounds.hasAvailableFiles)
+        SettingsKeypressSoundToggleButton(
+            keypressSounds: keypressSounds,
+            font: settingsBodyButtonFont,
+            horizontalPadding: settingsBodyButtonHorizontalPadding,
+            width: settingsActionButtonWidth,
+            height: settingsBodyButtonHeight,
+            cornerRadius: bodyButtonCornerRadius
+        )
     }
 
     private var helpButton: some View {

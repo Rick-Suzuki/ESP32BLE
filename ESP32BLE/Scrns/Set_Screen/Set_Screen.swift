@@ -693,7 +693,7 @@ struct SettingsScreen: View {
     @AppStorage("selectedPDFName") var selectedPDFName = ""
     @AppStorage("selectedPDFPath") var selectedPDFPath = ""
     @AppStorage("documentGridDimensionsData") private var documentGridDimensionsData = ""
-    @ObservedObject private var keypressSounds = KeypressSoundManager.shared
+    private let keypressSounds = KeypressSoundManager.shared
     @AppStorage("settingsStatusBarVisible") private var isStatusBarVisible = true
     @FocusState var focusedField: SettingsFocusField?
     @FocusState private var isDocumentNameFieldFocused: Bool

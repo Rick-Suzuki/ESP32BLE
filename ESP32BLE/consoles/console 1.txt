@@ -1,79 +1,449 @@
-Update the Info.plist: Support for all orientations will soon be required.
-🐞 KP[prep] PREPARE start file=keypress_04.mp3 preview=false
+🐞 KP[SET] 820549541.228 AUDIO submit tap=none gen=1 file=keypress_05.mp3 preview=false
+🐞 KP[SET] 820549541.229 AUDIO process tap=none gen=1 file=keypress_05.mp3 preview=false
+🐞 KP[prep] PREPARE start tap=none gen=1 file=keypress_05.mp3 preview=false
+🐞 KP[prep] PREPARE player tap=none gen=1 file=keypress_05.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=none gen=1 result=true end
+🐞 KP[prep] PREPARE player tap=none gen=1 file=keypress_05.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=none gen=1 result=true end
+🐞 KP[prep] PREPARE player tap=none gen=1 file=keypress_05.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=none gen=1 result=true end
+🐞 KP[prep] PREPARE complete tap=none gen=1 players=3
+#FactoryInstall Unable to query results, error: 5
+🐞 KP[SET] 820549550.942 AUDIO submit tap=none gen=2 file=keypress_05.mp3 preview=false
+🐞 KP[SET] 820549550.942 AUDIO process tap=none gen=2 file=keypress_05.mp3 preview=false
+🐞 KP[prep] PREPARE start tap=none gen=2 file=keypress_05.mp3 preview=false
+🐞 KP[prep] PREPARE player tap=none gen=2 file=keypress_05.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=none gen=2 result=true end
+🐞 KP[prep] PREPARE player tap=none gen=2 file=keypress_05.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=none gen=2 result=true end
+🐞 KP[prep] PREPARE player tap=none gen=2 file=keypress_05.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=none gen=2 result=true end
+🐞 KP[prep] PREPARE complete tap=none gen=2 players=3
+🐞 KP[SET] 820549552.468 AUDIO submit tap=none gen=3 file=keypress_05.mp3 preview=false
+🐞 KP[SET] 820549552.468 AUDIO process tap=none gen=3 file=keypress_05.mp3 preview=false
+🐞 KP[SET] 820549552.468 LABEL initial label=kp 5 redraw-not-proven
+🐞 KP[prep] PREPARE start tap=none gen=3 file=keypress_05.mp3 preview=false
+🐞 KP[prep] PREPARE player tap=none gen=3 file=keypress_05.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=none gen=3 result=true end
+🐞 KP[prep] PREPARE player tap=none gen=3 file=keypress_05.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=none gen=3 result=true end
+🐞 KP[prep] PREPARE player tap=none gen=3 file=keypress_05.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=none gen=3 result=true end
+🐞 KP[prep] PREPARE complete tap=none gen=3 players=3
 [BLE-CONNECT-PROBE] 🐞 t=0.000s scan stop requested reason=stop() activePeripheralUUID=nil discoveredDeviceCount=0
-API MISUSE: <CBCentralManager: 0x10fd71540> can only accept this command while in the powered on state
+API MISUSE: <CBCentralManager: 0x104695080> can only accept this command while in the powered on state
 [BLE-CONNECT-PROBE] 🐞 t=0.000s scanning stopped
 [BLE-CONNECT-PROBE] 🐞 t=0.000s state isConnected previous=false new=false activePeripheralUUID=nil attempt=0
-🐞 KP[prep] PREPARE start file=keypress_04.mp3 preview=false
-🐞 KP[prep] PREPARE start file=keypress_04.mp3 preview=false
-🐞 KP[prep] PREPARE player file=keypress_04.mp3 main=false begin
-non-launching port is incompatible with service identifier "com.apple.PointerUI.pointeruid.default-service"
-The tracking window controller is unable to get the keyboard scene from <UIWindowScene: 0x10867fc50; role: UIWindowSceneSessionRoleApplication; persistentIdentifier: 60D383A4-4FAF-4BE6-9612-E094E66A2C92; activationState: UISceneActivationStateForegroundInactive> for conversions
-Got a keyboard will change frame notification, but keyboard was not even present.
-Got a keyboard will hide notification, but keyboard was not even present.
-Reading from public effective user settings.
-🐞 KP[prep] PREPARE player result=true end
-🐞 KP[prep] PREPARE player file=keypress_04.mp3 main=false begin
-🐞 KP[prep] PREPARE player result=true end
-🐞 KP[prep] PREPARE player file=keypress_04.mp3 main=false begin
-🐞 KP[prep] PREPARE player result=true end
-🐞 KP[prep] PREPARE player file=keypress_04.mp3 main=false begin
-🐞 KP[prep] PREPARE player result=true end
-🐞 KP[prep] PREPARE player file=keypress_04.mp3 main=false begin
-🐞 KP[prep] PREPARE player result=true end
-🐞 KP[prep] PREPARE player file=keypress_04.mp3 main=false begin
-🐞 KP[prep] PREPARE player result=true end
-🐞 KP[prep] PREPARE player file=keypress_04.mp3 main=false begin
-🐞 KP[prep] PREPARE player result=true end
-🐞 KP[prep] PREPARE player file=keypress_04.mp3 main=false begin
-🐞 KP[prep] PREPARE player result=true end
-🐞 KP[prep] PREPARE player file=keypress_04.mp3 main=false begin
-🐞 KP[prep] PREPARE player result=true end
-🐞 KP[prep] PREPARE complete players=3
-[BLE-CONNECT-PROBE] 🐞 t=42.357s scan stop requested reason=stop() activePeripheralUUID=nil discoveredDeviceCount=0
-[BLE-CONNECT-PROBE] 🐞 t=42.357s scanning stopped
-[BLE-CONNECT-PROBE] 🐞 t=42.357s state isConnected previous=false new=false activePeripheralUUID=nil attempt=0
-🐞 2027/01/02, 9:08:02 Bonjour browser starting serviceType=_esp-network-test._tcp preferredIdentity=M4 Mac mini_esp-network-test._tcplocal.anpi0,awdl0,en0,en2 selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.anpi0,awdl0,en0,en2
-🐞 2027/01/02, 9:08:02 Bonjour browser state=ready
-🐞 2027/01/02, 9:08:02 Bonjour results update rawResultCount=2
-🐞 2027/01/02, 9:08:02 Bonjour result serviceName=M4 Mac mini serviceType=_esp-network-test._tcp domain=local. endpoint=M4\032Mac\032mini._esp-network-test._tcp.local. endpointInterface=<none> resultInterfaces=anpi0,awdl0,en0,en2 identity=M4 Mac mini_esp-network-test._tcplocal.anpi0,awdl0,en0,en2
-🐞 2027/01/02, 9:08:02 Bonjour result serviceName=M1 iMac serviceType=_esp-network-test._tcp domain=local. endpoint=M1\032iMac._esp-network-test._tcp.local. endpointInterface=<none> resultInterfaces=awdl0,en0 identity=M1 iMac_esp-network-test._tcplocal.awdl0,en0
-🐞 2027/01/02, 9:08:02 Bonjour helper mapping rawResultCount=2 mappedHelperCount=2 deduplicatedHelperCount=2
-🐞 2027/01/02, 9:08:02 discovered Mac Helper name=M1 iMac identity=M1 iMac_esp-network-test._tcplocal.awdl0,en0
-🐞 2027/01/02, 9:08:02 discovered Mac Helper name=M4 Mac mini identity=M4 Mac mini_esp-network-test._tcplocal.anpi0,awdl0,en0,en2
-🐞 2027/01/02, 9:08:02 helper selection UI discoveredHelperCount=2 shouldShowHelperSelection=true reason=multiple discovered helpers preferredIdentity=M4 Mac mini_esp-network-test._tcplocal.anpi0,awdl0,en0,en2 selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.anpi0,awdl0,en0,en2
-🐞 2027/01/02, 9:08:02 TCP connection attempt helperName=M4 Mac mini selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.anpi0,awdl0,en0,en2 endpoint=M4\032Mac\032mini._esp-network-test._tcp.local.
-🐞 2027/01/02, 9:08:02 TCP connection state=preparing
-🐞 2027/01/02, 9:08:02 TCP connection state=ready
-🐞 2027/01/02, 9:08:03 authentication challenge received savedHelperMatchesChallenge=true selectedIdentity=M4 Mac mini_esp-network-test._tcplocal.anpi0,awdl0,en0,en2
-[ESP-MAC-TX] payload="AUTH:RESPONSE:1:esp-3ffe413d5567d3fe234140d45118cef4:e207951a4753abb4802d05f6791f6c2897a54aeca01593b216bcd2afc12a1899\n" bytes=118 values=[65,85,84,72,58,82,69,83,80,79,78,83,69,58,49,58,101,115,112,45,51,102,102,101,52,49,51,100,53,53,54,55,100,51,102,101,50,51,52,49,52,48,100,52,53,49,49,56,99,101,102,52,58,101,50,48,55,57,53,49,97,52,55,53,51,97,98,98,52,56,48,50,100,48,53,102,54,55,57,49,102,54,99,50,56,57,55,97,53,52,97,101,99,97,48,49,53,57,51,98,50,49,54,98,99,100,50,97,102,99,49,50,97,49,56,57,57,10]
-[ESP-AUTH] authentication response sent
-🐞 2027/01/02, 9:08:03 Mac Helper authentication succeeded
-🐞 2027-01-02T00:08:11Z SETTINGS TOOLBAR MAIN TAP mode=files
-🐞 2027-01-02T00:08:11Z SETTINGS TOOLBAR MAIN ACTION INVOKED
-🐞 [ESP-BUTTON] Via="tap" | SF="" | Text="Xcode.png"
-🐞 [ESP-COMMAND] no content
-🐞 KP[1] CLICK file=keypress_04.mp3 prepared=true players=3
-🐞 KP[1] PLAY reuse player=0 players=3 main=true begin
-🐞 KP[1] PLAY reuse player=0 result=true end
-🐞 KP COMPLETE player=0 id=ObjectIdentifier(0x000000011a6ed2c0) success=true time=2027-01-02T00:08:14Z current=0.0 duration=0.1301814058956916 playing=false category=AVAudioSessionCategorySoloAmbient
-🐞 [ESP-BUTTON] Via="tap" | SF="" | Text="Xcode.png"
-🐞 [ESP-COMMAND] no content
-🐞 KP[2] CLICK file=keypress_04.mp3 prepared=true players=3
-🐞 KP[2] PLAY reuse player=0 players=3 main=true begin
-	AVAudioSession_iOS.mm:978   :::____message__:This method can lead to UI unresponsiveness if called on the main thread. Consider using the asynchronous activate/deactivate API instead for calls from the main thread.
-🐞 KP[2] PLAY reuse player=0 result=true end
-<0x10fd708c0> Gesture: System gesture gate timed out.
-[!] <_UISystemGestureGateGestureRecognizer: 0x10fd708c0; id = 5; cid = 1; phase = possible | failed(timeout)> has been in possible phase for 20.586140833 seconds
-🐞 KP COMPLETE player=0 id=ObjectIdentifier(0x000000011a6ed2c0) success=true time=2027-01-02T00:08:42Z current=0.0 duration=0.1301814058956916 playing=false category=AVAudioSessionCategorySoloAmbient
-🐞 [ESP-BUTTON] Via="tap" | SF="" | Text="Xcode.png"
-🐞 [ESP-COMMAND] no content
-🐞 KP[3] CLICK file=keypress_04.mp3 prepared=true players=3
-🐞 KP[3] PLAY reuse player=0 players=3 main=true begin
-	AVAudioSession_iOS.mm:978   :::____message__:This method can lead to UI unresponsiveness if called on the main thread. Consider using the asynchronous activate/deactivate API instead for calls from the main thread.
-🐞 KP[3] PLAY reuse player=0 result=true end
-🐞 KP COMPLETE player=0 id=ObjectIdentifier(0x000000011a6ed2c0) success=true time=2027-01-02T00:09:27Z current=0.0 duration=0.1301814058956916 playing=false category=AVAudioSessionCategorySoloAmbient
-🐞 [ESP-BUTTON] Via="tap" | SF="" | Text="Xcode.png"
-🐞 [ESP-COMMAND] no content
-🐞 KP[4] CLICK file=keypress_04.mp3 prepared=true players=3
-🐞 KP[4] PLAY reuse player=0 players=3 main=true begin
+App is being debugged, do not track this hang
+Hang detected: 2.95s (debugger attached, not reporting)
+App is being debugged, do not track this hang
+Hang detected: 3.70s (debugger attached, not reporting)
+🐞 KP[SET][1] 820549563.364 TAP begin selected=keypress_05.mp3 label=kp 5 state-ms=0.8
+🐞 KP[SET][1] 820549563.364 TAP step=available-files has=true ms=0.0
+🐞 KP[SET][1] 820549563.364 TAP step=selection-lookup next=keypress_06.mp3 ms=0.0
+🐞 KP[SET][1] 820549563.364 SELECT step=publish filename=keypress_06.mp3 ms=0.0
+🐞 KP[SET][1] 820549563.365 SELECT step=persistence ms=0.8
+🐞 KP[SET][1] 820549563.365 SELECT step=generation gen=4 ms=0.0
+🐞 KP[SET][1] 820549563.365 SELECT state selected=keypress_06.mp3 label=kp 6 label-ms=0.0
+🐞 KP[SET][1] 820549563.365 SELECT step=filename-lookup found=true ms=0.0
+🐞 KP[SET] 820549563.365 AUDIO submit tap=1 gen=4 file=keypress_06.mp3 preview=true
+🐞 KP[SET][1] 820549563.365 SELECT step=worker-submit preview=true ms=0.0 total-ms=1.0
+🐞 KP[SET][1] 820549563.365 TAP step=selectFilename ms=1.0
+🐞 KP[SET] 820549563.365 AUDIO process tap=1 gen=4 file=keypress_06.mp3 preview=true
+🐞 KP[SET][1] 820549563.365 TAP exit selected=keypress_06.mp3 label=kp 6 gen=4 state-ms=0.0 total-ms=2.0
+🐞 KP[SET] 820549563.368 LABEL observed label=kp 6 redraw-not-proven
+🐞 KP[prep] PREPARE start tap=1 gen=4 file=keypress_06.mp3 preview=true
+🐞 KP[prep] PREPARE player tap=1 gen=4 file=keypress_06.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=1 gen=4 result=true end
+🐞 KP[prep] PREPARE player tap=1 gen=4 file=keypress_06.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=1 gen=4 result=true end
+🐞 KP[prep] PREPARE player tap=1 gen=4 file=keypress_06.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=1 gen=4 result=true end
+🐞 KP[prep] PREPARE complete tap=1 gen=4 players=3
+🐞 820549563.434 KP[SET][1] gen=4 PLAY request file=keypress_06.mp3 prepared=true players=3
+🐞 820549563.448 KP[SET][1] gen=4 PLAY reuse player=0 main=false begin
+🐞 820549563.502 KP[SET][1] gen=4 PLAY reuse player=0 result=true end
+🐞 KP[SET][2] 820549563.598 TAP begin selected=keypress_06.mp3 label=kp 6 state-ms=0.1
+🐞 KP[SET][2] 820549563.598 TAP step=available-files has=true ms=0.0
+🐞 KP[SET][2] 820549563.598 TAP step=selection-lookup next=keypress_07.mp3 ms=0.0
+🐞 KP[SET][2] 820549563.598 SELECT step=publish filename=keypress_07.mp3 ms=0.0
+🐞 KP[SET][2] 820549563.599 SELECT step=persistence ms=0.5
+🐞 KP[SET][2] 820549563.599 SELECT step=generation gen=5 ms=0.0
+🐞 KP[SET][2] 820549563.599 SELECT state selected=keypress_07.mp3 label=kp 7 label-ms=0.0
+🐞 KP[SET][2] 820549563.599 SELECT step=filename-lookup found=true ms=0.0
+🐞 KP[SET] 820549563.599 AUDIO submit tap=2 gen=5 file=keypress_07.mp3 preview=true
+🐞 KP[SET][2] 820549563.599 SELECT step=worker-submit preview=true ms=0.0 total-ms=0.7
+🐞 KP[SET][2] 820549563.599 TAP step=selectFilename ms=0.8
+🐞 KP[SET] 820549563.599 AUDIO process tap=2 gen=5 file=keypress_07.mp3 preview=true
+🐞 KP[SET][2] 820549563.599 TAP exit selected=keypress_07.mp3 label=kp 7 gen=5 state-ms=0.0 total-ms=1.0
+🐞 KP[SET] 820549563.602 LABEL observed label=kp 7 redraw-not-proven
+🐞 KP[prep] PREPARE start tap=2 gen=5 file=keypress_07.mp3 preview=true
+🐞 KP[prep] PREPARE player tap=2 gen=5 file=keypress_07.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=2 gen=5 result=true end
+🐞 KP[prep] PREPARE player tap=2 gen=5 file=keypress_07.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=2 gen=5 result=true end
+🐞 KP[prep] PREPARE player tap=2 gen=5 file=keypress_07.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=2 gen=5 result=true end
+🐞 KP[prep] PREPARE complete tap=2 gen=5 players=3
+🐞 820549563.668 KP[SET][2] gen=5 PLAY request file=keypress_07.mp3 prepared=true players=3
+🐞 820549563.682 KP[SET][2] gen=5 PLAY reuse player=0 main=false begin
+🐞 820549563.694 KP[SET][2] gen=5 PLAY reuse player=0 result=true end
+🐞 KP COMPLETE player=0 id=ObjectIdentifier(0x00000001149bc0c0) preview=tap=2 gen=5 file=keypress_07.mp3 success=true time=2027-01-02T02:26:03Z current=0.0 duration=0.03847916666666667 playing=false category=AVAudioSessionCategorySoloAmbient
+🐞 KP[SET][3] 820549563.848 TAP begin selected=keypress_07.mp3 label=kp 7 state-ms=0.1
+🐞 KP[SET][3] 820549563.848 TAP step=available-files has=true ms=0.0
+🐞 KP[SET][3] 820549563.848 TAP step=selection-lookup next=off ms=0.0
+🐞 KP[SET][3] 820549563.848 SELECT step=publish filename= ms=0.0
+🐞 KP[SET][3] 820549563.848 SELECT step=persistence ms=0.5
+🐞 KP[SET][3] 820549563.848 SELECT step=generation gen=6 ms=0.0
+🐞 KP[SET][3] 820549563.848 SELECT state selected= label=btn off label-ms=0.0
+🐞 KP[SET][3] 820549563.848 SELECT step=filename-lookup found=false ms=0.0
+🐞 KP[SET] 820549563.848 AUDIO submit tap=3 gen=6 file=none preview=false
+🐞 KP[SET][3] 820549563.849 SELECT step=worker-submit preview=false ms=0.0 total-ms=0.7
+🐞 KP[SET][3] 820549563.849 TAP step=selectFilename ms=0.7
+🐞 KP[SET] 820549563.849 AUDIO process tap=3 gen=6 file=none preview=false
+🐞 KP[SET][3] 820549563.849 TAP exit selected= label=btn off gen=6 state-ms=0.0 total-ms=0.9
+🐞 KP[SET] 820549563.851 LABEL observed label=btn off redraw-not-proven
+🐞 KP[SET][4] 820549564.114 TAP begin selected= label=btn off state-ms=0.0
+🐞 KP[SET][4] 820549564.114 TAP step=available-files has=true ms=0.0
+🐞 KP[SET][4] 820549564.114 TAP step=selection-lookup next=keypress_01.mp3 ms=0.0
+🐞 KP[SET][4] 820549564.114 SELECT step=publish filename=keypress_01.mp3 ms=0.0
+🐞 KP[SET][4] 820549564.114 SELECT step=persistence ms=0.5
+🐞 KP[SET][4] 820549564.114 SELECT step=generation gen=7 ms=0.0
+🐞 KP[SET][4] 820549564.114 SELECT state selected=keypress_01.mp3 label=kp 1 label-ms=0.0
+🐞 KP[SET][4] 820549564.114 SELECT step=filename-lookup found=true ms=0.0
+🐞 KP[SET] 820549564.114 AUDIO submit tap=4 gen=7 file=keypress_01.mp3 preview=true
+🐞 KP[SET][4] 820549564.114 SELECT step=worker-submit preview=true ms=0.0 total-ms=0.7
+🐞 KP[SET][4] 820549564.114 TAP step=selectFilename ms=0.7
+🐞 KP[SET] 820549564.114 AUDIO process tap=4 gen=7 file=keypress_01.mp3 preview=true
+🐞 KP[SET][4] 820549564.115 TAP exit selected=keypress_01.mp3 label=kp 1 gen=7 state-ms=0.0 total-ms=0.9
+🐞 KP[prep] PREPARE start tap=4 gen=7 file=keypress_01.mp3 preview=true
+🐞 KP[prep] PREPARE player tap=4 gen=7 file=keypress_01.mp3 main=false begin
+🐞 KP[SET] 820549564.117 LABEL observed label=kp 1 redraw-not-proven
+🐞 KP[prep] PREPARE player tap=4 gen=7 result=true end
+🐞 KP[prep] PREPARE player tap=4 gen=7 file=keypress_01.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=4 gen=7 result=true end
+🐞 KP[prep] PREPARE player tap=4 gen=7 file=keypress_01.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=4 gen=7 result=true end
+🐞 KP[prep] PREPARE complete tap=4 gen=7 players=3
+🐞 820549564.173 KP[SET][4] gen=7 PLAY request file=keypress_01.mp3 prepared=true players=3
+🐞 820549564.186 KP[SET][4] gen=7 PLAY reuse player=0 main=false begin
+🐞 820549564.195 KP[SET][4] gen=7 PLAY reuse player=0 result=true end
+🐞 KP COMPLETE player=0 id=ObjectIdentifier(0x00000001149bc0a0) preview=tap=4 gen=7 file=keypress_01.mp3 success=true time=2027-01-02T02:26:04Z current=0.0 duration=0.14643990929705217 playing=false category=AVAudioSessionCategorySoloAmbient
+🐞 KP[SET][5] 820549564.399 TAP begin selected=keypress_01.mp3 label=kp 1 state-ms=0.1
+🐞 KP[SET][5] 820549564.399 TAP step=available-files has=true ms=0.0
+🐞 KP[SET][5] 820549564.399 TAP step=selection-lookup next=keypress_02.mp3 ms=0.0
+🐞 KP[SET][5] 820549564.399 SELECT step=publish filename=keypress_02.mp3 ms=0.0
+🐞 KP[SET][5] 820549564.399 SELECT step=persistence ms=0.7
+🐞 KP[SET][5] 820549564.399 SELECT step=generation gen=8 ms=0.0
+🐞 KP[SET][5] 820549564.399 SELECT state selected=keypress_02.mp3 label=kp 2 label-ms=0.0
+🐞 KP[SET][5] 820549564.399 SELECT step=filename-lookup found=true ms=0.0
+🐞 KP[SET] 820549564.400 AUDIO submit tap=5 gen=8 file=keypress_02.mp3 preview=true
+🐞 KP[SET][5] 820549564.400 SELECT step=worker-submit preview=true ms=0.1 total-ms=0.9
+🐞 KP[SET][5] 820549564.400 TAP step=selectFilename ms=0.9
+🐞 KP[SET] 820549564.400 AUDIO process tap=5 gen=8 file=keypress_02.mp3 preview=true
+🐞 KP[SET][5] 820549564.400 TAP exit selected=keypress_02.mp3 label=kp 2 gen=8 state-ms=0.0 total-ms=1.2
+🐞 KP[SET] 820549564.403 LABEL observed label=kp 2 redraw-not-proven
+🐞 KP[prep] PREPARE start tap=5 gen=8 file=keypress_02.mp3 preview=true
+🐞 KP[prep] PREPARE player tap=5 gen=8 file=keypress_02.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=5 gen=8 result=true end
+🐞 KP[prep] PREPARE player tap=5 gen=8 file=keypress_02.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=5 gen=8 result=true end
+🐞 KP[prep] PREPARE player tap=5 gen=8 file=keypress_02.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=5 gen=8 result=true end
+🐞 KP[prep] PREPARE complete tap=5 gen=8 players=3
+🐞 820549564.462 KP[SET][5] gen=8 PLAY request file=keypress_02.mp3 prepared=true players=3
+🐞 820549564.475 KP[SET][5] gen=8 PLAY reuse player=0 main=false begin
+🐞 820549564.483 KP[SET][5] gen=8 PLAY reuse player=0 result=true end
+🐞 KP[SET][6] 820549564.664 TAP begin selected=keypress_02.mp3 label=kp 2 state-ms=0.1
+🐞 KP[SET][6] 820549564.664 TAP step=available-files has=true ms=0.0
+🐞 KP[SET][6] 820549564.664 TAP step=selection-lookup next=keypress_03.mp3 ms=0.0
+🐞 KP[SET][6] 820549564.664 SELECT step=publish filename=keypress_03.mp3 ms=0.0
+🐞 KP[SET][6] 820549564.665 SELECT step=persistence ms=0.7
+🐞 KP[SET][6] 820549564.665 SELECT step=generation gen=9 ms=0.0
+🐞 KP[SET][6] 820549564.665 SELECT state selected=keypress_03.mp3 label=kp 3 label-ms=0.0
+🐞 KP[SET][6] 820549564.665 SELECT step=filename-lookup found=true ms=0.0
+🐞 KP[SET] 820549564.665 AUDIO submit tap=6 gen=9 file=keypress_03.mp3 preview=true
+🐞 KP[SET][6] 820549564.665 SELECT step=worker-submit preview=true ms=0.1 total-ms=0.9
+🐞 KP[SET][6] 820549564.665 TAP step=selectFilename ms=0.9
+🐞 KP[SET] 820549564.665 AUDIO process tap=6 gen=9 file=keypress_03.mp3 preview=true
+🐞 KP[SET][6] 820549564.665 TAP exit selected=keypress_03.mp3 label=kp 3 gen=9 state-ms=0.0 total-ms=1.2
+🐞 KP[SET] 820549564.669 LABEL observed label=kp 3 redraw-not-proven
+🐞 KP[prep] PREPARE start tap=6 gen=9 file=keypress_03.mp3 preview=true
+🐞 KP[prep] PREPARE player tap=6 gen=9 file=keypress_03.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=6 gen=9 result=true end
+🐞 KP[prep] PREPARE player tap=6 gen=9 file=keypress_03.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=6 gen=9 result=true end
+🐞 KP[prep] PREPARE player tap=6 gen=9 file=keypress_03.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=6 gen=9 result=true end
+🐞 KP[prep] PREPARE complete tap=6 gen=9 players=3
+🐞 820549564.740 KP[SET][6] gen=9 PLAY request file=keypress_03.mp3 prepared=true players=3
+🐞 820549564.752 KP[SET][6] gen=9 PLAY reuse player=0 main=false begin
+🐞 820549564.760 KP[SET][6] gen=9 PLAY reuse player=0 result=true end
+🐞 KP COMPLETE player=0 id=ObjectIdentifier(0x00000001149bc0a0) preview=tap=6 gen=9 file=keypress_03.mp3 success=true time=2027-01-02T02:26:04Z current=0.0 duration=0.07325 playing=false category=AVAudioSessionCategorySoloAmbient
+🐞 KP[SET][7] 820549564.882 TAP begin selected=keypress_03.mp3 label=kp 3 state-ms=0.1
+🐞 KP[SET][7] 820549564.882 TAP step=available-files has=true ms=0.0
+🐞 KP[SET][7] 820549564.882 TAP step=selection-lookup next=keypress_04.mp3 ms=0.0
+🐞 KP[SET][7] 820549564.882 SELECT step=publish filename=keypress_04.mp3 ms=0.0
+🐞 KP[SET][7] 820549564.882 SELECT step=persistence ms=0.5
+🐞 KP[SET][7] 820549564.882 SELECT step=generation gen=10 ms=0.0
+🐞 KP[SET][7] 820549564.883 SELECT state selected=keypress_04.mp3 label=kp 4 label-ms=0.0
+🐞 KP[SET][7] 820549564.883 SELECT step=filename-lookup found=true ms=0.0
+🐞 KP[SET] 820549564.883 AUDIO submit tap=7 gen=10 file=keypress_04.mp3 preview=true
+🐞 KP[SET][7] 820549564.883 SELECT step=worker-submit preview=true ms=0.0 total-ms=0.7
+🐞 KP[SET][7] 820549564.883 TAP step=selectFilename ms=0.7
+🐞 KP[SET] 820549564.883 AUDIO process tap=7 gen=10 file=keypress_04.mp3 preview=true
+🐞 KP[SET][7] 820549564.883 TAP exit selected=keypress_04.mp3 label=kp 4 gen=10 state-ms=0.0 total-ms=0.9
+🐞 KP[SET] 820549564.885 LABEL observed label=kp 4 redraw-not-proven
+🐞 KP[prep] PREPARE start tap=7 gen=10 file=keypress_04.mp3 preview=true
+🐞 KP[prep] PREPARE player tap=7 gen=10 file=keypress_04.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=7 gen=10 result=true end
+🐞 KP[prep] PREPARE player tap=7 gen=10 file=keypress_04.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=7 gen=10 result=true end
+🐞 KP[prep] PREPARE player tap=7 gen=10 file=keypress_04.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=7 gen=10 result=true end
+🐞 KP[prep] PREPARE complete tap=7 gen=10 players=3
+🐞 820549564.945 KP[SET][7] gen=10 PLAY request file=keypress_04.mp3 prepared=true players=3
+🐞 820549564.959 KP[SET][7] gen=10 PLAY reuse player=0 main=false begin
+🐞 820549564.969 KP[SET][7] gen=10 PLAY reuse player=0 result=true end
+🐞 KP COMPLETE player=0 id=ObjectIdentifier(0x00000001149bc0e0) preview=tap=7 gen=10 file=keypress_04.mp3 success=true time=2027-01-02T02:26:05Z current=0.0 duration=0.1301814058956916 playing=false category=AVAudioSessionCategorySoloAmbient
+🐞 KP[SET][8] 820549565.197 TAP begin selected=keypress_04.mp3 label=kp 4 state-ms=0.1
+🐞 KP[SET][8] 820549565.197 TAP step=available-files has=true ms=0.0
+🐞 KP[SET][8] 820549565.197 TAP step=selection-lookup next=keypress_05.mp3 ms=0.0
+🐞 KP[SET][8] 820549565.197 SELECT step=publish filename=keypress_05.mp3 ms=0.0
+🐞 KP[SET][8] 820549565.198 SELECT step=persistence ms=0.6
+🐞 KP[SET][8] 820549565.198 SELECT step=generation gen=11 ms=0.0
+🐞 KP[SET][8] 820549565.198 SELECT state selected=keypress_05.mp3 label=kp 5 label-ms=0.1
+🐞 KP[SET][8] 820549565.198 SELECT step=filename-lookup found=true ms=0.0
+🐞 KP[SET] 820549565.198 AUDIO submit tap=8 gen=11 file=keypress_05.mp3 preview=true
+🐞 KP[SET][8] 820549565.198 SELECT step=worker-submit preview=true ms=0.1 total-ms=0.9
+🐞 KP[SET][8] 820549565.198 TAP step=selectFilename ms=0.9
+🐞 KP[SET] 820549565.198 AUDIO process tap=8 gen=11 file=keypress_05.mp3 preview=true
+🐞 KP[SET][8] 820549565.198 TAP exit selected=keypress_05.mp3 label=kp 5 gen=11 state-ms=0.0 total-ms=1.1
+🐞 KP[SET] 820549565.203 LABEL observed label=kp 5 redraw-not-proven
+🐞 KP[prep] PREPARE start tap=8 gen=11 file=keypress_05.mp3 preview=true
+🐞 KP[prep] PREPARE player tap=8 gen=11 file=keypress_05.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=8 gen=11 result=true end
+🐞 KP[prep] PREPARE player tap=8 gen=11 file=keypress_05.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=8 gen=11 result=true end
+🐞 KP[prep] PREPARE player tap=8 gen=11 file=keypress_05.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=8 gen=11 result=true end
+🐞 KP[prep] PREPARE complete tap=8 gen=11 players=3
+🐞 820549565.262 KP[SET][8] gen=11 PLAY request file=keypress_05.mp3 prepared=true players=3
+🐞 820549565.275 KP[SET][8] gen=11 PLAY reuse player=0 main=false begin
+🐞 820549565.289 KP[SET][8] gen=11 PLAY reuse player=0 result=true end
+🐞 KP[SET][9] 820549565.381 TAP begin selected=keypress_05.mp3 label=kp 5 state-ms=0.1
+🐞 KP[SET][9] 820549565.381 TAP step=available-files has=true ms=0.0
+🐞 KP[SET][9] 820549565.381 TAP step=selection-lookup next=keypress_06.mp3 ms=0.1
+🐞 KP[SET][9] 820549565.381 SELECT step=publish filename=keypress_06.mp3 ms=0.0
+🐞 KP[SET][9] 820549565.381 SELECT step=persistence ms=0.7
+🐞 KP[SET][9] 820549565.381 SELECT step=generation gen=12 ms=0.0
+🐞 KP[SET][9] 820549565.382 SELECT state selected=keypress_06.mp3 label=kp 6 label-ms=0.1
+🐞 KP[SET][9] 820549565.382 SELECT step=filename-lookup found=true ms=0.0
+🐞 KP[SET] 820549565.382 AUDIO submit tap=9 gen=12 file=keypress_06.mp3 preview=true
+🐞 KP[SET][9] 820549565.382 SELECT step=worker-submit preview=true ms=0.1 total-ms=1.0
+🐞 KP[SET][9] 820549565.382 TAP step=selectFilename ms=1.0
+🐞 KP[SET] 820549565.382 AUDIO process tap=9 gen=12 file=keypress_06.mp3 preview=true
+🐞 KP[SET][9] 820549565.382 TAP exit selected=keypress_06.mp3 label=kp 6 gen=12 state-ms=0.1 total-ms=1.3
+🐞 KP[SET] 820549565.385 LABEL observed label=kp 6 redraw-not-proven
+🐞 KP[prep] PREPARE start tap=9 gen=12 file=keypress_06.mp3 preview=true
+🐞 KP[prep] PREPARE player tap=9 gen=12 file=keypress_06.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=9 gen=12 result=true end
+🐞 KP[prep] PREPARE player tap=9 gen=12 file=keypress_06.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=9 gen=12 result=true end
+🐞 KP[prep] PREPARE player tap=9 gen=12 file=keypress_06.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=9 gen=12 result=true end
+🐞 KP[prep] PREPARE complete tap=9 gen=12 players=3
+🐞 820549565.451 KP[SET][9] gen=12 PLAY request file=keypress_06.mp3 prepared=true players=3
+🐞 820549565.464 KP[SET][9] gen=12 PLAY reuse player=0 main=false begin
+🐞 820549565.475 KP[SET][9] gen=12 PLAY reuse player=0 result=true end
+🐞 KP[SET][10] 820549565.582 TAP begin selected=keypress_06.mp3 label=kp 6 state-ms=0.1
+🐞 KP[SET][10] 820549565.582 TAP step=available-files has=true ms=0.0
+🐞 KP[SET][10] 820549565.582 TAP step=selection-lookup next=keypress_07.mp3 ms=0.0
+🐞 KP[SET][10] 820549565.582 SELECT step=publish filename=keypress_07.mp3 ms=0.0
+🐞 KP[SET][10] 820549565.583 SELECT step=persistence ms=0.6
+🐞 KP[SET][10] 820549565.583 SELECT step=generation gen=13 ms=0.0
+🐞 KP[SET][10] 820549565.583 SELECT state selected=keypress_07.mp3 label=kp 7 label-ms=0.0
+🐞 KP[SET][10] 820549565.583 SELECT step=filename-lookup found=true ms=0.0
+🐞 KP[SET] 820549565.583 AUDIO submit tap=10 gen=13 file=keypress_07.mp3 preview=true
+🐞 KP[SET][10] 820549565.583 SELECT step=worker-submit preview=true ms=0.0 total-ms=0.7
+🐞 KP[SET][10] 820549565.583 TAP step=selectFilename ms=0.8
+🐞 KP[SET] 820549565.583 AUDIO process tap=10 gen=13 file=keypress_07.mp3 preview=true
+🐞 KP[SET][10] 820549565.583 TAP exit selected=keypress_07.mp3 label=kp 7 gen=13 state-ms=0.0 total-ms=1.0
+🐞 KP[SET] 820549565.585 LABEL observed label=kp 7 redraw-not-proven
+🐞 KP[prep] PREPARE start tap=10 gen=13 file=keypress_07.mp3 preview=true
+🐞 KP[prep] PREPARE player tap=10 gen=13 file=keypress_07.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=10 gen=13 result=true end
+🐞 KP[prep] PREPARE player tap=10 gen=13 file=keypress_07.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=10 gen=13 result=true end
+🐞 KP[prep] PREPARE player tap=10 gen=13 file=keypress_07.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=10 gen=13 result=true end
+🐞 KP[prep] PREPARE complete tap=10 gen=13 players=3
+🐞 820549565.644 KP[SET][10] gen=13 PLAY request file=keypress_07.mp3 prepared=true players=3
+🐞 820549565.656 KP[SET][10] gen=13 PLAY reuse player=0 main=false begin
+🐞 820549565.667 KP[SET][10] gen=13 PLAY reuse player=0 result=true end
+🐞 KP COMPLETE player=0 id=ObjectIdentifier(0x00000001149bc060) preview=tap=10 gen=13 file=keypress_07.mp3 success=true time=2027-01-02T02:26:05Z current=0.0 duration=0.03847916666666667 playing=false category=AVAudioSessionCategorySoloAmbient
+🐞 KP[SET][11] 820549566.314 TAP begin selected=keypress_07.mp3 label=kp 7 state-ms=0.1
+🐞 KP[SET][11] 820549566.314 TAP step=available-files has=true ms=0.0
+🐞 KP[SET][11] 820549566.314 TAP step=selection-lookup next=off ms=0.1
+🐞 KP[SET][11] 820549566.314 SELECT step=publish filename= ms=0.0
+🐞 KP[SET][11] 820549566.315 SELECT step=persistence ms=0.7
+🐞 KP[SET][11] 820549566.315 SELECT step=generation gen=14 ms=0.0
+🐞 KP[SET][11] 820549566.315 SELECT state selected= label=btn off label-ms=0.0
+🐞 KP[SET][11] 820549566.315 SELECT step=filename-lookup found=false ms=0.0
+🐞 KP[SET] 820549566.315 AUDIO submit tap=11 gen=14 file=none preview=false
+🐞 KP[SET][11] 820549566.315 SELECT step=worker-submit preview=false ms=0.0 total-ms=0.9
+🐞 KP[SET][11] 820549566.315 TAP step=selectFilename ms=0.9
+🐞 KP[SET] 820549566.315 AUDIO process tap=11 gen=14 file=none preview=false
+🐞 KP[SET][11] 820549566.315 TAP exit selected= label=btn off gen=14 state-ms=0.0 total-ms=1.1
+🐞 KP[SET] 820549566.318 LABEL observed label=btn off redraw-not-proven
+🐞 KP[SET][12] 820549566.549 TAP begin selected= label=btn off state-ms=0.1
+🐞 KP[SET][12] 820549566.549 TAP step=available-files has=true ms=0.0
+🐞 KP[SET][12] 820549566.549 TAP step=selection-lookup next=keypress_01.mp3 ms=0.0
+🐞 KP[SET][12] 820549566.549 SELECT step=publish filename=keypress_01.mp3 ms=0.0
+🐞 KP[SET][12] 820549566.550 SELECT step=persistence ms=0.9
+🐞 KP[SET][12] 820549566.550 SELECT step=generation gen=15 ms=0.0
+🐞 KP[SET][12] 820549566.550 SELECT state selected=keypress_01.mp3 label=kp 1 label-ms=0.0
+🐞 KP[SET][12] 820549566.550 SELECT step=filename-lookup found=true ms=0.0
+🐞 KP[SET] 820549566.550 AUDIO submit tap=12 gen=15 file=keypress_01.mp3 preview=true
+🐞 KP[SET][12] 820549566.550 SELECT step=worker-submit preview=true ms=0.1 total-ms=1.1
+🐞 KP[SET][12] 820549566.550 TAP step=selectFilename ms=1.1
+🐞 KP[SET] 820549566.550 AUDIO process tap=12 gen=15 file=keypress_01.mp3 preview=true
+🐞 KP[SET][12] 820549566.550 TAP exit selected=keypress_01.mp3 label=kp 1 gen=15 state-ms=0.0 total-ms=1.3
+🐞 KP[prep] PREPARE start tap=12 gen=15 file=keypress_01.mp3 preview=true
+🐞 KP[prep] PREPARE player tap=12 gen=15 file=keypress_01.mp3 main=false begin
+🐞 KP[SET] 820549566.554 LABEL observed label=kp 1 redraw-not-proven
+🐞 KP[prep] PREPARE player tap=12 gen=15 result=true end
+🐞 KP[prep] PREPARE player tap=12 gen=15 file=keypress_01.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=12 gen=15 result=true end
+🐞 KP[prep] PREPARE player tap=12 gen=15 file=keypress_01.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=12 gen=15 result=true end
+🐞 KP[prep] PREPARE complete tap=12 gen=15 players=3
+🐞 820549566.606 KP[SET][12] gen=15 PLAY request file=keypress_01.mp3 prepared=true players=3
+🐞 820549566.619 KP[SET][12] gen=15 PLAY reuse player=0 main=false begin
+🐞 820549566.633 KP[SET][12] gen=15 PLAY reuse player=0 result=true end
+🐞 KP[SET][13] 820549566.714 TAP begin selected=keypress_01.mp3 label=kp 1 state-ms=0.1
+🐞 KP[SET][13] 820549566.714 TAP step=available-files has=true ms=0.0
+🐞 KP[SET][13] 820549566.714 TAP step=selection-lookup next=keypress_02.mp3 ms=0.0
+🐞 KP[SET][13] 820549566.715 SELECT step=publish filename=keypress_02.mp3 ms=0.0
+🐞 KP[SET][13] 820549566.715 SELECT step=persistence ms=0.5
+🐞 KP[SET][13] 820549566.715 SELECT step=generation gen=16 ms=0.0
+🐞 KP[SET][13] 820549566.715 SELECT state selected=keypress_02.mp3 label=kp 2 label-ms=0.0
+🐞 KP[SET][13] 820549566.715 SELECT step=filename-lookup found=true ms=0.0
+🐞 KP[SET] 820549566.715 AUDIO submit tap=13 gen=16 file=keypress_02.mp3 preview=true
+🐞 KP[SET][13] 820549566.715 SELECT step=worker-submit preview=true ms=0.0 total-ms=0.7
+🐞 KP[SET][13] 820549566.715 TAP step=selectFilename ms=0.7
+🐞 KP[SET] 820549566.715 AUDIO process tap=13 gen=16 file=keypress_02.mp3 preview=true
+🐞 KP[SET][13] 820549566.715 TAP exit selected=keypress_02.mp3 label=kp 2 gen=16 state-ms=0.0 total-ms=0.9
+🐞 KP[SET] 820549566.717 LABEL observed label=kp 2 redraw-not-proven
+🐞 KP[prep] PREPARE start tap=13 gen=16 file=keypress_02.mp3 preview=true
+🐞 KP[prep] PREPARE player tap=13 gen=16 file=keypress_02.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=13 gen=16 result=true end
+🐞 KP[prep] PREPARE player tap=13 gen=16 file=keypress_02.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=13 gen=16 result=true end
+🐞 KP[prep] PREPARE player tap=13 gen=16 file=keypress_02.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=13 gen=16 result=true end
+🐞 KP[prep] PREPARE complete tap=13 gen=16 players=3
+🐞 820549566.779 KP[SET][13] gen=16 PLAY request file=keypress_02.mp3 prepared=true players=3
+🐞 820549566.794 KP[SET][13] gen=16 PLAY reuse player=0 main=false begin
+🐞 820549566.803 KP[SET][13] gen=16 PLAY reuse player=0 result=true end
+🐞 KP[SET][14] 820549566.914 TAP begin selected=keypress_02.mp3 label=kp 2 state-ms=0.1
+🐞 KP[SET][14] 820549566.914 TAP step=available-files has=true ms=0.0
+🐞 KP[SET][14] 820549566.914 TAP step=selection-lookup next=keypress_03.mp3 ms=0.0
+🐞 KP[SET][14] 820549566.914 SELECT step=publish filename=keypress_03.mp3 ms=0.0
+🐞 KP[SET][14] 820549566.915 SELECT step=persistence ms=0.6
+🐞 KP[SET][14] 820549566.915 SELECT step=generation gen=17 ms=0.0
+🐞 KP[SET][14] 820549566.915 SELECT state selected=keypress_03.mp3 label=kp 3 label-ms=0.0
+🐞 KP[SET][14] 820549566.915 SELECT step=filename-lookup found=true ms=0.0
+🐞 KP[SET] 820549566.915 AUDIO submit tap=14 gen=17 file=keypress_03.mp3 preview=true
+🐞 KP[SET][14] 820549566.915 SELECT step=worker-submit preview=true ms=0.0 total-ms=0.7
+🐞 KP[SET][14] 820549566.915 TAP step=selectFilename ms=0.7
+🐞 KP[SET] 820549566.915 AUDIO process tap=14 gen=17 file=keypress_03.mp3 preview=true
+🐞 KP[SET][14] 820549566.915 TAP exit selected=keypress_03.mp3 label=kp 3 gen=17 state-ms=0.0 total-ms=0.9
+🐞 KP[SET] 820549566.917 LABEL observed label=kp 3 redraw-not-proven
+🐞 KP[prep] PREPARE start tap=14 gen=17 file=keypress_03.mp3 preview=true
+🐞 KP[prep] PREPARE player tap=14 gen=17 file=keypress_03.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=14 gen=17 result=true end
+🐞 KP[prep] PREPARE player tap=14 gen=17 file=keypress_03.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=14 gen=17 result=true end
+🐞 KP[prep] PREPARE player tap=14 gen=17 file=keypress_03.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=14 gen=17 result=true end
+🐞 KP[prep] PREPARE complete tap=14 gen=17 players=3
+🐞 820549566.987 KP[SET][14] gen=17 PLAY request file=keypress_03.mp3 prepared=true players=3
+🐞 820549567.003 KP[SET][14] gen=17 PLAY reuse player=0 main=false begin
+🐞 820549567.011 KP[SET][14] gen=17 PLAY reuse player=0 result=true end
+🐞 KP[SET][15] 820549567.115 TAP begin selected=keypress_03.mp3 label=kp 3 state-ms=0.1
+🐞 KP[SET][15] 820549567.115 TAP step=available-files has=true ms=0.0
+🐞 KP[SET][15] 820549567.115 TAP step=selection-lookup next=keypress_04.mp3 ms=0.0
+🐞 KP[SET][15] 820549567.115 SELECT step=publish filename=keypress_04.mp3 ms=0.0
+🐞 KP[SET][15] 820549567.116 SELECT step=persistence ms=0.5
+🐞 KP[SET][15] 820549567.116 SELECT step=generation gen=18 ms=0.0
+🐞 KP[SET][15] 820549567.116 SELECT state selected=keypress_04.mp3 label=kp 4 label-ms=0.0
+🐞 KP[SET][15] 820549567.116 SELECT step=filename-lookup found=true ms=0.0
+🐞 KP[SET] 820549567.116 AUDIO submit tap=15 gen=18 file=keypress_04.mp3 preview=true
+🐞 KP[SET][15] 820549567.116 SELECT step=worker-submit preview=true ms=0.0 total-ms=0.7
+🐞 KP[SET][15] 820549567.116 TAP step=selectFilename ms=0.7
+🐞 KP[SET] 820549567.116 AUDIO process tap=15 gen=18 file=keypress_04.mp3 preview=true
+🐞 KP[SET][15] 820549567.116 TAP exit selected=keypress_04.mp3 label=kp 4 gen=18 state-ms=0.0 total-ms=0.9
+🐞 KP[SET] 820549567.121 LABEL observed label=kp 4 redraw-not-proven
+🐞 KP[prep] PREPARE start tap=15 gen=18 file=keypress_04.mp3 preview=true
+🐞 KP[prep] PREPARE player tap=15 gen=18 file=keypress_04.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=15 gen=18 result=true end
+🐞 KP[prep] PREPARE player tap=15 gen=18 file=keypress_04.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=15 gen=18 result=true end
+🐞 KP[prep] PREPARE player tap=15 gen=18 file=keypress_04.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=15 gen=18 result=true end
+🐞 KP[prep] PREPARE complete tap=15 gen=18 players=3
+🐞 820549567.179 KP[SET][15] gen=18 PLAY request file=keypress_04.mp3 prepared=true players=3
+🐞 820549567.194 KP[SET][15] gen=18 PLAY reuse player=0 main=false begin
+🐞 820549567.203 KP[SET][15] gen=18 PLAY reuse player=0 result=true end
+🐞 KP[SET][16] 820549567.282 TAP begin selected=keypress_04.mp3 label=kp 4 state-ms=0.1
+🐞 KP[SET][16] 820549567.282 TAP step=available-files has=true ms=0.0
+🐞 KP[SET][16] 820549567.282 TAP step=selection-lookup next=keypress_05.mp3 ms=0.0
+🐞 KP[SET][16] 820549567.282 SELECT step=publish filename=keypress_05.mp3 ms=0.0
+🐞 KP[SET][16] 820549567.282 SELECT step=persistence ms=0.6
+🐞 KP[SET][16] 820549567.282 SELECT step=generation gen=19 ms=0.0
+🐞 KP[SET][16] 820549567.282 SELECT state selected=keypress_05.mp3 label=kp 5 label-ms=0.0
+🐞 KP[SET][16] 820549567.282 SELECT step=filename-lookup found=true ms=0.0
+🐞 KP[SET] 820549567.282 AUDIO submit tap=16 gen=19 file=keypress_05.mp3 preview=true
+🐞 KP[SET][16] 820549567.283 SELECT step=worker-submit preview=true ms=0.0 total-ms=0.7
+🐞 KP[SET][16] 820549567.283 TAP step=selectFilename ms=0.8
+🐞 KP[SET] 820549567.283 AUDIO process tap=16 gen=19 file=keypress_05.mp3 preview=true
+🐞 KP[SET][16] 820549567.283 TAP exit selected=keypress_05.mp3 label=kp 5 gen=19 state-ms=0.0 total-ms=1.0
+🐞 KP[SET] 820549567.285 LABEL observed label=kp 5 redraw-not-proven
+🐞 KP[prep] PREPARE start tap=16 gen=19 file=keypress_05.mp3 preview=true
+🐞 KP[prep] PREPARE player tap=16 gen=19 file=keypress_05.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=16 gen=19 result=true end
+🐞 KP[prep] PREPARE player tap=16 gen=19 file=keypress_05.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=16 gen=19 result=true end
+🐞 KP[prep] PREPARE player tap=16 gen=19 file=keypress_05.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=16 gen=19 result=true end
+🐞 KP[prep] PREPARE complete tap=16 gen=19 players=3
+🐞 820549567.356 KP[SET][16] gen=19 PLAY request file=keypress_05.mp3 prepared=true players=3
+🐞 820549567.370 KP[SET][16] gen=19 PLAY reuse player=0 main=false begin
+🐞 820549567.385 KP[SET][16] gen=19 PLAY reuse player=0 result=true end
+🐞 KP[SET][17] 820549567.481 TAP begin selected=keypress_05.mp3 label=kp 5 state-ms=0.1
+🐞 KP[SET][17] 820549567.481 TAP step=available-files has=true ms=0.0
+🐞 KP[SET][17] 820549567.481 TAP step=selection-lookup next=keypress_06.mp3 ms=0.0
+🐞 KP[SET][17] 820549567.481 SELECT step=publish filename=keypress_06.mp3 ms=0.0
+🐞 KP[SET][17] 820549567.481 SELECT step=persistence ms=0.6
+🐞 KP[SET][17] 820549567.481 SELECT step=generation gen=20 ms=0.0
+🐞 KP[SET][17] 820549567.481 SELECT state selected=keypress_06.mp3 label=kp 6 label-ms=0.0
+🐞 KP[SET][17] 820549567.481 SELECT step=filename-lookup found=true ms=0.0
+🐞 KP[SET] 820549567.481 AUDIO submit tap=17 gen=20 file=keypress_06.mp3 preview=true
+🐞 KP[SET][17] 820549567.481 SELECT step=worker-submit preview=true ms=0.0 total-ms=0.7
+🐞 KP[SET][17] 820549567.481 TAP step=selectFilename ms=0.7
+🐞 KP[SET] 820549567.481 AUDIO process tap=17 gen=20 file=keypress_06.mp3 preview=true
+🐞 KP[SET][17] 820549567.482 TAP exit selected=keypress_06.mp3 label=kp 6 gen=20 state-ms=0.0 total-ms=1.1
+🐞 KP[SET] 820549567.484 LABEL observed label=kp 6 redraw-not-proven
+🐞 KP[prep] PREPARE start tap=17 gen=20 file=keypress_06.mp3 preview=true
+🐞 KP[prep] PREPARE player tap=17 gen=20 file=keypress_06.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=17 gen=20 result=true end
+🐞 KP[prep] PREPARE player tap=17 gen=20 file=keypress_06.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=17 gen=20 result=true end
+🐞 KP[prep] PREPARE player tap=17 gen=20 file=keypress_06.mp3 main=false begin
+🐞 KP[prep] PREPARE player tap=17 gen=20 result=true end
+🐞 KP[prep] PREPARE complete tap=17 gen=20 players=3
+🐞 820549567.545 KP[SET][17] gen=20 PLAY request file=keypress_06.mp3 prepared=true players=3
+🐞 820549567.558 KP[SET][17] gen=20 PLAY reuse player=0 main=false begin
+🐞 820549567.566 KP[SET][17] gen=20 PLAY reuse player=0 result=true end
+🐞 KP COMPLETE player=0 id=ObjectIdentifier(0x00000001149bc0e0) preview=tap=17 gen=20 file=keypress_06.mp3 success=true time=2027-01-02T02:26:07Z current=0.0 duration=0.12564583333333335 playing=false category=AVAudioSessionCategorySoloAmbient

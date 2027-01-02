@@ -1,219 +1,34 @@
-Read-only investigation completed. No code was changed, built, or committed.
+Removed temporary diagnostics from KeypressSoundManager:
 
-CONFIRMED BY THE CALL STACK
+• Playback, preparation, completion, selection, timing, sequence, and label-observation logs.
+• Diagnostic timestamp helpers and counters.
+• Preview metadata.
+• Diagnostic-only AVAudioPlayer delegate/completion plumbing.
 
-The second-tap warning is caused by AVAudioPlayer.play() invoking AVAudioSession.setActive:withOptions:error: on the main thread.
+Retained:
 
-The captured path is:
-
-ButtonClickFeedback.playIfEnabled()
-KeypressSoundManager.playSelectedSound()
-KeypressSoundManager.playFromPreparedPool()
-AVAudioPlayer.play()
-AVAudioSession.setActive:withOptions:error:
-
-This confirms:
-
-• The warning is on the prepared-player reuse path.
-• The fallback player is not required to reproduce it.
-• The earlier explicit asynchronous activation trial was not sufficient.
-• The main-thread call is the current hang-risk location.
-
-It does not prove exactly why AVAudioPlayer decides to reactivate the session. Possible causes include natural completion releasing playback resources, an interruption, a route change, or a session category transition.
-
-CURRENT OWNERSHIP
-
-Current source has mixed ownership:
-
-• KeypressSoundManager and replay decisions are @MainActor.
-• AVAudioPlayer creation and startup prepareToPlay() run on AudioSessionOperationCoordinator’s private serial queue.
-• The resulting players are then stored and controlled by KeypressSoundManager on the main actor.
-• currentTime, isPlaying, play(), fallback construction, and fallback prepareToPlay() run on the main actor.
-• Completion callbacks can arrive outside the main actor and currently hop back to the main actor only for diagnostics.
-• Audio-session category and activation changes are serialized by AudioSessionOperationCoordinator, but player replay is not part of that same serialized operation.
-
-This is not one unified player ownership model. Moving only play() to a background queue would leave currentTime, isPlaying, preparation, delegate callbacks, and pool replacement crossing execution contexts.
-
-PROPOSED SAFE FIX
-
-Create a dedicated serial keypress-audio worker.
-
-The worker would exclusively own:
-
-• The prepared AVAudioPlayer pool.
-• Player creation.
-• prepareToPlay().
-• currentTime reset.
-• isPlaying checks.
-• play().
+• Serial off-main-thread audio worker.
+• Three-player pool and prepared-player reuse.
 • Fallback player creation.
-• stop() and pool replacement.
-• AVAudioPlayerDelegate callbacks.
+• Player stopping and pool replacement.
+• Selection-generation stale-request protection.
+• Speech-recognition click suppression.
+• Audio-session coordination.
+• Normal failure reporting and selection clearing.
+• Dedicated observed Settings sound-button view and responsiveness fix.
+• Existing toolbar, widget, and image-button changes.
 
-KeypressSoundManager would retain only UI-facing state:
+Validation:
 
-• Selected filename.
-• Available files.
-• Selection changes.
-• Request and generation identifiers.
-• Published status, if needed.
+• Xcode source diagnostics: no issues.
+• Project build: succeeded in 54.7 seconds.
+• No commit was created.
+• Existing unrelated working-tree modifications were preserved.
 
-The worker would receive commands such as:
+Only normal error prints remain in the keypress manager:
 
-• Prepare this filename for generation N.
-• Play request N.
-• Stop and replace the current selection.
-• Cancel or discard stale generation N.
-• Stop all players.
+• Preparation failure.
+• Playback operation failure.
+• Fallback playback failure.
 
-All commands and all player callbacks would execute through the same serial context.
-
-The worker should re-check the request generation and selected filename immediately before installing or playing a player. A preparation that finishes after the user changes the sound selection must be discarded without affecting the current pool.
-
-RAPID TAP HANDLING
-
-To preserve current behavior:
-
-• Keep the prepared-player pool.
-• Reuse an idle player when available.
-• Allow overlapping clicks using different players.
-• Preserve the current fallback behavior when all players are busy.
-• Perform fallback creation, preparation, and playback on the worker context.
-• Do not block the main actor waiting synchronously for audio operations.
-
-The worker can reprepare a completed player immediately before replay on its own serial context. That would address the likely implicit session activation without placing the call on the main thread.
-
-A Boolean result from play() should be returned asynchronously only for diagnostics or state reporting. The click should be submitted immediately and should not wait synchronously on the main actor.
-
-AUDIO SESSION COORDINATOR INTEGRATION
-
-The worker should not create a second independent audio-session serialization system.
-
-The existing AudioSessionOperationCoordinator already serializes:
-
-• Playback-session configuration.
-• Recording-session configuration.
-• Recording-session deactivation.
-• Startup player preparation.
-
-The keypress worker should be integrated with that serialization, either by:
-
-• Extending the coordinator with a serial audio-player operation API, or
-• Moving the worker’s player queue into the coordinator’s existing serialized audio operation path.
-
-The important requirement is that player operations cannot race with:
-
-• Recording-session activation.
-• Recording-session deactivation.
-• Playback-session restoration.
-• Session category changes.
-
-The existing iOS 27 availability branches should remain in the coordinator. The keypress worker should not duplicate AVAudioSession.activate() or setActive() logic.
-
-SPEECH RECOGNITION AND SPEECH PLAYBACK
-
-Before submitting a click, the main-actor layer can retain the current speech-recognition guard.
-
-The worker should also validate the request before playing, because speech recognition could start after the main-actor check but before the queued audio operation executes.
-
-When the session category is record, the worker should discard or defer the click rather than changing the recording session.
-
-Speech playback should continue to use the existing configurePlaybackSession() path. The keypress worker must not independently switch the session to playback while speech recognition is active.
-
-The existing recording shutdown path restores playback configuration after recording ends. The worker must use the coordinator so it cannot race that restoration.
-
-INTERRUPTIONS AND ROUTE CHANGES
-
-The current source has explicit recording-session lifecycle handling, but no complete keypress-player interruption or route-change ownership layer.
-
-The worker should account for these cases:
-
-• AVAudioPlayer interruption begins.
-• AVAudioPlayer interruption ends.
-• Audio route changes.
-• Bluetooth route disconnects.
-• App backgrounding or foregrounding.
-• Recording session activation.
-
-A natural completion callback must not be confused with an interruption. Apple documents that audioPlayerDidFinishPlaying is not called for an audio interruption.
-
-After an interruption or route change, the worker should treat the affected player as needing re-preparation before replay. It should not mutate the player directly from the delegate callback if that callback is outside the worker’s serial context.
-
-SMALLER ALTERNATIVES
-
-The smallest apparent change would be to call prepareToPlay() before every reuse and move only prepareToPlay() and play() to the existing blocking queue.
-
-That is not fully safe because the manager would still read and mutate the same AVAudioPlayer objects on the main actor while the queue controls them. It would create a partially serialized design and could introduce races.
-
-Creating a new player for every click on the background queue would avoid reuse, but would increase latency, reduce the benefit of preparation, and still require a clear owner for fallback players.
-
-Keeping players alive with pause() is not a reliable solution because the current clicks naturally finish, and pause() cannot be applied after completion to preserve the same prepared state.
-
-The explicit asynchronous session activation trial has already shown that activation alone does not solve the replay path.
-
-Therefore, the smallest safe robust fix is a focused serial worker that owns all keypress-player operations, integrated with the existing audio-session coordinator.
-
-STAGED IMPLEMENTATION
-
-Stage 1: Worker scaffolding behind the existing keypress API.
-
-• Keep ButtonClickFeedback unchanged.
-• Keep KeypressSoundManager’s public selection API unchanged.
-• Introduce a serial worker for player ownership.
-• Preserve the existing three-player pool and fallback behavior.
-• Add generation tokens for selection and preparation requests.
-• Keep existing 🐞 diagnostics.
-
-Stage 2: Move only keypress player operations.
-
-Move these operations together:
-
-• AVAudioPlayer creation.
-• prepareToPlay().
-• isPlaying.
-• currentTime.
-• play().
-• fallback creation.
-• stop().
-• completion handling.
-
-Do not move speech-recognition code or speech playback code in this stage.
-
-Stage 3: Integrate coordinator serialization.
-
-Ensure keypress player commands cannot overlap recording-session or playback-session transitions.
-
-Stage 4: Handle interruptions and routes.
-
-Add worker-owned invalidation and re-preparation behavior for interruption and route changes.
-
-DEVICE CHECKS
-
-Use a physical device because the warning is an audio-session runtime behavior.
-
-Test:
-
-1. Clean launch with click sound enabled.
-2. First tap after preparation.
-3. Repeated taps after the sound naturally finishes.
-4. Rapid taps while the sound is still playing.
-5. Ordinary buttons.
-6. Toggle TB buttons.
-7. Click sound disabled.
-8. Change the selected click sound.
-9. Enter and exit speech recognition.
-10. Speech playback.
-11. Bluetooth connected and disconnected.
-12. Audio route changes.
-13. App background and foreground.
-14. Interruption from another audio source or phone call if available.
-
-SUCCESS CRITERIA
-
-The warning should no longer show a main-thread AVAudioSession.setActive call beneath AVAudioPlayer.play.
-
-The replay stack should show the worker’s serial context rather than the main thread.
-
-Clicks should remain responsive, rapid taps should still produce the expected overlapping sound behavior, sound selection should remain correct, and speech recognition should never be displaced by click playback.
-
-The existing completion diagnostic and symbolic breakpoints should remain enabled during the first validation pass, then be removed separately after review.
+No device retest was performed in this turn.

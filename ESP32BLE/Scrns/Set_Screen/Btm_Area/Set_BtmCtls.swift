@@ -5,7 +5,7 @@ struct SettingsBottomControlsSection: View {
     @ObservedObject var macConnection: MacConnectionManager
     @Binding var outputModeRawValue: String
     @Binding var keepScreenAwake: Bool
-    @ObservedObject var keypressSounds: KeypressSoundManager
+    let keypressSounds: KeypressSoundManager
     @Binding var isBluetoothMonitorMode: Bool
     @Binding var isStatusBarVisible: Bool
     @Binding var opacitySliderValue: Double

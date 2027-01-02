@@ -11,13 +11,16 @@ final class KeypressSoundManager: NSObject, ObservableObject {
     @Published private(set) var availableFiles: [URL] = []
     @Published private(set) var selectedFilename: String
 
-    private var preparedFilename: String?
-    private var preparedPlayers: [AVAudioPlayer] = []
-    private var preparationTask: Task<Void, Never>?
-    private var clickRequestSequence: UInt64 = 0
+    private let audioWorker: KeypressAudioWorker
+    private var selectionGeneration: UInt64 = 0
 
     private override init() {
         selectedFilename = UserDefaults.standard.string(forKey: Self.selectionKey) ?? ""
+        audioWorker = KeypressAudioWorker { generation in
+            Task { @MainActor in
+                KeypressSoundManager.shared.clearSelectionIfCurrent(generation: generation)
+            }
+        }
         super.init()
         refresh()
     }
@@ -44,21 +47,27 @@ final class KeypressSoundManager: NSObject, ObservableObject {
     func refresh() {
         let refreshedFiles = Self.discoverFiles()
         availableFiles = refreshedFiles
+        selectionGeneration &+= 1
+        let generation = selectionGeneration
 
-        guard !selectedFilename.isEmpty else {
-            stopPreparedPlayback()
-            return
-        }
-
-        guard let selectedFile = refreshedFiles.first(where: {
-            $0.lastPathComponent.caseInsensitiveCompare(selectedFilename) == .orderedSame
-        }) else {
-            selectFilename("")
+        guard !selectedFilename.isEmpty,
+              let selectedFile = refreshedFiles.first(where: {
+                  $0.lastPathComponent.caseInsensitiveCompare(selectedFilename) == .orderedSame
+              }) else {
+            audioWorker.replaceSelection(
+                with: nil,
+                generation: generation,
+                shouldPreview: false
+            )
             return
         }
 
         selectedFilename = selectedFile.lastPathComponent
-        prepareSelectedSound(from: selectedFile, shouldPreview: false)
+        audioWorker.replaceSelection(
+            with: selectedFile,
+            generation: generation,
+            shouldPreview: false
+        )
     }
 
     func cycleSelection() {
@@ -82,7 +91,6 @@ final class KeypressSoundManager: NSObject, ObservableObject {
         } else {
             nextFilename = ""
         }
-
         selectFilename(nextFilename)
     }
 
@@ -91,148 +99,52 @@ final class KeypressSoundManager: NSObject, ObservableObject {
     }
 
     func playSelectedSound() {
-        clickRequestSequence &+= 1
-        let requestSequence = clickRequestSequence
-
         guard !isSpeechRecognitionActive else {
-            print("🐞 KP[\(requestSequence)] CLICK blocked=speech-recognition")
             return
         }
 
         guard let selectedFile = availableFiles.first(where: {
             $0.lastPathComponent.caseInsensitiveCompare(selectedFilename) == .orderedSame
         }) else {
-            print("🐞 KP[\(requestSequence)] CLICK blocked=no-selected-sound")
             return
         }
 
-        let isPrepared = preparedFilename == selectedFile.lastPathComponent && !preparedPlayers.isEmpty
-        print("🐞 KP[\(requestSequence)] CLICK file=\(selectedFile.lastPathComponent) prepared=\(isPrepared) players=\(preparedPlayers.count)")
-
-        if !isPrepared {
-            print("🐞 KP[\(requestSequence)] PREPARE required")
-            prepareSelectedSound(
-                from: selectedFile,
-                shouldPreview: true,
-                clickSequence: requestSequence
-            )
-            return
-        }
-
-        playFromPreparedPool(clickSequence: requestSequence)
+        audioWorker.play(
+            selectedFile,
+            generation: selectionGeneration
+        )
     }
 
     private func selectFilename(_ filename: String) {
-        preparationTask?.cancel()
-        preparationTask = nil
-        stopPreparedPlayback()
         selectedFilename = filename
         UserDefaults.standard.set(filename, forKey: Self.selectionKey)
-
+        selectionGeneration &+= 1
+        let generation = selectionGeneration
         guard !filename.isEmpty,
               let selectedFile = availableFiles.first(where: {
                   $0.lastPathComponent.caseInsensitiveCompare(filename) == .orderedSame
               }) else {
+            audioWorker.replaceSelection(
+                with: nil,
+                generation: generation,
+                shouldPreview: false
+            )
             return
         }
 
-        prepareSelectedSound(from: selectedFile, shouldPreview: true)
+        audioWorker.replaceSelection(
+            with: selectedFile,
+            generation: generation,
+            shouldPreview: true
+        )
     }
 
-    private func prepareSelectedSound(
-        from url: URL,
-        shouldPreview: Bool,
-        clickSequence: UInt64? = nil
-    ) {
-        preparationTask?.cancel()
-        let requestedFilename = url.lastPathComponent
-        let diagnosticContext = clickSequence.map { "KP[\($0)]" } ?? "KP[prep]"
-        print("🐞 \(diagnosticContext) PREPARE start file=\(requestedFilename) preview=\(shouldPreview)")
-        preparationTask = Task { @MainActor [weak self, url, requestedFilename, shouldPreview, clickSequence, diagnosticContext] in
-            do {
-                var players: [AVAudioPlayer] = []
-                for _ in 0..<3 {
-                    let player = try await AudioSessionOperationCoordinator.shared.prepareSettingsSoundPlayer(
-                        at: url,
-                        diagnosticContext: diagnosticContext
-                    )
-                    player.delegate = self
-                    players.append(player)
-                }
-
-                guard let self,
-                      !Task.isCancelled,
-                      self.selectedFilename.caseInsensitiveCompare(requestedFilename) == .orderedSame,
-                      !self.isSpeechRecognitionActive else {
-                    return
-                }
-
-                self.preparedFilename = requestedFilename
-                self.preparedPlayers = players
-                self.preparationTask = nil
-                print("🐞 \(diagnosticContext) PREPARE complete players=\(players.count)")
-
-                if shouldPreview {
-                    self.playFromPreparedPool(clickSequence: clickSequence)
-                }
-            } catch {
-                guard let self,
-                      self.selectedFilename.caseInsensitiveCompare(requestedFilename) == .orderedSame else {
-                    return
-                }
-
-                self.preparedFilename = nil
-                self.preparedPlayers = []
-                self.preparationTask = nil
-                print("🐞 \(diagnosticContext) PREPARE failed")
-                self.selectFilename("")
-            }
-        }
-    }
-
-    private func playFromPreparedPool(clickSequence: UInt64? = nil) {
-        let diagnosticContext = clickSequence.map { "KP[\($0)]" } ?? "KP[prep]"
-
-        guard !isSpeechRecognitionActive,
-              let selectedFile = availableFiles.first(where: {
-                  $0.lastPathComponent.caseInsensitiveCompare(selectedFilename) == .orderedSame
-              }) else {
-            print("🐞 \(diagnosticContext) PLAY skipped")
+    private func clearSelectionIfCurrent(generation: UInt64) {
+        guard selectionGeneration == generation else {
             return
         }
 
-        if let playerIndex = preparedPlayers.firstIndex(where: { !$0.isPlaying }) {
-            let player = preparedPlayers[playerIndex]
-            player.currentTime = 0
-            print("🐞 \(diagnosticContext) PLAY reuse player=\(playerIndex) players=\(preparedPlayers.count) main=\(Thread.isMainThread) begin")
-            let didPlay = player.play()
-            print("🐞 \(diagnosticContext) PLAY reuse player=\(playerIndex) result=\(didPlay) end")
-            return
-        }
-
-        print("🐞 \(diagnosticContext) PLAY fallback players=\(preparedPlayers.count) main=\(Thread.isMainThread) create-begin")
-        do {
-            let player = try AVAudioPlayer(contentsOf: selectedFile)
-            print("🐞 \(diagnosticContext) PLAY fallback create-end")
-            print("🐞 \(diagnosticContext) PREPARE fallback main=\(Thread.isMainThread) begin")
-            let didPrepare = player.prepareToPlay()
-            print("🐞 \(diagnosticContext) PREPARE fallback result=\(didPrepare) end")
-            guard didPrepare else { return }
-            player.delegate = self
-            preparedPlayers.append(player)
-            print("🐞 \(diagnosticContext) PLAY fallback main=\(Thread.isMainThread) begin")
-            let didPlay = player.play()
-            print("🐞 \(diagnosticContext) PLAY fallback result=\(didPlay) end")
-        } catch {
-            print("🐞 \(diagnosticContext) PLAY fallback failed")
-            selectFilename("")
-        }
-    }
-
-    private func stopPreparedPlayback() {
-        preparedPlayers.forEach { $0.stop() }
-        preparedPlayers = []
-        preparedFilename = nil
+        selectFilename("")
     }
 
     private var isSpeechRecognitionActive: Bool {
@@ -267,22 +179,182 @@ final class KeypressSoundManager: NSObject, ObservableObject {
             }
             .sorted(by: naturalFileURLAscending)
     }
-
 }
 
-extension KeypressSoundManager: AVAudioPlayerDelegate {
-    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        let playerID = ObjectIdentifier(player)
-        let completionTime = ISO8601DateFormatter().string(from: Date())
-        let currentTime = player.currentTime
-        let duration = player.duration
-        let isPlaying = player.isPlaying
-        let audioCategory = AVAudioSession.sharedInstance().category.rawValue
+nonisolated private final class KeypressAudioWorker: @unchecked Sendable {
+    private let commandContinuation: AsyncStream<@Sendable () async -> Void>.Continuation
+    private let latestGenerationLock = NSLock()
+    private var latestRequestedGeneration: UInt64 = 0
+    private let onPlaybackFailure: @Sendable (UInt64) -> Void
 
-        Task { @MainActor [weak self] in
-            let poolIndex = self?.preparedPlayers.firstIndex { ObjectIdentifier($0) == playerID }
-            let poolLabel = poolIndex.map(String.init) ?? "untracked"
-            print("🐞 KP COMPLETE player=\(poolLabel) id=\(playerID) success=\(flag) time=\(completionTime) current=\(currentTime) duration=\(duration) playing=\(isPlaying) category=\(audioCategory)")
+    private var selectedURL: URL?
+    private var selectedGeneration: UInt64 = 0
+    private var players: [AVAudioPlayer] = []
+
+    init(onPlaybackFailure: @escaping @Sendable (UInt64) -> Void) {
+        var continuation: AsyncStream<@Sendable () async -> Void>.Continuation!
+        let stream = AsyncStream<@Sendable () async -> Void> {
+            continuation = $0
+        }
+
+        commandContinuation = continuation
+        self.onPlaybackFailure = onPlaybackFailure
+
+        Task.detached {
+            for await command in stream {
+                await command()
+            }
+        }
+    }
+
+    func replaceSelection(
+        with url: URL?,
+        generation: UInt64,
+        shouldPreview: Bool
+    ) {
+        setLatestRequestedGeneration(generation)
+        submit { [weak self, url, generation, shouldPreview] in
+            guard let self else {
+                return
+            }
+
+            do {
+                try await AudioSessionOperationCoordinator.shared.performKeypressAudioOperation {
+                    try self.replaceSelectionOnAudioQueue(
+                        with: url,
+                        generation: generation,
+                        shouldPreview: shouldPreview
+                    )
+                }
+            } catch {
+                print("🐞 KP[prep] PREPARE failed")
+                onPlaybackFailure(generation)
+            }
+        }
+    }
+
+    func play(
+        _ url: URL,
+        generation: UInt64
+    ) {
+        submit { [weak self, url, generation] in
+            guard let self else {
+                return
+            }
+
+            do {
+                try await AudioSessionOperationCoordinator.shared.performKeypressAudioOperation {
+                    self.playOnAudioQueue(
+                        url: url,
+                        generation: generation
+                    )
+                }
+            } catch {
+                print("🐞 KP PLAY operation failed")
+            }
+        }
+    }
+
+    nonisolated private func submit(_ command: @escaping @Sendable () async -> Void) {
+        commandContinuation.yield(command)
+    }
+
+    private func setLatestRequestedGeneration(_ generation: UInt64) {
+        latestGenerationLock.lock()
+        latestRequestedGeneration = generation
+        latestGenerationLock.unlock()
+    }
+
+    private func isLatestRequestedGeneration(_ generation: UInt64) -> Bool {
+        latestGenerationLock.lock()
+        defer { latestGenerationLock.unlock() }
+        return latestRequestedGeneration == generation
+    }
+
+    nonisolated private func replaceSelectionOnAudioQueue(
+        with url: URL?,
+        generation: UInt64,
+        shouldPreview: Bool
+    ) throws {
+        guard isLatestRequestedGeneration(generation) else {
+            return
+        }
+
+        players.forEach { $0.stop() }
+        players = []
+        selectedURL = url
+        selectedGeneration = generation
+
+        guard let url else {
+            return
+        }
+
+        var newPlayers: [AVAudioPlayer] = []
+        for _ in 0..<3 {
+            guard isLatestRequestedGeneration(generation) else {
+                return
+            }
+
+            let player = try AVAudioPlayer(contentsOf: url)
+            let didPrepare = player.prepareToPlay()
+
+            guard didPrepare else {
+                throw NSError(
+                    domain: "ESP32BLE.KeypressAudio",
+                    code: 1,
+                    userInfo: [NSLocalizedDescriptionKey: "Keypress player preparation failed"]
+                )
+            }
+
+            newPlayers.append(player)
+        }
+
+        guard isLatestRequestedGeneration(generation) else {
+            return
+        }
+
+        players = newPlayers
+
+        if shouldPreview {
+            playOnAudioQueue(
+                url: url,
+                generation: generation
+            )
+        }
+    }
+
+    nonisolated private func playOnAudioQueue(
+        url: URL,
+        generation: UInt64
+    ) {
+        guard isLatestRequestedGeneration(generation),
+              selectedGeneration == generation,
+              selectedURL?.standardizedFileURL == url.standardizedFileURL else {
+            return
+        }
+
+        guard AVAudioSession.sharedInstance().category != .record else {
+            return
+        }
+
+        if let player = players.first(where: { !$0.isPlaying }) {
+            player.currentTime = 0
+            _ = player.play()
+            return
+        }
+
+        do {
+            let player = try AVAudioPlayer(contentsOf: url)
+            let didPrepare = player.prepareToPlay()
+            guard didPrepare else {
+                return
+            }
+
+            players.append(player)
+            _ = player.play()
+        } catch {
+            print("🐞 KP PLAY fallback failed")
+            onPlaybackFailure(generation)
         }
     }
 }

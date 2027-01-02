@@ -252,6 +252,14 @@ actor AudioSessionOperationCoordinator {
         }
     }
 
+    func performKeypressAudioOperation<T: Sendable>(
+        _ operation: @escaping @Sendable () throws -> T
+    ) async throws -> T {
+        await acquireOperation()
+        defer { releaseOperation() }
+        return try await performBlocking(operation)
+    }
+
     func configureRecordingSession() async throws -> UInt64 {
         await acquireOperation()
         defer { releaseOperation() }

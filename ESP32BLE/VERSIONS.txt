@@ -1340,5 +1340,12 @@ V67.18
 before reversable fix
 270102 Sat 0922
 
+V67.19
+btn purple main thread error
+slower devices kp delay, fixed
+270102 Sat 1141
+
+
+
 
 
