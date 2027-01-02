@@ -200,6 +200,18 @@ struct MacTextUpdate: Equatable {
     }
 }
 
+struct MacBackgroundUpdate: Equatable {
+    let id: UUID
+    let reference: String
+    let background: String
+
+    init(reference: String, background: String) {
+        self.id = UUID()
+        self.reference = reference
+        self.background = background
+    }
+}
+
 @MainActor
 final class MacConnectionManager: ObservableObject {
     enum ConnectionStatus: String {
@@ -211,6 +223,7 @@ final class MacConnectionManager: ObservableObject {
     static let serviceType = "_esp-network-test._tcp"
     private static let activeApplicationMessagePrefix = "ESP:ACTIVE_APP:"
     private static let macTextMessagePrefix = "ESP:MACTXT:"
+    private static let macBackgroundMessagePrefix = "ESP:MACBG:"
     private static let maximumMacTextReferenceByteCount = 64
     private static let maximumMacTextByteCount = 4096
     private static let preferredHelperDefaultsKey = "ESP.PreferredMacHelperBonjourIdentity"
@@ -222,6 +235,7 @@ final class MacConnectionManager: ObservableObject {
     @Published private(set) var requiresPairingForSelectedHelper = false
     @Published private(set) var activeApplicationName: String?
     @Published private(set) var latestMacTextUpdate: MacTextUpdate?
+    @Published private(set) var latestMacBackgroundUpdate: MacBackgroundUpdate?
     @Published private(set) var isAuthenticated = false {
         willSet {
             if isAuthenticated && !newValue {
@@ -242,6 +256,7 @@ final class MacConnectionManager: ObservableObject {
     private func clearMacLiveState() {
         activeApplicationName = nil
         latestMacTextUpdate = nil
+        latestMacBackgroundUpdate = nil
     }
     @Published private(set) var pairingStatusText = "Not Paired"
 
@@ -755,6 +770,12 @@ final class MacConnectionManager: ObservableObject {
             return
         }
 
+        if message.hasPrefix(Self.macBackgroundMessagePrefix) {
+            guard isAuthenticated else { return }
+            handleMacBackgroundMessage(message)
+            return
+        }
+
         if message.hasPrefix(Self.activeApplicationMessagePrefix) {
             guard isAuthenticated else { return }
             handleActiveApplicationMessage(message)
@@ -810,6 +831,34 @@ final class MacConnectionManager: ObservableObject {
         }
 
         latestMacTextUpdate = MacTextUpdate(reference: reference, text: text)
+    }
+
+    private func handleMacBackgroundMessage(_ message: String) {
+        let encodedPayload = String(message.dropFirst(Self.macBackgroundMessagePrefix.count))
+        guard !encodedPayload.isEmpty,
+              let jsonData = Data(base64Encoded: encodedPayload),
+              let jsonObject = try? JSONSerialization.jsonObject(with: jsonData),
+              let payload = jsonObject as? [String: Any],
+              payload.count == 2,
+              let reference = payload["reference"] as? String,
+              let background = payload["background"] as? String,
+              isValidMacTextReference(reference),
+              reference.utf8.count <= Self.maximumMacTextReferenceByteCount,
+              isValidMacBackground(background) else {
+            return
+        }
+
+        latestMacBackgroundUpdate = MacBackgroundUpdate(reference: reference, background: background)
+    }
+
+    private func isValidMacBackground(_ background: String) -> Bool {
+        guard background.utf8.count == 8,
+              background.hasPrefix("0x") || background.hasPrefix("0X") else {
+            return false
+        }
+
+        let hexDigits = "0123456789abcdefABCDEF"
+        return background.dropFirst(2).allSatisfy { hexDigits.contains($0) }
     }
 
     private func handleActiveApplicationMessage(_ message: String) {

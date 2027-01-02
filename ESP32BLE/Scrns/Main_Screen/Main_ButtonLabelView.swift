@@ -120,6 +120,7 @@ struct MainScreenButtonLabelView: View {
     @ObservedObject var ambientSoundState: MainGridAmbientSoundState
     @ObservedObject var macConnection: MacConnectionManager
     let currentMacTextValues: [String: String]
+    let currentMacBackgroundValues: [String: String]
     let onAmbientSoundPress: () -> Void
     let onOptionalClick: () -> Void
     let playSoundNamed: (String) -> Void
@@ -1150,6 +1151,11 @@ struct MainScreenButtonLabelView: View {
 
 	// MARK: - BM:🟪 color keycodes-btn
     private var buttonBackgroundColor: Color {
+        if case .mactxt(let reference) = widgetDescriptor,
+           let background = currentMacBackgroundValues[reference] {
+            return Color(hex: String(background.dropFirst(2))).opacity(backgroundOpacity)
+        }
+
         guard !isEmptyButtonEntry else {
             return Color.black.opacity(backgroundOpacity)
         }

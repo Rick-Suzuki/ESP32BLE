@@ -1,19 +1,39 @@
-Changed only the connected/no-value display path for .mac_btn.
+Implemented ESP-side MACBG support.
 
-File changed for this request:
+Files changed:
+
+ESP32BLE/Scrns/MacConnectionManager.swift
+• Recognizes authenticated ESP:MACBG messages.
+• Validates Base64 JSON, exact reference rules, and 0x/0X plus six ASCII hexadecimal digits.
+• Ignores malformed or unauthenticated messages safely.
+• Publishes background updates independently from text.
+• Clears background updates on disconnect/authentication loss.
+
+ESP32BLE/Scrns/Main_Screen/Main_Screen.swift
+• Adds temporary current-screen background state keyed by reference.
+• Applies updates only to visible, non-hidden matching .mac_btn buttons.
+• Updates all matching buttons.
+• Clears temporary colours on screen changes, leaving the main screen, content changes, or Mac disconnect.
+• Keeps text state independent.
+
+ESP32BLE/Scrns/Main_Screen/Main_ButtonBehavior.swift
+• Passes temporary background state to button labels.
+
 ESP32BLE/Scrns/Main_Screen/Main_ButtonLabelView.swift
-
-Behavior:
-• Disconnected: still displays “No Mac connected”.
-• Connected with no current-screen text: text area is blank.
-• Received text: unchanged.
-• Explicit empty received text: still displays “Empty text”.
-• Screen changes and stale-text clearing remain unchanged.
-• Other widgets and ESPMacHelper were not modified.
+• Applies the temporary colour at the existing button background fill.
+• Preserves normal borders, sizing, image handling, and saved background behavior.
+• Uses the existing background opacity setting.
+• Text remains white; there is no automatic contrast-based text-colour change.
 
 Checks:
-• Project build succeeded.
-• Focused Xcode diagnostics failed to retrieve diagnostics for Main_ButtonLabelView.swift, but the successful full build verified compilation.
-• No commit or backup was created.
+• Focused Xcode diagnostics reported no issues in the changed files.
+• Full project build succeeded.
+• No ESPMacHelper changes, commit, or backup was created.
 
-The build also left existing/unrelated version/project-file modifications intact. Device testing should confirm blank appearance, received text, disconnect behavior, and screen transitions.
+Device testing needed:
+• Send valid red, green, and uppercase-prefix colours.
+• Confirm text and background update independently.
+• Confirm multiple matching buttons update together.
+• Confirm malformed colours are ignored.
+• Leave and return to a screen and verify the saved background is restored.
+• Disconnect and reconnect the Mac and verify no temporary colour remains.
