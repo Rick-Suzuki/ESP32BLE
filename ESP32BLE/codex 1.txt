@@ -1,34 +1,21 @@
-Removed temporary diagnostics from KeypressSoundManager:
+I cannot implement this experiment in both projects with the current permissions.
 
-• Playback, preparation, completion, selection, timing, sequence, and label-observation logs.
-• Diagnostic timestamp helpers and counters.
-• Preview metadata.
-• Diagnostic-only AVAudioPlayer delegate/completion plumbing.
+Write access:
 
-Retained:
+ESP:
+.../ESP32_BLE/ESP32BLE
+Writable: yes
 
-• Serial off-main-thread audio worker.
-• Three-player pool and prepared-player reuse.
-• Fallback player creation.
-• Player stopping and pool replacement.
-• Selection-generation stale-request protection.
-• Speech-recognition click suppression.
-• Audio-session coordination.
-• Normal failure reporting and selection clearing.
-• Dedicated observed Settings sound-button view and responsiveness fix.
-• Existing toolbar, widget, and image-button changes.
+ESPMacHelper:
+.../ESP32_BLE/ESPMacHelper
+Writable: no
 
-Validation:
+The ESPMacHelper source and project file are outside the declared writable workspace. I therefore did not modify either project, did not implement only the ESP side, and did not build.
 
-• Xcode source diagnostics: no issues.
-• Project build: succeeded in 54.7 seconds.
-• No commit was created.
-• Existing unrelated working-tree modifications were preserved.
+Required access:
 
-Only normal error prints remain in the keypress manager:
+Grant write permission to:
 
-• Preparation failure.
-• Playback operation failure.
-• Fallback playback failure.
+/Users/mini/00-Home/Xcode/Projects2/100_IOS PROJECTS/10_IN_PROG/ESP32_BLE/ESPMacHelper
 
-No device retest was performed in this turn.
+or move/add ESPMacHelper under the writable workspace root, then rerun the request.

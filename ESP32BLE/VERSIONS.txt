@@ -1346,6 +1346,7 @@ slower devices kp delay, fixed
 270102 Sat 1141
 
 
-
+V67.20
+Before Active App widget
 
 
