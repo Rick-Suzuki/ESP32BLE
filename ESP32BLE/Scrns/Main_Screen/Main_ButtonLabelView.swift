@@ -686,13 +686,16 @@ struct MainScreenButtonLabelView: View {
             .foregroundStyle(buttonTextColor)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .mactxt(let reference):
+            let macText = macTextDisplayText(for: reference)
             VStack(spacing: 4) {
                 renderWidgetHeader()
-                Text(macTextDisplayText(for: reference))
-                    .font(.system(size: boxFontSize, weight: .bold, design: .rounded))
-                    .multilineTextAlignment(.center)
-                    .lineLimit(8)
-                    .minimumScaleFactor(0.4)
+                if !macText.isEmpty {
+                    Text(macText)
+                        .font(.system(size: boxFontSize, weight: .bold, design: .rounded))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(8)
+                        .minimumScaleFactor(0.4)
+                }
             }
             .foregroundStyle(buttonTextColor)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -708,15 +711,7 @@ struct MainScreenButtonLabelView: View {
     }
 
     private func macTextDisplayText(for reference: String) -> String {
-        guard macConnection.canSend else {
-            return "No Mac connected"
-        }
-
-        guard let value = currentMacTextValues[reference] else {
-            return ""
-        }
-
-        return value.isEmpty ? "Empty text" : value
+        currentMacTextValues[reference] ?? ""
     }
 
     @ViewBuilder

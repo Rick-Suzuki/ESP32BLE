@@ -1376,7 +1376,9 @@ V67.26
 added background
 270102 Sat 1907
 
-
+V67.27
+improved btn text layout
+270102 Sat 2006
 
 
 
