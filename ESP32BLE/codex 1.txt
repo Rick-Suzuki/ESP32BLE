@@ -1,24 +1,19 @@
-Implemented the focused Settings text-editor fix.
+Changed only the connected/no-value display path for .mac_btn.
 
-Changed:
-ESP32BLE/Scrns/Set_Screen/Set_TxtEditor.swift
+File changed for this request:
+ESP32BLE/Scrns/Main_Screen/Main_ButtonLabelView.swift
 
-The delegate now:
+Behavior:
+• Disconnected: still displays “No Mac connected”.
+• Connected with no current-screen text: text area is blank.
+• Received text: unchanged.
+• Explicit empty received text: still displays “Empty text”.
+• Screen changes and stale-text clearing remain unchanged.
+• Other widgets and ESPMacHelper were not modified.
 
-• Defers focus-state publication to the next main-queue turn.
-• Tracks the current text view.
-• Discards callbacks if the view is detached, replaced, or no longer has this coordinator as delegate.
-• Preserves begin/end callback ordering for rapid transitions.
-• Keeps text changes and saving synchronous and unchanged.
-• Leaves frontapp and mactxt widgets untouched.
+Checks:
+• Project build succeeded.
+• Focused Xcode diagnostics failed to retrieve diagnostics for Main_ButtonLabelView.swift, but the successful full build verified compilation.
+• No commit or backup was created.
 
-Build:
-Project built successfully.
-
-Focused diagnostics:
-Only two pre-existing deprecation warnings remain for contentEdgeInsets. No new errors or warnings were introduced.
-
-Worktree:
-The unrelated existing modification to ESP32BLE/codex 1.txt was preserved.
-
-No device testing was performed. Test document and template editors on device, including keyboard presentation, rapid open/close, rapid focus changes, text entry, text reveal, and save-and-close. No commit or backup was created.
+The build also left existing/unrelated version/project-file modifications intact. Device testing should confirm blank appearance, received text, disconnect behavior, and screen transitions.

@@ -188,6 +188,18 @@ func isValidMacTextReference(_ reference: String) -> Bool {
 }
 
 // MARK: - BM:🅱️
+struct MacTextUpdate: Equatable {
+    let id: UUID
+    let reference: String
+    let text: String
+
+    init(reference: String, text: String) {
+        self.id = UUID()
+        self.reference = reference
+        self.text = text
+    }
+}
+
 @MainActor
 final class MacConnectionManager: ObservableObject {
     enum ConnectionStatus: String {
@@ -199,7 +211,6 @@ final class MacConnectionManager: ObservableObject {
     static let serviceType = "_esp-network-test._tcp"
     private static let activeApplicationMessagePrefix = "ESP:ACTIVE_APP:"
     private static let macTextMessagePrefix = "ESP:MACTXT:"
-    private static let maximumMacTextReferenceCount = 64
     private static let maximumMacTextReferenceByteCount = 64
     private static let maximumMacTextByteCount = 4096
     private static let preferredHelperDefaultsKey = "ESP.PreferredMacHelperBonjourIdentity"
@@ -210,7 +221,7 @@ final class MacConnectionManager: ObservableObject {
     @Published private(set) var helperSelectionStatusText = "Searching for Mac Helpers"
     @Published private(set) var requiresPairingForSelectedHelper = false
     @Published private(set) var activeApplicationName: String?
-    @Published private(set) var macTextValues: [String: String] = [:]
+    @Published private(set) var latestMacTextUpdate: MacTextUpdate?
     @Published private(set) var isAuthenticated = false {
         willSet {
             if isAuthenticated && !newValue {
@@ -230,8 +241,7 @@ final class MacConnectionManager: ObservableObject {
 
     private func clearMacLiveState() {
         activeApplicationName = nil
-        macTextValues.removeAll()
-        macTextReferenceOrder.removeAll()
+        latestMacTextUpdate = nil
     }
     @Published private(set) var pairingStatusText = "Not Paired"
 
@@ -246,14 +256,9 @@ final class MacConnectionManager: ObservableObject {
     private var challengeNonceHex: String?
     private var isPairingRequested = false
     private var automaticSelectionTask: Task<Void, Never>?
-    private var macTextReferenceOrder: [String] = []
 
     var canSend: Bool {
         status == .connected && isAuthenticated
-    }
-
-    func macTextValue(for reference: String) -> String? {
-        macTextValues[reference]
     }
 
     var connectionStatusText: String {
@@ -804,21 +809,7 @@ final class MacConnectionManager: ObservableObject {
             return
         }
 
-        storeMacText(text, for: reference)
-    }
-
-    private func storeMacText(_ text: String, for reference: String) {
-        if macTextValues[reference] == nil {
-            if macTextReferenceOrder.count >= Self.maximumMacTextReferenceCount {
-                let evictedReference = macTextReferenceOrder.removeFirst()
-                macTextValues.removeValue(forKey: evictedReference)
-            }
-        } else {
-            macTextReferenceOrder.removeAll { $0 == reference }
-        }
-
-        macTextReferenceOrder.append(reference)
-        macTextValues[reference] = text
+        latestMacTextUpdate = MacTextUpdate(reference: reference, text: text)
     }
 
     private func handleActiveApplicationMessage(_ message: String) {

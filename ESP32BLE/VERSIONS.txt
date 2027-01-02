@@ -1368,3 +1368,16 @@ V67.24
 .mac_btn - final name
 270102 Sat 1657
 
+V67.25
+ESP — MAC BUTTON: BLANK BEFORE TEXT ARRIVES
+270102 Sat 1742
+
+
+
+
+
+
+
+
+
+

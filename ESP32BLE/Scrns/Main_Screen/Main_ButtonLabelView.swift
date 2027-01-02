@@ -119,6 +119,7 @@ struct MainScreenButtonLabelView: View {
     @ObservedObject var sharedTimer: MainGridSharedTimerState
     @ObservedObject var ambientSoundState: MainGridAmbientSoundState
     @ObservedObject var macConnection: MacConnectionManager
+    let currentMacTextValues: [String: String]
     let onAmbientSoundPress: () -> Void
     let onOptionalClick: () -> Void
     let playSoundNamed: (String) -> Void
@@ -710,8 +711,8 @@ struct MainScreenButtonLabelView: View {
             return "No Mac connected"
         }
 
-        guard let value = macConnection.macTextValue(for: reference) else {
-            return "Waiting for \(reference)"
+        guard let value = currentMacTextValues[reference] else {
+            return ""
         }
 
         return value.isEmpty ? "Empty text" : value

@@ -189,6 +189,7 @@ struct ContentView: View {
     @StateObject private var ble = BLEKeyboardManager()
     @StateObject private var macConnection = MacConnectionManager()
     @State private var midiDocumentSession = UUID()
+    @State private var macTextScreenIdentity = UUID()
     @State private var functionKeys = ContentView.makeDefaultFunctionKeys()
     @State private var functionKeySlotLines = ContentView.defaultFunctionKeyTitles()
     @State private var loadedFunctionKeySlotCount = defaultNamedFunctionKeyCount
@@ -251,6 +252,7 @@ struct ContentView: View {
                         outputMode: OutputMode(persistedValue: outputModeRawValue),
                         functionKeys: functionKeys,
                         midiDocumentSession: midiDocumentSession,
+                        macTextScreenIdentity: macTextScreenIdentity,
                         isMainScreenVisible: !isKeyboardScreenPresented && !isSettingsScreenPresented,
                         documentFiles: documentFiles,
                         selectedDocumentName: selectedDocumentName,
@@ -962,6 +964,7 @@ struct ContentView: View {
             loadedScreenBaselineText = contents
             selectedDocumentName = fileURL.lastPathComponent
             restoreBackgroundImageSelection(for: selectedDocumentName)
+            macTextScreenIdentity = UUID()
         } catch {
             loadedScreenBaselineURL = nil
             loadedScreenBaselineText = nil
@@ -969,6 +972,7 @@ struct ContentView: View {
             functionKeySlotLines = []
             functionKeys = Array(repeating: FunctionKeyEntry(rawLine: "", sendTexts: [], alternateDisplayText: nil, buttonColorCode: nil, isBlankPlaceholder: false, isHiddenInNormalMode: false), count: maxFunctionKeyCount)
             loadedFunctionKeySlotCount = 0
+            macTextScreenIdentity = UUID()
         }
     }
 

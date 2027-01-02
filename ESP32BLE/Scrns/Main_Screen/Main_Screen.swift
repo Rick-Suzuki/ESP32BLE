@@ -1060,6 +1060,8 @@ This command requires an ESP32 connection. Not all pins will work, it will depen
     @State var activeWaitChainTasks: [UUID: Task<Void, Never>] = [:]
     @StateObject var mainGridTimerState = MainGridSharedTimerState()
     @StateObject var mainGridAmbientSoundState = MainGridAmbientSoundState()
+    @State private var currentMacTextValues: [String: String] = [:]
+    @State private var handledMacTextUpdateID: UUID?
     @ObservedObject var ble: BLEKeyboardManager
     @ObservedObject var macConnection: MacConnectionManager
     let outputMode: OutputMode
@@ -1225,6 +1227,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     @FocusState private var isMainScreenKeyboardFocused: Bool
     let functionKeys: [FunctionKeyEntry]
     let midiDocumentSession: UUID
+    let macTextScreenIdentity: UUID
     let isMainScreenVisible: Bool
     let documentFiles: [URL]
     let selectedDocumentName: String
@@ -1266,6 +1269,35 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
     @Binding var showToolbars: Bool
     @Binding var settingsBLEText: String
 
+    private func resetCurrentMacTextState() {
+        currentMacTextValues.removeAll()
+        handledMacTextUpdateID = macConnection.latestMacTextUpdate?.id
+    }
+
+    private func handleMacTextUpdate(_ update: MacTextUpdate?) {
+        guard update?.id != handledMacTextUpdateID else {
+            return
+        }
+
+        handledMacTextUpdateID = update?.id
+        guard isMainScreenVisible,
+              macConnection.canSend,
+              let update,
+              functionKeys.contains(where: { entry in
+                  guard !entry.isBlankPlaceholder,
+                        !isMainGridEntryHidden(entry),
+                        !isEmptyButtonEntry(entry),
+                        case .mactxt(let reference) = targetWidgetDescriptorForGridEntry(entry) else {
+                      return false
+                  }
+                  return reference == update.reference
+              }) else {
+            return
+        }
+
+        currentMacTextValues[update.reference] = update.text
+    }
+
     var body: some View {
         mainScreenContent
             .focusable()
@@ -1283,6 +1315,21 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                 restorePersistedPracticeSpeechForm()
                 reloadSelectedDocumentIfAvailable()
                 refreshMainScreenKeyboardFocus()
+                resetCurrentMacTextState()
+            }
+            .onChange(of: macTextScreenIdentity) {
+                resetCurrentMacTextState()
+            }
+            .onChange(of: isMainScreenVisible) {
+                resetCurrentMacTextState()
+            }
+            .onChange(of: macConnection.canSend) {
+                if !macConnection.canSend {
+                    resetCurrentMacTextState()
+                }
+            }
+            .onChange(of: macConnection.latestMacTextUpdate) {
+                handleMacTextUpdate(macConnection.latestMacTextUpdate)
             }
             .onChange(of: selectedDocumentDisplayName) {
                 handleSelectedDocumentDisplayNameChange()
@@ -1291,6 +1338,7 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                 resetMIDIActivations()
             }
             .onChange(of: functionKeys.map(\.rawLine)) {
+                resetCurrentMacTextState()
                 let currentRawLines = functionKeys.map(\.rawLine)
                 if practiceColourMutationExpectedRawLines == currentRawLines {
                     practiceColourMutationExpectedRawLines = nil
@@ -2021,7 +2069,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                             backgroundOpacity: mainGridBackgroundOpacity,
                             defaultMIDIChannel: midiDefaultChannel,
                             displayModeOverride: practiceDisplayMode(for: entry, index: index),
-                            hasThreeFormEntries: hasThreeFormEntries
+                            hasThreeFormEntries: hasThreeFormEntries,
+                            currentMacTextValues: currentMacTextValues
                         )
                     )
                 } else {
@@ -2034,7 +2083,8 @@ Tap a row once for help. Double-tap a row to insert the key code at the cursor.
                             backgroundOpacity: mainGridBackgroundOpacity,
                             defaultMIDIChannel: midiDefaultChannel,
                             displayModeOverride: practiceDisplayMode(for: entry, index: index),
-                            hasThreeFormEntries: hasThreeFormEntries
+                            hasThreeFormEntries: hasThreeFormEntries,
+                            currentMacTextValues: currentMacTextValues
                         )
                     )
                 }

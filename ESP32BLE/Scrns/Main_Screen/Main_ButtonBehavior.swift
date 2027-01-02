@@ -2803,7 +2803,8 @@ extension MainScreen {
         backgroundOpacity: Double,
         defaultMIDIChannel: Int,
         displayModeOverride: FunctionKeyDisplayMode? = nil,
-        hasThreeFormEntries: Bool
+        hasThreeFormEntries: Bool,
+        currentMacTextValues: [String: String]
     ) -> some View {
         let resolvedDisplayMode = displayModeOverride ?? displayMode
         let leftTitle = resolvedDisplayMode == .left || resolvedDisplayMode == .all
@@ -2862,6 +2863,7 @@ extension MainScreen {
             sharedTimer: mainGridTimerState,
             ambientSoundState: mainGridAmbientSoundState,
             macConnection: macConnection,
+            currentMacTextValues: currentMacTextValues,
             onAmbientSoundPress: {
                 #if DEBUG
                 printMainGridButtonActivation(entry, via: "tap")
