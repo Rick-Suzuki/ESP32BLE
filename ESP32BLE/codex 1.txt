@@ -1,21 +1,54 @@
-I cannot implement this experiment in both projects with the current permissions.
+Implemented only the ESP side. ESPMacHelper was not modified; its pre-existing working-tree changes remain untouched.
 
-Write access:
+Files changed:
 
-ESP:
-.../ESP32_BLE/ESP32BLE
-Writable: yes
+ESP32BLE/Scrns/MacConnectionManager.swift
+ESP32BLE/Scrns/Main_Screen/Main_ButtonBehavior.swift
+ESP32BLE/Scrns/Main_Screen/Main_ButtonLabelView.swift
 
-ESPMacHelper:
-.../ESP32_BLE/ESPMacHelper
-Writable: no
+Implementation:
 
-The ESPMacHelper source and project file are outside the declared writable workspace. I therefore did not modify either project, did not implement only the ESP side, and did not build.
+• Recognizes ESP:ACTIVE_APP: messages.
+• Strictly Base64-decodes the payload and then decodes UTF-8.
+• Ignores malformed, empty, invalid, or unauthenticated messages safely.
+• Publishes activeApplicationName as live connection state.
+• Clears the application name when:
+   • Switching Macs.
+   • A connection becomes ready before authentication.
+   • Authentication is lost.
+   • The connection stops or reconnects.
+• Added .frontapp to the widget parser and descriptor.
+• Added live widget rendering with:
+   • “No Mac connected”
+   • “Waiting for active application”
+   • The received application name.
+• Prevented the .frontapp command from being sent back to the Mac when tapped.
+• Saved screen contents and the .frontapp command are not rewritten when the application name changes.
 
-Required access:
+Checks performed:
 
-Grant write permission to:
+• Xcode diagnostics reported no issues in all three changed files.
+• ESP project build succeeded.
+• Scoped diff check passed.
+• No commit or backup was created.
+• ESPMacHelper was not edited or built.
 
-/Users/mini/00-Home/Xcode/Projects2/100_IOS PROJECTS/10_IN_PROG/ESP32_BLE/ESPMacHelper
+How to add the widget:
 
-or move/add ESPMacHelper under the writable workspace root, then rerun the request.
+1. Open the ESP button editor.
+2. Set a button’s command text to:
+.frontapp
+3. Save the screen.
+4. Connect ESP to a paired ESPMacHelper.
+
+Suggested testing:
+
+1. With no Mac connected, verify “No Mac connected”.
+2. Connect to ESPMacHelper and verify the waiting text briefly appears.
+3. Confirm the current Mac application name arrives.
+4. Switch between applications such as Safari, Finder, and ESPMacHelper.
+5. Disconnect and confirm stale application text is cleared.
+6. Reconnect and verify the current application name appears again.
+7. Confirm the saved .screen file still contains only the original .frontapp command.
+
+Device testing remains necessary to verify Bonjour discovery, authentication, reconnection timing, and real-time updates between the physical ESP device and ESPMacHelper.

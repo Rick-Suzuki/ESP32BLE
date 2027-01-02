@@ -118,6 +118,7 @@ struct MainScreenButtonLabelView: View {
     let backgroundOpacity: Double
     @ObservedObject var sharedTimer: MainGridSharedTimerState
     @ObservedObject var ambientSoundState: MainGridAmbientSoundState
+    @ObservedObject var macConnection: MacConnectionManager
     let onAmbientSoundPress: () -> Void
     let onOptionalClick: () -> Void
     let playSoundNamed: (String) -> Void
@@ -257,7 +258,7 @@ struct MainScreenButtonLabelView: View {
         switch widgetDescriptor {
         case .add, .minus, .random, .textFileRandom, .stopwatch, .timer:
             return true
-        case .ambientSound, .toggleToolbars, .clock, .day, .month, .year, .second, .minute, .hour, .dow, .date, .power, .none:
+        case .ambientSound, .toggleToolbars, .frontapp, .clock, .day, .month, .year, .second, .minute, .hour, .dow, .date, .power, .none:
             return false
         }
     }
@@ -407,7 +408,7 @@ struct MainScreenButtonLabelView: View {
     private func usesCorrectedWidgetDisplayModes(_ descriptor: MainGridWidgetDescriptor) -> Bool {
         switch descriptor {
         case .clock, .day, .month, .year, .second, .minute, .hour, .dow, .date,
-             .power, .add, .minus, .random, .textFileRandom, .stopwatch, .timer, .toggleToolbars:
+             .power, .add, .minus, .random, .textFileRandom, .stopwatch, .timer, .toggleToolbars, .frontapp:
             return true
         case .ambientSound:
             return false
@@ -671,7 +672,26 @@ struct MainScreenButtonLabelView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .toggleToolbars:
             renderWidgetHeader()
+        case .frontapp:
+            VStack(spacing: 4) {
+                renderWidgetHeader()
+                Text(frontAppDisplayText)
+                    .font(.system(size: boxFontSize, weight: .bold, design: .rounded))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.5)
+            }
+            .foregroundStyle(buttonTextColor)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    private var frontAppDisplayText: String {
+        guard macConnection.canSend else {
+            return "No Mac connected"
+        }
+
+        return macConnection.activeApplicationName ?? "Waiting for active application"
     }
 
     @ViewBuilder
@@ -1165,6 +1185,7 @@ enum MainGridWidgetDescriptor {
     case ambientSound(filename: String, volume: MainGridAmbientSoundVolume)
     case timer(initialDuration: Int, completion: MainGridTimerCompletion?)
     case toggleToolbars
+    case frontapp
 }
 
 enum MainGridAmbientSoundVolume {

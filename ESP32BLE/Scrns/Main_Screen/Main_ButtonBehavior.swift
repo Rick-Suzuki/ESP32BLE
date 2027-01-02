@@ -881,6 +881,11 @@ extension MainScreen {
             return
         }
 
+        if let widgetDescriptor = targetWidgetDescriptorForGridEntry(entry),
+           case .frontapp = widgetDescriptor {
+            return
+        }
+
         if isMIDIControlChangeCommandForGridEntry(entry) {
             guard let command = midiControlChangeCommandForGridEntry(entry),
                   command.mode == .oneShot,
@@ -2399,6 +2404,8 @@ extension MainScreen {
             )
         case ".toggletbs":
             return .toggleToolbars
+        case ".frontapp":
+            return .frontapp
         default:
             return nil
         }
@@ -2444,7 +2451,7 @@ extension MainScreen {
         let widgetCommands = [
             ".plus", ".minus", ".power", ".rnd", ".random", ".clock", ".date",
             ".dow", ".sec", ".min", ".hour", ".ord", ".ordinal", ".month", ".year", ".timer",
-            ".stop", ".stopwatch", ".amb", ".ambient", ".toggletbs"
+            ".stop", ".stopwatch", ".amb", ".ambient", ".toggletbs", ".frontapp"
         ]
 
         return widgetCommands.contains { command in
@@ -2843,6 +2850,7 @@ extension MainScreen {
             backgroundOpacity: backgroundOpacity,
             sharedTimer: mainGridTimerState,
             ambientSoundState: mainGridAmbientSoundState,
+            macConnection: macConnection,
             onAmbientSoundPress: {
                 #if DEBUG
                 printMainGridButtonActivation(entry, via: "tap")

@@ -1350,3 +1350,8 @@ V67.20
 Before Active App widget
 
 
+V67.21
+ESP — ACTIVE APPLICATION WIDGET
+(no widget in soft editor yet)
+270102 Sat 1347
+

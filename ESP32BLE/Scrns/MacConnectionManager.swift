@@ -185,6 +185,7 @@ final class MacConnectionManager: ObservableObject {
     }
 
     static let serviceType = "_esp-network-test._tcp"
+    private static let activeApplicationMessagePrefix = "ESP:ACTIVE_APP:"
     private static let preferredHelperDefaultsKey = "ESP.PreferredMacHelperBonjourIdentity"
 
     @Published private(set) var status: ConnectionStatus = .searching
@@ -192,10 +193,12 @@ final class MacConnectionManager: ObservableObject {
     @Published private(set) var selectedHelperID: String?
     @Published private(set) var helperSelectionStatusText = "Searching for Mac Helpers"
     @Published private(set) var requiresPairingForSelectedHelper = false
+    @Published private(set) var activeApplicationName: String?
     @Published private(set) var isAuthenticated = false {
         willSet {
             if isAuthenticated && !newValue {
                 invalidateMIDISession(canTransmit: false)
+                activeApplicationName = nil
             }
         }
     }
@@ -332,6 +335,7 @@ final class MacConnectionManager: ObservableObject {
         connection?.cancel()
         connection = nil
         receiveBuffer.removeAll()
+        activeApplicationName = nil
         isAuthenticated = false
         challengeHelperID = nil
         challengeNonceHex = nil
@@ -504,6 +508,7 @@ final class MacConnectionManager: ObservableObject {
         connection?.cancel()
         connection = nil
         receiveBuffer.removeAll()
+        activeApplicationName = nil
         isAuthenticated = false
         challengeHelperID = nil
         challengeNonceHex = nil
@@ -634,6 +639,7 @@ final class MacConnectionManager: ObservableObject {
         case .ready:
             diagnostic("TCP connection state=ready")
             status = .connected
+            activeApplicationName = nil
             isAuthenticated = false
             receive(on: connection)
             sendPairingRequestIfPossible()
@@ -661,6 +667,7 @@ final class MacConnectionManager: ObservableObject {
         browser?.cancel()
         browser = nil
         receiveBuffer.removeAll()
+        activeApplicationName = nil
         isAuthenticated = false
         challengeHelperID = nil
         challengeNonceHex = nil
@@ -709,6 +716,12 @@ final class MacConnectionManager: ObservableObject {
     }
 
     private func handleMacMessage(_ message: String) {
+        if message.hasPrefix(Self.activeApplicationMessagePrefix) {
+            guard isAuthenticated else { return }
+            handleActiveApplicationMessage(message)
+            return
+        }
+
         if message.hasPrefix("AUTH:CHALLENGE:") {
             handleAuthenticationChallenge(message)
             return
@@ -740,6 +753,18 @@ final class MacConnectionManager: ObservableObject {
             diagnostic("pairing failed for selected helper identity=\(diagnosticIdentity(selectedHelperID))")
             return
         }
+    }
+
+    private func handleActiveApplicationMessage(_ message: String) {
+        let encodedName = String(message.dropFirst(Self.activeApplicationMessagePrefix.count))
+        guard !encodedName.isEmpty,
+              let decodedData = Data(base64Encoded: encodedName),
+              let decodedName = String(data: decodedData, encoding: .utf8),
+              !decodedName.isEmpty else {
+            return
+        }
+
+        activeApplicationName = decodedName
     }
 
     private func handleAuthenticationChallenge(_ message: String) {
