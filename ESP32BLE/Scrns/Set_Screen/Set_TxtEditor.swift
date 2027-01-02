@@ -131,6 +131,7 @@ struct PlainDocumentEditor: UIViewRepresentable {
 
     func updateUIView(_ textView: NoWrapDocumentTextView, context: Context) {
         context.coordinator.parent = self
+        context.coordinator.currentTextView = textView
         if isReadOnly, textView.isFirstResponder {
             textView.resignFirstResponder()
         }
@@ -198,6 +199,7 @@ struct PlainDocumentEditor: UIViewRepresentable {
         private var pinchStartingFontSize: CGFloat?
         private var handledFocusRequestID: UUID?
         private var handledInitialScrollResetID: UUID?
+        fileprivate weak var currentTextView: NoWrapDocumentTextView?
 
         init(text: Binding<String>, isFocused: Binding<Bool>) {
             self.parent = PlainDocumentEditor(
@@ -233,15 +235,38 @@ struct PlainDocumentEditor: UIViewRepresentable {
         }
 
         func textViewDidBeginEditing(_ textView: UITextView) {
-            if !parent.isFocused {
-                parent.isFocused = true
-            }
-            parent.onEditingBegan?()
+            scheduleFocusStateUpdate(isFocused: true, for: textView)
         }
 
         func textViewDidEndEditing(_ textView: UITextView) {
-            guard parent.isFocused else { return }
-            parent.isFocused = false
+            scheduleFocusStateUpdate(isFocused: false, for: textView)
+        }
+
+        private func scheduleFocusStateUpdate(
+            isFocused: Bool,
+            for textView: UITextView
+        ) {
+            guard let textView = textView as? NoWrapDocumentTextView else { return }
+
+            DispatchQueue.main.async { [weak self, weak textView] in
+                guard let self,
+                      let textView,
+                      textView.window != nil,
+                      self.currentTextView === textView,
+                      textView.delegate === self else {
+                    return
+                }
+
+                let currentParent = self.parent
+                if isFocused {
+                    if !currentParent.isFocused {
+                        currentParent.isFocused = true
+                    }
+                    currentParent.onEditingBegan?()
+                } else if currentParent.isFocused {
+                    currentParent.isFocused = false
+                }
+            }
         }
 
         @objc func handlePinch(_ gestureRecognizer: UIPinchGestureRecognizer) {

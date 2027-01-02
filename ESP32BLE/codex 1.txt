@@ -1,81 +1,24 @@
-Implemented only the ESP side. ESPMacHelper was not modified; its existing separate working-tree changes remain untouched.
+Implemented the focused Settings text-editor fix.
 
-Files changed:
+Changed:
+ESP32BLE/Scrns/Set_Screen/Set_TxtEditor.swift
 
-ESP32BLE/Scrns/MacConnectionManager.swift
-ESP32BLE/Scrns/Main_Screen/Main_ButtonBehavior.swift
-ESP32BLE/Scrns/Main_Screen/Main_ButtonLabelView.swift
+The delegate now:
 
-Implemented behavior:
+• Defers focus-state publication to the next main-queue turn.
+• Tracks the current text view.
+• Discards callbacks if the view is detached, replaced, or no longer has this coordinator as delegate.
+• Preserves begin/end callback ordering for rapid transitions.
+• Keeps text changes and saving synchronous and unchanged.
+• Leaves frontapp and mactxt widgets untouched.
 
-• Recognizes ESP:MACTXT: messages only after authentication.
-• Base64-decodes the payload.
-• Requires exactly the reference and text JSON strings.
-• Validates:
-   • Non-empty reference.
-   • Case-sensitive reference matching.
-   • Maximum 64 UTF-8 bytes.
-   • No whitespace or control characters.
-   • Maximum 4096 UTF-8 bytes for text.
-• Ignores malformed messages without affecting the connection.
-• Caches up to 64 references in memory.
-• Evicts the oldest cached reference if an unexpected additional reference arrives.
-• Clears all cached values when:
-   • The Mac connection is lost.
-   • Authentication is lost.
-   • A different Mac is selected.
-   • A new connection begins.
-• Replayed values after authentication are accepted.
-• Multiple widgets using the same reference read the same cached value.
-• Cache is not persisted.
+Build:
+Project built successfully.
 
-Widget behavior:
+Focused diagnostics:
+Only two pre-existing deprecation warnings remain for contentEdgeInsets. No new errors or warnings were introduced.
 
-• Added .mactxt <reference>.
-• Example:
-.mactxt codex
-• Reference matching is case-sensitive.
-• Text updates live without changing the saved screen command.
-• Tapping the widget does not send the .mactxt command to the Mac.
-• Existing styling and sizing conventions are used.
+Worktree:
+The unrelated existing modification to ESP32BLE/codex 1.txt was preserved.
 
-Exact display states:
-
-• No authenticated Mac connection:
-No Mac connected
-
-• Authenticated connection with no value for the reference:
-Waiting for <reference>
-
-• Authenticated connection with an explicitly received empty string:
-Empty text
-
-• Authenticated connection with non-empty text:
-The received text, including supported Unicode, punctuation, and newline content.
-
-How to add and test:
-
-1. Open the ESP button editor.
-2. Set a button command to:
-.mactxt codex
-3. Save the screen.
-4. Connect to the paired ESPMacHelper.
-5. Have the helper send updates for the codex reference.
-6. Verify the widget updates without rewriting the .screen file.
-7. Test a second widget using .mactxt codex and confirm both update together.
-8. Test an empty text update and verify “Empty text”.
-9. Disconnect and reconnect, confirming the old value disappears and replayed values return.
-
-Checks performed:
-
-• Xcode diagnostics reported no issues in all three changed files.
-• ESP project build succeeded in 56.1 seconds.
-• Scoped diff check passed.
-• ESPMacHelper was not built or edited.
-• No commit or backup was created.
-
-Remaining limitations:
-
-• No physical device interoperability test was run in this turn.
-• The helper-to-ESP replay and live update behavior should be verified with the newly implemented helper side.
-• No dedicated unit tests currently cover malformed JSON, invalid Base64, reference limits, or cache eviction.
+No device testing was performed. Test document and template editors on device, including keyboard presentation, rapid open/close, rapid focus changes, text entry, text reveal, and save-and-close. No commit or backup was created.
